@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useParams, Link } from 'react-router-dom';
+import { motion, AnimatePresence } from 'framer-motion';
 import { useEventSource } from '../hooks/useEventSource';
+import { requestsAPI } from '../services/api';
 import {
   Radio, Phone, MessageSquare, Clock, ShieldCheck,
   Copy, Check, ChevronLeft, Droplets, Users, Ambulance,
@@ -143,9 +145,8 @@ export default function LiveDashboardPage() {
 
   const fetchRequest = useCallback(async () => {
     try {
-      const res = await fetch(`/api/v1/requests/${code}`);
-      const data = await res.json();
-      if (data.success) setRequest(data.request);
+      const res = await requestsAPI.getByCode(code!);
+      if (res.data.success) setRequest(res.data.request);
     } catch (err) {
       console.error(err);
     } finally {
@@ -195,9 +196,8 @@ export default function LiveDashboardPage() {
   const handleSimulateDonorResponse = async () => {
     setSimulating(true);
     try {
-      const res = await fetch(`/api/v1/requests/${code}/simulate-accept`, { method: 'POST' });
-      const data = await res.json();
-      if (data.success) {
+      const res = await requestsAPI.simulateAccept(code!);
+      if (res.data.success) {
         await fetchRequest();
       }
     } catch (e) {

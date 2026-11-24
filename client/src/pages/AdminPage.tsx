@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { motion } from 'framer-motion';
+import { authAPI, adminAPI } from '../services/api';
 import { ShieldAlert, UserX, CheckCircle, RefreshCw, AlertTriangle, Droplets, Eye } from 'lucide-react';
 
 export default function AdminPage() {
@@ -10,17 +12,14 @@ export default function AdminPage() {
     let token = localStorage.getItem('raktsetu_admin_token');
     if (!token) {
       try {
-        await fetch('/api/v1/auth/otp/send', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ phone: '+919999999999' })
+        await authAPI.sendOtp('+919999999999');
+        const verifyRes = await authAPI.verifyOtp({
+          phone: '+919999999999',
+          code: '123456',
+          role: 'admin',
+          name: 'Platform Admin'
         });
-        const verifyRes = await fetch('/api/v1/auth/otp/verify', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ phone: '+919999999999', code: '123456', role: 'admin', name: 'Platform Admin' })
-        });
-        const verifyData = await verifyRes.json();
+        const verifyData = verifyRes.data;
         if (verifyData.accessToken) {
           token = verifyData.accessToken;
           localStorage.setItem('raktsetu_admin_token', token as string);
@@ -36,12 +35,9 @@ export default function AdminPage() {
     if (isRefresh) setRefreshing(true);
     else setLoading(true);
     try {
-      const token = await getAdminToken();
-      const res = await fetch('/api/v1/admin/requests?flagged=true', {
-        headers: token ? { Authorization: `Bearer ${token}` } : {}
-      });
-      const data = await res.json();
-      if (data.success) setFlaggedRequests(data.requests || []);
+      await getAdminToken();
+      const res = await adminAPI.getFlaggedRequests();
+      if (res.data.success) setFlaggedRequests(res.data.requests || []);
     } catch (err) {
       console.error(err);
     } finally {
@@ -55,17 +51,9 @@ export default function AdminPage() {
   const handleBanUser = async (userId: string, userName: string) => {
     if (!confirm(`Ban user "${userName}"? This action cannot be undone.`)) return;
     try {
-      const token = await getAdminToken();
-      const res = await fetch(`/api/v1/admin/users/${userId}/ban`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {})
-        },
-        body: JSON.stringify({ reason: 'Flagged for suspicious or abusive activity' }),
-      });
-      const data = await res.json();
-      if (data.success) fetchFlagged(true);
+      await getAdminToken();
+      const res = await adminAPI.banUser(userId, 'Flagged for suspicious or abusive activity');
+      if (res.data.success) fetchFlagged(true);
     } catch {
       alert('Failed to ban user');
     }

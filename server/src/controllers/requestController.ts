@@ -9,7 +9,7 @@ import { Acceptance } from '../models/Acceptance.js';
 import { NotificationModel } from '../models/Notification.js';
 import { User } from '../models/User.js';
 import { getCompatibleBloodGroups } from '../constants/bloodCompatibility.js';
-import { matchingQueue, expiryQueue } from '../services/queue/queues.js';
+import { triggerWave, scheduleRequestExpiry, cancelRequestTimers } from '../services/waveService.js';
 import { sseManager } from '../services/sse/sseManager.js';
 import { appendAuditEvent } from '../services/audit/hashChain.js';
 import { getNotificationProvider } from '../services/notifications/index.js';
@@ -72,20 +72,13 @@ export async function createEmergencyRequest(req: AuthenticatedRequest, res: Res
     payload: { code, unitsNeeded: body.unitsNeeded, bloodGroup: body.patient.bloodGroup }
   });
 
-  // Schedule Wave 1 escalation job immediately
-  await matchingQueue.add(
-    'processWave',
-    { requestId: request._id.toString(), waveNumber: 1 },
-    { jobId: `wave_${request._id}_1` }
-  );
+  // Trigger Wave 1 escalation immediately
+  triggerWave(request._id.toString(), 1).catch((err) => {
+    console.error(`[RequestController] Failed to trigger Wave 1 for ${request._id}:`, err);
+  });
 
   // Schedule expiry sweep job at expiresAt
-  const delayUntilExpiry = Math.max(0, expiresAt.getTime() - Date.now());
-  await expiryQueue.add(
-    'expireRequest',
-    { requestId: request._id.toString() },
-    { delay: delayUntilExpiry, jobId: `expiry_${request._id}` }
-  );
+  scheduleRequestExpiry(request._id.toString(), expiresAt);
 
   res.status(201).json({
     success: true,
@@ -223,6 +216,7 @@ export async function acceptRequest(req: AuthenticatedRequest, res: Response): P
     if (updatedRequest.unitsConfirmed >= updatedRequest.unitsNeeded) {
       updatedRequest.state = 'FULFILLED';
       await updatedRequest.save();
+      cancelRequestTimers(id);
     } else {
       updatedRequest.state = 'PARTIALLY_FULFILLED';
       await updatedRequest.save();
@@ -307,6 +301,7 @@ export async function closeRequest(req: AuthenticatedRequest, res: Response): Pr
 
   request.state = state === 'CANCELLED' ? 'CANCELLED' : 'FULFILLED';
   await request.save();
+  cancelRequestTimers(request._id.toString());
 
   sseManager.broadcastToRequest(request._id.toString(), {
     type: 'REQUEST_CLOSED',

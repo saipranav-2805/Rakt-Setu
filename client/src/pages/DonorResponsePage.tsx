@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import { motion } from 'framer-motion';
+import { requestsAPI } from '../services/api';
 import { CheckCircle2, XCircle, ShieldCheck, Heart, AlertTriangle, Droplets } from 'lucide-react';
 
 const SCREENING_ITEMS = [
@@ -32,17 +34,9 @@ export default function DonorResponsePage() {
     }
     setLoading(true);
     try {
-      const token = localStorage.getItem('raktsetu_token');
-      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-      if (token) headers['Authorization'] = `Bearer ${token}`;
-
-      const res = await fetch(`/api/v1/requests/${code}/accept${window.location.search}`, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({ screeningAnswers: screening }),
-      });
-      const data = await res.json();
-      setResponseResult(data);
+      const query = window.location.search.replace(/^\?/, '');
+      const res = await requestsAPI.accept(code!, { screeningAnswers: screening }, query);
+      setResponseResult(res.data);
     } catch {
       setResponseResult({ status: 'ERROR', message: 'Could not reach the server. Please check your connection.' });
     } finally {

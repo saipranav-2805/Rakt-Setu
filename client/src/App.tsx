@@ -123,9 +123,9 @@ export default function App() {
             <div>
               <h4 className="text-xs font-bold text-slate-300 uppercase tracking-wider mb-2">Architecture</h4>
               <ul className="text-xs text-slate-400 space-y-1">
-                <li>MongoDB 7.0 · Replica Set · $geoNear</li>
-                <li>BullMQ Wave Scheduler · Redis 7.2 Pub/Sub</li>
-                <li>Server-Sent Events · Atomic Locking</li>
+                <li>MongoDB · Mongoose · $geoNear</li>
+                <li>Wave Scheduler · In-Memory Timers</li>
+                <li>Server-Sent Events · Atomic Updates</li>
               </ul>
             </div>
           </div>

@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { motion } from 'framer-motion';
+import { authAPI, donorsAPI } from '../services/api';
 import {
   Heart, CheckCircle2, ChevronRight, ChevronLeft,
   User, Droplets, MapPin, ShieldCheck, AlertTriangle
@@ -64,14 +66,9 @@ export default function DonorOnboardingPage() {
     setOtpSending(true);
     setError('');
     try {
-      const res = await fetch('/api/v1/auth/otp/send', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone }),
-      });
-      const data = await res.json();
-      if (data.success) setOtpSent(true);
-      else setError(data.error || 'Failed to send OTP');
+      const res = await authAPI.sendOtp(phone);
+      if (res.data.success) setOtpSent(true);
+      else setError(res.data.error || 'Failed to send OTP');
     } catch {
       setOtpSent(true); // demo fallback
     } finally {
@@ -85,33 +82,24 @@ export default function DonorOnboardingPage() {
     setError('');
 
     try {
-      const verifyRes = await fetch('/api/v1/auth/otp/verify', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone, code: otpCode, name, role: 'donor' }),
-      });
-      const verifyData = await verifyRes.json();
+      const verifyRes = await authAPI.verifyOtp({ phone, code: otpCode, name, role: 'donor' });
+      const verifyData = verifyRes.data;
       if (!verifyData.accessToken) throw new Error(verifyData.error || 'OTP verification failed');
       const token = verifyData.accessToken;
       localStorage.setItem('raktsetu_token', token);
 
-      const donorRes = await fetch('/api/v1/donors', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({
-          bloodGroup, gender, dob, weightKg,
-          location: { type: 'Point', coordinates: [78.4867, 17.3850] },
-          city, pincode, maxTravelKm,
-          lastDonationAt: lastDonationAt ? new Date(lastDonationAt).toISOString() : undefined,
-          consent: { contact: contactConsent, whatsapp: whatsappConsent, version: '1.0' },
-        }),
+      const donorRes = await donorsAPI.register({
+        bloodGroup, gender, dob, weightKg,
+        location: { type: 'Point', coordinates: [78.4867, 17.385] },
+        city, pincode, maxTravelKm,
+        lastDonationAt: lastDonationAt ? new Date(lastDonationAt).toISOString() : undefined,
+        consent: { contact: contactConsent, whatsapp: whatsappConsent, version: '1.0' },
       });
 
-      const donorData = await donorRes.json();
-      if (donorData.success) {
+      if (donorRes.data.success) {
         setSuccess(true);
       } else {
-        throw new Error(donorData.error || 'Failed to register donor');
+        throw new Error(donorRes.data.error || 'Failed to register donor');
       }
     } catch (err: any) {
       setError(err.message || 'Error communicating with server');

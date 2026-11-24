@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import {
   ArrowRight, Heart, Users, ShieldCheck, Zap, Droplets,
   MapPin, Clock, Waves, ChevronRight, Ambulance
@@ -36,7 +37,7 @@ const FEATURES = [
   {
     icon: Zap,
     title: 'Escalating Wave Scheduler',
-    desc: 'BullMQ queues automatically expand search radius: 5 km → 15 km → 30 km → 50 km if unanswered.',
+    desc: 'Automated wave scheduler expands search radius: 5 km → 15 km → 30 km → 50 km if unanswered.',
     color: 'bg-blue-50 border-blue-200',
     iconBg: 'bg-blue-100 text-blue-600',
   },

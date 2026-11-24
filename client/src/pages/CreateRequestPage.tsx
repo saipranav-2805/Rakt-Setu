@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { motion, AnimatePresence } from 'framer-motion';
 import {
   Heart, MapPin, Building, AlertTriangle, CheckCircle2,
   PhoneCall, ChevronRight, ChevronLeft, Ambulance, Droplets, User
 } from 'lucide-react';
+import { authAPI, requestsAPI } from '../services/api';
 
 const BLOOD_GROUPS = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'] as const;
 
@@ -84,16 +86,11 @@ export default function CreateRequestPage() {
     setOtpSending(true);
     setError('');
     try {
-      const res = await fetch('/api/v1/auth/otp/send', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone }),
-      });
-      const data = await res.json();
-      if (data.success) {
+      const res = await authAPI.sendOtp(phone);
+      if (res.data.success) {
         setOtpSent(true);
       } else {
-        setError(data.error || 'Failed to send OTP');
+        setError(res.data.error || 'Failed to send OTP');
       }
     } catch {
       setOtpSent(true); // in demo/offline mode, still let through
@@ -113,37 +110,29 @@ export default function CreateRequestPage() {
 
     try {
       // 1. Verify OTP & get JWT
-      const verifyRes = await fetch('/api/v1/auth/otp/verify', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone, code: otpCode, role: 'requester' }),
-      });
-      const verifyData = await verifyRes.json();
+      const verifyRes = await authAPI.verifyOtp({ phone, code: otpCode, role: 'requester' });
+      const verifyData = verifyRes.data;
       if (!verifyData.accessToken) throw new Error(verifyData.error || 'OTP verification failed');
       const token = verifyData.accessToken;
       localStorage.setItem('raktsetu_token', token);
 
-      // 2. Submit emergency request
-      const reqRes = await fetch('/api/v1/requests', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({
-          patient: { age, gender, bloodGroup },
-          unitsNeeded,
-          hospital: {
-            name: hospitalName,
-            address: hospitalAddress,
-            location: { type: 'Point', coordinates: [78.4867, 17.3850] }, // Hyderabad
-          },
-          urgency,
-          exactMatchOnly,
-        }),
+      // 2. Submit emergency request via Axios API
+      const reqRes = await requestsAPI.create({
+        patient: { age, gender, bloodGroup },
+        unitsNeeded,
+        hospital: {
+          name: hospitalName,
+          address: hospitalAddress,
+          location: { type: 'Point', coordinates: [78.4867, 17.385] }, // Hyderabad
+        },
+        urgency,
+        exactMatchOnly,
       });
-      const reqData = await reqRes.json();
-      if (reqData.success) {
-        navigate(`/r/${reqData.request.code}`);
+
+      if (reqRes.data.success) {
+        navigate(`/r/${reqRes.data.request.code}`);
       } else {
-        throw new Error(reqData.error || 'Failed to create request');
+        throw new Error(reqRes.data.error || 'Failed to create request');
       }
     } catch (err: any) {
       setError(err.message || 'Something went wrong. Please try again.');

@@ -186,3 +186,25 @@ Action: Production-Grade Hardening, Automated Test Suite (35/35 passing), and De
     - Created `docker-compose.prod.yml` with single-host deployment topology, container logging limits, Redis password authentication, and Caddy reverse proxy integration.
     - Created `Caddyfile` for automated Let's Encrypt TLS certificates, security headers, and unbuffered SSE reverse proxying.
     - Authored comprehensive `DEPLOYMENT.md` detailing VPS setup, Cloud PaaS alternatives (Atlas + Upstash + Render + Vercel), automated daily MongoDB backup cron scripts, recommended VS Code extensions, and resume bullet points.
+
+-----------------------------------------------------------------------------
+Timestamp: 2026-11-24T23:03:00+05:30
+Action: Aligned Project Architecture with Modern MERN Stack (EventX Reference Pattern)
+  - Stack Modernization & Simplification:
+    - Frontend:
+      - Integrated Axios with centralized client (`client/src/services/api.ts`) and typed endpoints.
+      - Integrated Framer Motion for smooth, professional micro-interactions.
+      - Configured Vite with `client/src/vite-env.d.ts` and `VITE_API_URL` environment support.
+      - Cleaned up pages (HomePage, CreateRequestPage, LiveDashboardPage, DonorOnboardingPage, DonorResponsePage, AdminPage).
+    - Backend:
+      - Removed external Redis and BullMQ dependencies.
+      - Replaced BullMQ worker queues with clean, in-memory timer-driven wave escalation service (`server/src/services/waveService.ts`).
+      - Implemented automatic request recovery on startup (`resumeActiveRequests()`).
+      - In-memory Server-Sent Events (SSE) notification streaming (`server/src/services/sse/sseManager.ts`).
+      - Added `bcryptjs` and `node-cron` to `server/package.json`.
+    - Verification & Tests:
+      - All 35 unit, integration, and high-concurrency race condition tests verified passing (35/35 passed in 1.30s).
+      - Frontend Vite production build cleanly compiling with 0 TypeScript errors.
+    - DevOps & Deployment:
+      - Streamlined `docker-compose.yml` to 3 core services: `mongo`, `server`, and `client`.
+      - Authored comprehensive, beginner-friendly `DEPLOYMENT.md` covering dual-terminal local dev and 100% free cloud deployment on MongoDB Atlas (M0) + Render.com (API) + Vercel (Client).
