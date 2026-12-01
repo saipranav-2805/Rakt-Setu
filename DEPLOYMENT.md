@@ -137,13 +137,23 @@ Step 1: MongoDB Atlas  ───►  Step 2: Render.com (API)  ───►  Ste
 6. Scroll down to **Environment Variables** and add:
    | Key | Value | Note |
    |---|---|---|
-   | `NODE_ENV` | `production` | Enables production optimizations |
+   | `NODE_ENV` | `production` | Enables production security checks & optimizations |
    | `PORT` | `5000` | Internal server port |
    | `MONGODB_URI` | `mongodb+srv://admin:...@cluster0.../raktsetu` | Your MongoDB Atlas connection URI from Step 1 |
-   | `JWT_SECRET` | `raktsetu_super_secret_jwt_key_2026_xyz` | Random 32+ character string |
-   | `DEMO_MODE` | `true` | Enables fast 6-second wave escalation demo |
-   | `NOTIFICATION_PROVIDER` | `mock` | Logs WhatsApp notifications to console (change to `twilio` if using real SMS) |
-   | `CLIENT_ORIGIN` | `*` | Allowed CORS origin (you can update this with your Vercel URL in Step 3) |
+   | `OTP_HMAC_SECRET` | `<32+ char random hex>` | Required in production (`openssl rand -hex 32`) |
+   | `JWT_ACCESS_SECRET` | `<32+ char random hex>` | Required in production (`openssl rand -hex 32`) |
+   | `JWT_REFRESH_SECRET` | `<32+ char random hex>` | Required in production (`openssl rand -hex 32`) |
+   | `CLIENT_ORIGIN` | `https://raktsetu.vercel.app` | Required in production; exact Vercel frontend origin (comma-separated if multiple) |
+   | `OTP_PROVIDER` | `twilio_whatsapp` | `'twilio_whatsapp' \| 'meta_cloud' \| 'demo'` (`console` is rejected in production) |
+   | `OTP_TTL_SECONDS` | `300` | OTP expiry in seconds (default 5 minutes) |
+   | `TWILIO_ACCOUNT_SID` | `AC...` | Required when `OTP_PROVIDER=twilio_whatsapp` |
+   | `TWILIO_AUTH_TOKEN` | `...` | Required when `OTP_PROVIDER=twilio_whatsapp` |
+   | `TWILIO_WHATSAPP_FROM` | `whatsapp:+14155238886` | Twilio WhatsApp Sandbox sender |
+   | `TWILIO_SANDBOX_JOIN_CODE` | `your-join-keyword` | Displayed in the UI sandbox join card (`join <keyword>`) |
+   | `TWILIO_OTP_CONTENT_SID` | `HX...` | Optional Content API template SID for outside-24h delivery |
+   | `ADMIN_PHONES` | `+919876543210` | Optional comma-separated E.164 phone allowlist for admin access |
+   | `DEMO_MODE` | `false` | Set `true` only if enabling isolated demo sessions & accelerated waves |
+   | `NOTIFICATION_PROVIDER` | `mock` | Donor alert provider (`mock` \| `twilio` \| `whatsapp_cloud` \| `sms`) |
 7. Click **"Deploy Web Service"**.
 8. Once deployment finishes (usually ~2 minutes), copy your Render service URL:
    > Example: `https://raktsetu-api.onrender.com`
@@ -206,19 +216,47 @@ docker compose down
 PORT=5000
 NODE_ENV=production
 
-# Database (MongoDB Atlas or Local)
+# Database (MongoDB Atlas or Local — zero Redis/BullMQ required)
 MONGODB_URI=mongodb+srv://<username>:<password>@cluster0.xxxxx.mongodb.net/raktsetu?retryWrites=true&w=majority
 
-# Authentication
-JWT_SECRET=raktsetu_super_secret_jwt_key_2026_xyz
+# Cryptographic Secrets (REQUIRED in production, >= 32 chars; auto-generated in dev/test if empty)
+OTP_HMAC_SECRET=<replace_with_openssl_rand_hex_32>
+JWT_ACCESS_SECRET=<replace_with_openssl_rand_hex_32>
+JWT_REFRESH_SECRET=<replace_with_openssl_rand_hex_32>
+JWT_ACCESS_EXPIRES_IN=15m
+JWT_REFRESH_EXPIRES_IN=7d
+ADMIN_PHONES=+919876543210
 
-# Frontend Origin for CORS
-CLIENT_ORIGIN=http://localhost:3000
+# Frontend Origin(s) for CORS (REQUIRED in production, comma-separated)
+CLIENT_ORIGIN=https://raktsetu.vercel.app
+APP_BASE_URL=https://raktsetu.vercel.app
+
+# OTP Delivery Channel ('twilio_whatsapp' | 'meta_cloud' | 'console' | 'demo')
+# Defaults to 'console' in dev/test, 'twilio_whatsapp' in production. 'console' is forbidden in production.
+OTP_PROVIDER=twilio_whatsapp
+OTP_TTL_SECONDS=300
+
+# Twilio WhatsApp Sandbox
+TWILIO_ACCOUNT_SID=
+TWILIO_AUTH_TOKEN=
+TWILIO_WHATSAPP_FROM=whatsapp:+14155238886
+TWILIO_SANDBOX_JOIN_CODE=
+TWILIO_OTP_CONTENT_SID=
+TWILIO_SMS_NUMBER=
+
+# Meta WhatsApp Business Cloud API (Optional — only used when OTP_PROVIDER=meta_cloud)
+WHATSAPP_CLOUD_API_URL=https://graph.facebook.com/v20.0
+WHATSAPP_PHONE_NUMBER_ID=
+WHATSAPP_ACCESS_TOKEN=
+WHATSAPP_OTP_TEMPLATE_NAME=otp_verification
+WHATSAPP_WEBHOOK_VERIFY_TOKEN=raktsetu_webhook_verify_token
+WHATSAPP_APP_SECRET=
 
 # Demonstration & Wave Escalation
-DEMO_MODE=true
+DEMO_MODE=false
+FAST_FORWARD_WAVE_SECONDS=6
 
-# Notification Provider (mock | twilio)
+# Donor Alert Notification Provider ('mock' | 'twilio' | 'whatsapp_cloud' | 'sms')
 NOTIFICATION_PROVIDER=mock
 ```
 
@@ -231,7 +269,36 @@ VITE_API_URL=http://localhost:5000
 
 ---
 
-## ✅ 5. How to Verify All Features
+## 📱 5. Twilio WhatsApp Sandbox Setup & Rules
+
+RaktSetu uses the **Twilio WhatsApp Sandbox** by default in production (`OTP_PROVIDER=twilio_whatsapp`) so real 6-digit OTPs can be delivered over WhatsApp without a paid Meta Business verification or credit card.
+
+### Official Twilio WhatsApp Sandbox Rules
+
+1. **Sandbox Number & Opt-In Requirement:**
+   - The shared Twilio WhatsApp Sandbox number is **`+1 415 523 8886`** (`whatsapp:+14155238886`).
+   - Every recipient must first send **`join <sandbox-keyword>`** from WhatsApp to `+1 415 523 8886` before Twilio will deliver any outbound message to them.
+2. **24-Hour Customer Service Window:**
+   - Sending `join <sandbox-keyword>` (or any inbound WhatsApp message) opens a **24-hour customer service window**.
+   - Within 24 hours, RaktSetu can send a free-form OTP body (`Body`).
+   - Outside 24 hours, free-form messages fail with **Twilio Error `63016`**. To deliver OTPs outside the 24-hour window, either configure a pre-approved template via Twilio Content API (`TWILIO_OTP_CONTENT_SID` + `ContentVariables`) or ask the user to send an inbound message to reopen the window.
+3. **72-Hour Sandbox Session Expiry:**
+   - A Twilio WhatsApp Sandbox session **expires after 72 hours (3 days)**, after which the recipient must re-send `join <sandbox-keyword>` to `+1 415 523 8886`.
+   - Attempting to message a recipient who has never joined or whose 72-hour sandbox session expired fails with **Twilio Error `63015`** (mapped by RaktSetu to `SANDBOX_NOT_JOINED` with a one-click `wa.me` join prompt).
+4. **Sandbox Rate Limit:**
+   - The shared sandbox number enforces a rate limit of **1 outbound message every 3 seconds**.
+
+### Setup Steps
+
+1. Create a free Twilio account (no credit card required for trial) and open **Messaging ➔ Try it out ➔ Send a WhatsApp message**.
+2. Copy your **Account SID**, **Auth Token**, and the **sandbox join keyword** (shown as `join <two-words>`).
+3. Set `OTP_PROVIDER=twilio_whatsapp`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_WHATSAPP_FROM=whatsapp:+14155238886`, and `TWILIO_SANDBOX_JOIN_CODE=<two-words>`.
+4. *(Optional)* To send OTPs outside the 24-hour window, create an Authentication/Utility template in **Twilio Content Template Builder** with variable `{{1}}` for the OTP code and set `TWILIO_OTP_CONTENT_SID=HX...`.
+5. *(Optional Alternative)* To use Meta's WhatsApp Business Cloud API test number instead, set `OTP_PROVIDER=meta_cloud`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_ACCESS_TOKEN`, and `WHATSAPP_OTP_TEMPLATE_NAME` (default `otp_verification`).
+
+---
+
+## ✅ 6. How to Verify All Features
 
 Once deployed, follow these steps to verify all core platform features:
 
