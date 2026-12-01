@@ -235,3 +235,21 @@ Create a centralized validated env loader imported first in `server.ts` / `app.t
 - [x] Full codebase audit completed across `server/src/` and `client/src/`, with all auth, cookie, CORS, RBAC, concurrency, webhook, seeded-donor, and UI gaps mapped to exact Phase 2 fixes.
 
 **Phase 1 is 100% signed off and ready for Phase 2 implementation.**
+
+---
+
+## 5. Phase 4 Addendum — Official Free-Tier Redis Verification & MongoDB Reconciliation Fallback
+
+During Phase 4 deployment hardening, we re-verified official free-tier Redis offerings against BullMQ's architectural requirements (`maxmemory-policy=noeviction`, blocking connections, and stall-check polling):
+
+1. **Render Key Value (Free Tier):**
+   - Strictly capped at **25 MB RAM** and **in-memory only** — disk persistence (`AOF`/`RDB`) is disabled on the Free plan (persistence requires paid **256 MB+** plans).
+   - **Failure mode:** Any Render free-tier restart/deploy wipes all queued BullMQ delayed wave jobs, and 25 MB hits `OOM` rapidly under `noeviction`.
+2. **Upstash Redis (Free Tier):**
+   - Provides **250 MB** storage and `noeviction`, but is strictly capped at **500,000 commands/month**.
+   - **Failure mode:** An idle BullMQ worker continuously issues `BRPOPLPUSH`/`BZPOPMIN`/stall-check Lua scripts and heartbeats, rapidly exhausting the 500k/month command cap. Upstash's own official documentation explicitly advises **against** using Pay-As-You-Go/Free tiers for BullMQ workers for this reason.
+3. **Locked Production Decision — MongoDB-Backed In-Process Reconciliation Fallback:**
+   - RaktSetu retains **zero Redis/BullMQ dependencies** and uses MongoDB as the durable scheduling source of truth via persisted `nextWaveAt`, `lastWaveDispatchedAt`, `scheduledWaveKey` (`wave:<requestId>:<wave>`), and `scheduledExpiryKey` (`expiry:<requestId>`) fields indexed by `{ state: 1, nextWaveAt: 1 }`.
+   - **Atomic Wave Claims:** `triggerWave` claims each wave atomically (`findOneAndUpdate` guarding `currentWave: { $lt: waveNumber }` + `expiresAt: { $gt: now }` + `$inc: { version: 1 }`) so concurrent timers, boot reconciliation, and cron sweeps never double-dispatch a wave.
+   - **Boot Reconciliation & `node-cron` Backup Sweep:** On startup (after Render cold starts or container restarts), `reconcileActiveRequests()` immediately expires overdue requests (`expiresAt <= now`) and schedules only the *next* pending wave (`currentWave + 1` at `max(0, nextWaveAt - now)`), while `startSchedulerCron()` sweeps missed waves/expiries in the background.
+   - **Single-Process vs. Split-Worker Toggle (`RUN_WORKER_IN_API`):** Set `RUN_WORKER_IN_API=true` on single-instance free hosting (Render Free Web Service), or `RUN_WORKER_IN_API=false` alongside a dedicated worker container running `node dist/scheduler.js` in self-hosted Docker Compose deployments.

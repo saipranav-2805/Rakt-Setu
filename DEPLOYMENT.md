@@ -1,326 +1,283 @@
-# 🚀 RaktSetu — Deployment & Getting Started Guide
+# 🚀 RaktSetu — Free-Tier Cloud & Self-Hosted Deployment Guide
 
-> Complete, step-by-step guide to run RaktSetu locally and deploy it to the cloud with **zero cost ($0/month)**.
-
----
-
-## 🏗️ Architecture Overview
-
-RaktSetu is built on the modern MERN stack:
-
-```
-┌─────────────────────────────────┐        REST / SSE (Axios)        ┌──────────────────────────────────┐
-│   React 19 + Vite Frontend      │ ───────────────────────────────► │    Express REST API Backend      │
-│   (Tailwind CSS, Framer Motion) │                                  │    (Node.js 20, TypeScript)      │
-│   Hosted on: Vercel             │ ◄─────────────────────────────── │    Hosted on: Render.com         │
-└─────────────────────────────────┘        Real-time Updates         └─────────────────┬────────────────┘
-                                                                                       │
-                                                                                       │ Mongoose ODM
-                                                                                       ▼
-                                                                     ┌──────────────────────────────────┐
-                                                                     │     MongoDB Atlas (Cloud M0)     │
-                                                                     │     2dsphere Geospatial Index    │
-                                                                     └──────────────────────────────────┘
-```
-
-- **Frontend:** React 19, Vite, Tailwind CSS, Axios, Framer Motion, Lucide Icons, Leaflet Maps
-- **Backend:** Node.js (v18+), Express, Mongoose, JWT, bcryptjs, node-cron (in-memory wave escalation)
-- **Database:** MongoDB (2dsphere geospatial indexing for geographic donor search)
+> Complete, production-hardened guide to running RaktSetu locally, deploying to **100% free tiers ($0/month)** on **MongoDB Atlas M0 + Render + Vercel**, or self-hosting with **Docker Compose + Caddy**.
 
 ---
 
-## 💻 1. Local Development (Dual-Terminal Setup)
+## 🏗️ Architecture & Queue Decision (Why Zero Redis / Zero BullMQ)
 
-You can run the entire platform locally in 2 terminal windows without any external dependencies besides MongoDB.
+```
+┌──────────────────────────────────────┐   HTTPS REST + SSE (withCredentials)   ┌──────────────────────────────────────┐
+│  React 19 + Vite SPA (Vercel)        │ ◄────────────────────────────────────► │  Express API + Scheduler (Render)    │
+│  - client/vercel.json SPA rewrites   │   Cross-site HttpOnly; SameSite=None   │  - RUN_WORKER_IN_API=true            │
+│  - ServerWakeOverlay (~60s spin-up)  │   15s SSE heartbeats + Last-Event-ID   │  - node-cron + boot reconciliation   │
+└──────────────────────────────────────┘                                        └──────────────────┬───────────────────┘
+                                                                                                   │ Mongoose ODM
+                                                                                                   ▼
+                                                                                ┌──────────────────────────────────────┐
+                                                                                │  MongoDB Atlas M0 (Free 512 MB)      │
+                                                                                │  - 2dsphere geo index + TTL collections
+                                                                                │  - Durable nextWaveAt / wave claims  │
+                                                                                └──────────────────────────────────────┘
+```
+
+### Official Free-Tier Redis Research & MongoDB Reconciliation Decision
+
+Before removing Redis/BullMQ, we evaluated official free-tier Redis offerings against BullMQ's requirements (`maxmemory-policy=noeviction`, blocking worker reads, and periodic stall-check Lua scripts):
+
+| Managed Redis Option | Free-Tier Limits | Why It Fails for BullMQ |
+|---|---|---|
+| **Render Key Value (Free)** | **25 MB RAM**, **in-memory only** (disk persistence requires paid **256 MB+** plans) | Restarting or redeploying wipes all queued wave jobs; 25 MB hits `OOM` rapidly under `noeviction`. |
+| **Upstash Redis (Free)** | **250 MB** + `noeviction`, **500,000 commands/month** cap | Idle BullMQ workers continuously run blocking commands & stall-check Lua scripts that drain the 500k monthly command cap. Upstash's official docs explicitly advise against Pay-As-You-Go/Free tiers for BullMQ. |
+
+**Decision — MongoDB-Backed In-Process Reconciliation Fallback:**
+- RaktSetu stores scheduling truth directly in MongoDB (`nextWaveAt`, `lastWaveDispatchedAt`, `scheduledWaveKey`, `scheduledExpiryKey`, indexed by `{ state: 1, nextWaveAt: 1 }`).
+- **Atomic Wave Claims:** Every wave execution uses `RequestModel.findOneAndUpdate` guarding `currentWave: { $lt: waveNumber }` and `expiresAt: { $gt: now }` with `$inc: { version: 1 }` so concurrent timers, boot reconciliation, and cron sweeps never double-dispatch a wave.
+- **Boot Reconciliation + `node-cron` Backup Sweep:** On server startup (including after a Render cold start), `reconcileActiveRequests()` immediately expires overdue requests (`expiresAt <= now`) and schedules only the *next* pending wave (`currentWave + 1` at `max(0, nextWaveAt - now)`), while `startSchedulerCron()` sweeps missed windows in the background.
+- **`RUN_WORKER_IN_API` Split Toggle:** Keep `RUN_WORKER_IN_API=true` on single-instance free hosting (Render Free Web Service), or set `RUN_WORKER_IN_API=false` alongside a dedicated worker container running `node dist/scheduler.js` in Docker Compose.
+
+---
+
+## 💻 Local Development Setup
 
 ### Prerequisites
-- **Node.js**: v18.0.0 or higher (`node -v`)
-- **MongoDB**: Running locally or via Docker (`mongod` or `docker compose up mongo -d`)
+- **Node.js** v18+ (`node -v`)
+- **MongoDB** running locally (`mongod` or `docker compose up mongo -d`)
 
-### Terminal 1: Backend API
-
+### Terminal 1 — Backend API (`http://localhost:5000`)
 ```bash
-# 1. Navigate to the server folder
 cd server
-
-# 2. Install dependencies
 npm install
-
-# 3. Create .env file (if not present)
 cp .env.example .env
-
-# 4. Start backend in development mode (with hot-reload)
 npm run dev
 ```
+> Health check: `http://localhost:5000/health` (returns `{ ok: true, status: "ok", redis: "disabled", mongo: "connected", ... }`).
 
-> **API will start on:** `http://localhost:5000`  
-> **Health Check:** `http://localhost:5000/health`
-
-### Terminal 2: Frontend Web Client
-
+### Terminal 2 — Frontend Client (`http://localhost:5173`)
 ```bash
-# 1. Open a new terminal and navigate to client
 cd client
-
-# 2. Install dependencies
 npm install
-
-# 3. Create .env file (if not present)
 cp .env.example .env
-
-# 4. Start frontend Vite dev server
 npm run dev
 ```
 
-> **Frontend will be live at:** `http://localhost:5173` (or `http://localhost:3000`)
-
----
-
-## 🌐 2. Free Cloud Deployment (3 Simple Steps)
-
-Deploy the complete application to production using **100% free tiers** of MongoDB Atlas, Render, and Vercel.
-
-```
-Step 1: MongoDB Atlas  ───►  Step 2: Render.com (API)  ───►  Step 3: Vercel (Frontend)
-   (Free M0 Cluster)              (Free Web Service)             (Free Edge Hosting)
+*(Optional)* Seed 5,000 synthetic test donors (`isSeeded: true`):
+```bash
+cd server
+npm run seed
 ```
 
 ---
 
-### Step 1: Create Free MongoDB Atlas Database (2 minutes)
+## 🌐 Free-Tier Cloud Deployment (Atlas M0 + Render + Vercel + Twilio)
 
-1. Go to [MongoDB Atlas](https://www.mongodb.com/cloud/atlas) and sign up / log in.
-2. Click **"Create a Database"** and select **M0 (Free)**:
-   - Provider: **AWS**
-   - Region: Choose the one closest to you (e.g. `ap-south-1 Mumbai` or `us-east-1`).
-   - Cluster Name: `Cluster0` (default is fine).
-   - Click **"Create"**.
-3. **Set up Database Security**:
-   - **Username & Password**: Enter `admin` and generate a secure password. Click **"Create Database User"** (remember or copy this password).
-   - **Where will you connect from?**: Select **"My Local Environment"** or **"Cloud Environment"**.
-   - **IP Access List**: Add `0.0.0.0/0` (Allow access from anywhere so Render can connect). Click **"Add Entry"**.
-   - Click **"Finish and Close"**.
-4. **Get your Connection String**:
-   - Click **"Connect"** on your cluster.
-   - Choose **"Drivers"** (Node.js).
-   - Copy the connection string. It looks like:
-     ```
-     mongodb+srv://admin:<password>@cluster0.xxxxx.mongodb.net/?retryWrites=true&w=majority
-     ```
-   - Replace `<password>` with your database user password and append `/raktsetu` before the `?`:
-     ```
-     mongodb+srv://admin:MyPassword123@cluster0.xxxxx.mongodb.net/raktsetu?retryWrites=true&w=majority
-     ```
+```
+Step 1: MongoDB Atlas M0  ──►  Step 2: Render Free API  ──►  Step 3: Vercel SPA  ──►  Step 4: Twilio Sandbox Webhook
+```
 
 ---
 
-### Step 2: Deploy Backend API to Render.com (3 minutes)
+### Step 1: MongoDB Atlas M0 (Free Forever, 512 MB)
 
-1. Push your project to your GitHub repository:
-   ```bash
-   git add .
-   git commit -m "feat: ready for cloud deployment"
-   git push origin main
+1. Sign up / log in to [MongoDB Atlas](https://www.mongodb.com/cloud/atlas).
+2. Click **Create** → choose **M0 (Free)**, select **AWS**, and pick the region closest to your Render service (e.g. `ap-south-1` Mumbai or `us-east-1`).
+3. Under **Database Access**, create a database user (e.g. `raktsetu_app`) with a strong generated password and **Read and write to any database** permissions.
+4. Under **Network Access**, add `0.0.0.0/0` (*Allow Access from Anywhere*) so Render's dynamic outbound IPs can connect.
+5. Click **Connect** → **Drivers (Node.js)**, copy the SRV URI, and insert your password and `/raktsetu` database name before `?`:
+   ```text
+   mongodb+srv://raktsetu_app:<PASSWORD>@cluster0.xxxxx.mongodb.net/raktsetu?retryWrites=true&w=majority
    ```
-2. Go to [Render.com](https://render.com) and sign in with GitHub.
-3. On the Dashboard, click **"New +"** ➔ **"Web Service"**.
-4. Select **"Build and deploy from a Git repository"** and choose your `RaktSetu` repository.
-5. Configure the service settings:
-   - **Name**: `raktsetu-api` (or any name you like)
-   - **Region**: Choose the region closest to your MongoDB Atlas cluster (e.g., Singapore, Frankfurt, Oregon)
-   - **Branch**: `main`
+
+---
+
+### Step 2: Render Free Web Service (Backend API + In-Process Scheduler)
+
+1. Push your repository to GitHub (`git push origin main`).
+2. In the [Render Dashboard](https://dashboard.render.com), click **New +** → **Web Service** and connect your `RaktSetu` repository.
+3. Configure the service settings:
    - **Root Directory**: `server`
    - **Runtime**: `Node`
    - **Build Command**: `npm install && npm run build`
    - **Start Command**: `npm run start`
    - **Instance Type**: **Free**
-6. Scroll down to **Environment Variables** and add:
-   | Key | Value | Note |
-   |---|---|---|
-   | `NODE_ENV` | `production` | Enables production security checks & optimizations |
-   | `PORT` | `5000` | Internal server port |
-   | `MONGODB_URI` | `mongodb+srv://admin:...@cluster0.../raktsetu` | Your MongoDB Atlas connection URI from Step 1 |
-   | `OTP_HMAC_SECRET` | `<32+ char random hex>` | Required in production (`openssl rand -hex 32`) |
-   | `JWT_ACCESS_SECRET` | `<32+ char random hex>` | Required in production (`openssl rand -hex 32`) |
-   | `JWT_REFRESH_SECRET` | `<32+ char random hex>` | Required in production (`openssl rand -hex 32`) |
-   | `CLIENT_ORIGIN` | `https://raktsetu.vercel.app` | Required in production; exact Vercel frontend origin (comma-separated if multiple) |
-   | `OTP_PROVIDER` | `twilio_whatsapp` | `'twilio_whatsapp' \| 'meta_cloud' \| 'demo'` (`console` is rejected in production) |
-   | `OTP_TTL_SECONDS` | `300` | OTP expiry in seconds (default 5 minutes) |
-   | `TWILIO_ACCOUNT_SID` | `AC...` | Required when `OTP_PROVIDER=twilio_whatsapp` |
-   | `TWILIO_AUTH_TOKEN` | `...` | Required when `OTP_PROVIDER=twilio_whatsapp` |
-   | `TWILIO_WHATSAPP_FROM` | `whatsapp:+14155238886` | Twilio WhatsApp Sandbox sender |
-   | `TWILIO_SANDBOX_JOIN_CODE` | `your-join-keyword` | Displayed in the UI sandbox join card (`join <keyword>`) |
-   | `TWILIO_OTP_CONTENT_SID` | `HX...` | Optional Content API template SID for outside-24h delivery |
-   | `ADMIN_PHONES` | `+919876543210` | Optional comma-separated E.164 phone allowlist for admin access |
-   | `DEMO_MODE` | `false` | Set `true` only if enabling isolated demo sessions & accelerated waves |
-   | `NOTIFICATION_PROVIDER` | `mock` | Donor alert provider (`mock` \| `twilio` \| `whatsapp_cloud` \| `sms`) |
-7. Click **"Deploy Web Service"**.
-8. Once deployment finishes (usually ~2 minutes), copy your Render service URL:
-   > Example: `https://raktsetu-api.onrender.com`
-   > Test it in your browser: `https://raktsetu-api.onrender.com/health` (should return `{"status":"ok"}`).
+   - **Health Check Path**: `/health`
+4. Add the required **Render Environment Variables** (see the complete table below), ensuring:
+   - `NODE_ENV=production`
+   - `RUN_WORKER_IN_API=true`
+   - `COOKIE_SAME_SITE=none` (required for cross-site `HttpOnly; Secure; SameSite=None` refresh cookies between Vercel and Render)
+   - `PUBLIC_API_URL=https://<your-render-service>.onrender.com` (exact origin, no trailing slash — required for Twilio `X-Twilio-Signature` validation behind Render's TLS proxy)
+   - 32+ character secrets generated via `openssl rand -hex 32` for `OTP_HMAC_SECRET`, `JWT_ACCESS_SECRET`, and `JWT_REFRESH_SECRET`
+5. Deploy and verify `https://<your-render-service>.onrender.com/health` returns HTTP `200` with `"mongo":"connected"` and `"redis":"disabled"`.
+
+> [!NOTE]
+> **Render Free Cold-Start (~60s) Behavior:** Render spins down Free Web Services after 15 minutes of inactivity; the first request after idle takes up to ~60 seconds to boot, connect to Atlas, and run `reconcileActiveRequests()`. RaktSetu's frontend automatically displays the **"Waking up the server…"** (`ServerWakeOverlay`) screen polling `/health` with progressive backoff until the backend is ready, and restores authentication + active requests automatically.
 
 ---
 
-### Step 3: Deploy Frontend Web Client to Vercel (2 minutes)
+### Step 3: Vercel Frontend (React 19 + Vite SPA)
 
-1. Go to [Vercel](https://vercel.com) and log in with GitHub.
-2. Click **"Add New..."** ➔ **"Project"**.
-3. Import your `RaktSetu` GitHub repository.
-4. Configure the project:
-   - **Framework Preset**: `Vite` (automatically detected)
-   - **Root Directory**: Click "Edit" and select `client`
-   - **Build and Output Settings**: Defaults are correct (`npm run build` ➔ `dist`)
-5. Under **Environment Variables**, add:
-   | Key | Value |
-   |---|---|
-   | `VITE_API_URL` | `https://raktsetu-api.onrender.com` *(Your Render API URL from Step 2, no trailing slash)* |
-6. Click **"Deploy"**.
-7. In ~30 seconds, your site is live! You will receive a URL like:
-   > `https://raktsetu.vercel.app`
-8. *(Optional Best Practice)*: Go back to Render.com ➔ `raktsetu-api` ➔ **Environment**, edit `CLIENT_ORIGIN` to your exact Vercel URL (`https://raktsetu.vercel.app`), and save.
+1. In [Vercel](https://vercel.com), click **Add New…** → **Project** and import your `RaktSetu` repository.
+2. Configure Project Settings:
+   - **Framework Preset**: `Vite`
+   - **Root Directory**: `client`
+   - **Build Command**: `npm run build`
+   - **Output Directory**: `dist`
+3. SPA routing is already handled by `client/vercel.json` (rewrites `/(.*)` → `/index.html` so direct links like `/r/RS-XXXXXX` and `/admin` never 404 on reload).
+4. Add Vercel **Environment Variables**:
+   - `VITE_API_URL` = `https://<your-render-service>.onrender.com` *(exact Render URL, no trailing slash)*
+   - `VITE_APP_NAME` = `RaktSetu`
+5. Deploy and copy your production Vercel URL (e.g. `https://raktsetu.vercel.app`).
+6. Back in **Render → Environment**, set:
+   - `CORS_ORIGIN=https://raktsetu.vercel.app` (comma-separated if you also attach a custom domain)
+   - `APP_BASE_URL=https://raktsetu.vercel.app`
+   - *(Optional, for Vercel Preview URLs)* `CORS_ORIGIN_PREVIEW_REGEX=^https://raktsetu-.*\.vercel\.app$` (without enclosing slashes)
 
----
-
-## 🐳 3. Alternative: Single-Command Docker Run
-
-If you have Docker Desktop or want to run on a Linux VPS (DigitalOcean / AWS EC2 / Hetzner):
-
-```bash
-# Start all 3 services (MongoDB, Express API, React Client)
-docker compose up -d --build
-
-# View container status
-docker compose ps
-
-# View live backend logs
-docker compose logs -f server
-
-# Stop all services
-docker compose down
-```
-
-| Service | Port | Description |
-|---|---|---|
-| **Frontend** | `http://localhost:3000` | React 19 Client served via Nginx |
-| **Backend API** | `http://localhost:5001` | Express REST API & SSE Server |
-| **MongoDB** | `localhost:27017` | MongoDB 7.0 database with data persistence |
+> [!IMPORTANT]
+> Cross-site `POST /api/v1/auth/refresh` cookies (`HttpOnly; Secure; SameSite=None; Path=/api/v1/auth`) require **exact origin matching** in `CORS_ORIGIN` (wildcards `*` cannot be used with `credentials: true` in browsers) and HTTPS on both Vercel and Render.
 
 ---
 
-## 📋 4. Environment Variables Reference
+### Step 4: Twilio WhatsApp Sandbox & Inbound Webhook
 
-### Backend (`server/.env`)
+RaktSetu defaults to `OTP_PROVIDER=twilio_whatsapp` in production so real 6-digit OTPs can be delivered over WhatsApp with a free Twilio trial (no credit card required for trial).
 
-```env
-# Server Configuration
-PORT=5000
-NODE_ENV=production
+1. In the [Twilio Console](https://console.twilio.com), open **Messaging → Try it out → Send a WhatsApp message**.
+2. Copy your **Account SID**, **Auth Token**, and your two-word **Sandbox Join Code** (`join <keyword>`).
+3. In **Sandbox Settings → When a message comes in**, set the webhook URL to:
+   ```text
+   https://<your-render-service>.onrender.com/api/v1/webhooks/whatsapp
+   ```
+   Set the HTTP method to **`POST`**.
+4. Configure these variables in **Render → Environment**:
+   - `OTP_PROVIDER=twilio_whatsapp`
+   - `TWILIO_ACCOUNT_SID=AC...`
+   - `TWILIO_AUTH_TOKEN=...`
+   - `TWILIO_WHATSAPP_FROM=whatsapp:+14155238886`
+   - `TWILIO_SANDBOX_JOIN_CODE=<two-words>`
+   - `PUBLIC_API_URL=https://<your-render-service>.onrender.com`
 
-# Database (MongoDB Atlas or Local — zero Redis/BullMQ required)
-MONGODB_URI=mongodb+srv://<username>:<password>@cluster0.xxxxx.mongodb.net/raktsetu?retryWrites=true&w=majority
+#### Official Twilio WhatsApp Sandbox Rules
+- **Shared Sandbox Number:** `+1 415 523 8886` (`whatsapp:+14155238886`).
+- **Opt-In Required:** Every recipient must first send `join <keyword>` from WhatsApp to `+1 415 523 8886`.
+- **24-Hour Customer Service Window:** An inbound message opens a 24-hour window for free-form messages. Outside 24 hours, free-form messages fail with **Twilio Error `63016`** unless you configure a pre-approved Content API template (`TWILIO_OTP_CONTENT_SID=HX...`) or the user sends a fresh inbound message.
+- **72-Hour Sandbox Expiry:** Sandbox sessions expire **72 hours** after joining; sending after expiry fails with **Twilio Error `63015`** (RaktSetu surfaces `SANDBOX_NOT_JOINED` with a `wa.me` join prompt).
+- **Rate Limit:** Shared sandbox throughput is capped at **1 outbound message every 3 seconds**.
 
-# Cryptographic Secrets (REQUIRED in production, >= 32 chars; auto-generated in dev/test if empty)
-OTP_HMAC_SECRET=<replace_with_openssl_rand_hex_32>
-JWT_ACCESS_SECRET=<replace_with_openssl_rand_hex_32>
-JWT_REFRESH_SECRET=<replace_with_openssl_rand_hex_32>
-JWT_ACCESS_EXPIRES_IN=15m
-JWT_REFRESH_EXPIRES_IN=7d
-ADMIN_PHONES=+919876543210
-
-# Frontend Origin(s) for CORS (REQUIRED in production, comma-separated)
-CLIENT_ORIGIN=https://raktsetu.vercel.app
-APP_BASE_URL=https://raktsetu.vercel.app
-
-# OTP Delivery Channel ('twilio_whatsapp' | 'meta_cloud' | 'console' | 'demo')
-# Defaults to 'console' in dev/test, 'twilio_whatsapp' in production. 'console' is forbidden in production.
-OTP_PROVIDER=twilio_whatsapp
-OTP_TTL_SECONDS=300
-
-# Twilio WhatsApp Sandbox
-TWILIO_ACCOUNT_SID=
-TWILIO_AUTH_TOKEN=
-TWILIO_WHATSAPP_FROM=whatsapp:+14155238886
-TWILIO_SANDBOX_JOIN_CODE=
-TWILIO_OTP_CONTENT_SID=
-TWILIO_SMS_NUMBER=
-
-# Meta WhatsApp Business Cloud API (Optional — only used when OTP_PROVIDER=meta_cloud)
-WHATSAPP_CLOUD_API_URL=https://graph.facebook.com/v20.0
-WHATSAPP_PHONE_NUMBER_ID=
-WHATSAPP_ACCESS_TOKEN=
-WHATSAPP_OTP_TEMPLATE_NAME=otp_verification
-WHATSAPP_WEBHOOK_VERIFY_TOKEN=raktsetu_webhook_verify_token
-WHATSAPP_APP_SECRET=
-
-# Demonstration & Wave Escalation
-DEMO_MODE=false
-FAST_FORWARD_WAVE_SECONDS=6
-
-# Donor Alert Notification Provider ('mock' | 'twilio' | 'whatsapp_cloud' | 'sms')
-NOTIFICATION_PROVIDER=mock
-```
-
-### Frontend (`client/.env`)
-
-```env
-# URL of the deployed Express backend (no trailing slash)
-VITE_API_URL=http://localhost:5000
-```
+*(Optional Alternative: Set `OTP_PROVIDER=meta_cloud` and supply `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_OTP_TEMPLATE_NAME`, `WHATSAPP_WEBHOOK_VERIFY_TOKEN`, and `WHATSAPP_APP_SECRET` to use Meta's free `+1 555` developer test number, limited to 5 manually verified recipient numbers.)*
 
 ---
 
-## 📱 5. Twilio WhatsApp Sandbox Setup & Rules
+## 📋 Complete Environment Variable Reference
 
-RaktSetu uses the **Twilio WhatsApp Sandbox** by default in production (`OTP_PROVIDER=twilio_whatsapp`) so real 6-digit OTPs can be delivered over WhatsApp without a paid Meta Business verification or credit card.
+### Vercel (Frontend — `client/.env`)
 
-### Official Twilio WhatsApp Sandbox Rules
+| Variable | Required | Default / Example | Purpose |
+|---|---|---|---|
+| `VITE_API_URL` | **Yes (Prod)** | `https://raktsetu-api.onrender.com` | Backend origin (no trailing slash) used for Axios REST calls and EventSource SSE streams |
+| `VITE_APP_NAME` | No | `RaktSetu` | Application title shown in UI branding |
 
-1. **Sandbox Number & Opt-In Requirement:**
-   - The shared Twilio WhatsApp Sandbox number is **`+1 415 523 8886`** (`whatsapp:+14155238886`).
-   - Every recipient must first send **`join <sandbox-keyword>`** from WhatsApp to `+1 415 523 8886` before Twilio will deliver any outbound message to them.
-2. **24-Hour Customer Service Window:**
-   - Sending `join <sandbox-keyword>` (or any inbound WhatsApp message) opens a **24-hour customer service window**.
-   - Within 24 hours, RaktSetu can send a free-form OTP body (`Body`).
-   - Outside 24 hours, free-form messages fail with **Twilio Error `63016`**. To deliver OTPs outside the 24-hour window, either configure a pre-approved template via Twilio Content API (`TWILIO_OTP_CONTENT_SID` + `ContentVariables`) or ask the user to send an inbound message to reopen the window.
-3. **72-Hour Sandbox Session Expiry:**
-   - A Twilio WhatsApp Sandbox session **expires after 72 hours (3 days)**, after which the recipient must re-send `join <sandbox-keyword>` to `+1 415 523 8886`.
-   - Attempting to message a recipient who has never joined or whose 72-hour sandbox session expired fails with **Twilio Error `63015`** (mapped by RaktSetu to `SANDBOX_NOT_JOINED` with a one-click `wa.me` join prompt).
-4. **Sandbox Rate Limit:**
-   - The shared sandbox number enforces a rate limit of **1 outbound message every 3 seconds**.
+### Render / Backend (`server/.env`)
 
-### Setup Steps
-
-1. Create a free Twilio account (no credit card required for trial) and open **Messaging ➔ Try it out ➔ Send a WhatsApp message**.
-2. Copy your **Account SID**, **Auth Token**, and the **sandbox join keyword** (shown as `join <two-words>`).
-3. Set `OTP_PROVIDER=twilio_whatsapp`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_WHATSAPP_FROM=whatsapp:+14155238886`, and `TWILIO_SANDBOX_JOIN_CODE=<two-words>`.
-4. *(Optional)* To send OTPs outside the 24-hour window, create an Authentication/Utility template in **Twilio Content Template Builder** with variable `{{1}}` for the OTP code and set `TWILIO_OTP_CONTENT_SID=HX...`.
-5. *(Optional Alternative)* To use Meta's WhatsApp Business Cloud API test number instead, set `OTP_PROVIDER=meta_cloud`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_ACCESS_TOKEN`, and `WHATSAPP_OTP_TEMPLATE_NAME` (default `otp_verification`).
+| Variable | Required | Default / Example | Purpose |
+|---|---|---|---|
+| `NODE_ENV` | **Yes** | `production` | Enables strict env validation, `Secure` cookies, and production guards |
+| `PORT` | No | `5000` | HTTP listen port (Render injects `PORT` automatically) |
+| `MONGODB_URI` | **Yes** | `mongodb+srv://.../raktsetu` | MongoDB Atlas M0 or replica-set connection string |
+| `RUN_WORKER_IN_API` | No | `true` | `true` runs wave scheduler & `node-cron` inside the API process (Render); `false` delegates to `dist/scheduler.js` (Docker) |
+| `CORS_ORIGIN` | **Yes (Prod)** | `https://raktsetu.vercel.app` | Primary comma-separated allowed CORS origins (`CLIENT_ORIGIN` supported as alias) |
+| `CORS_ORIGIN_PREVIEW_REGEX` | No | `^https://raktsetu-.*\.vercel\.app$` | Optional JS regex string matching dynamic Vercel preview deployment origins |
+| `CLIENT_ORIGIN` | Alias | `https://raktsetu.vercel.app` | Backward-compatibility alias for `CORS_ORIGIN` |
+| `APP_BASE_URL` | **Yes (Prod)** | `https://raktsetu.vercel.app` | Public frontend URL embedded in notification deep links |
+| `PUBLIC_API_URL` | **Yes (Webhooks)** | `https://raktsetu-api.onrender.com` | Exact public API origin (no trailing slash) for Twilio `X-Twilio-Signature` validation |
+| `COOKIE_SAME_SITE` | No | `none` (prod) / `lax` (dev) | Refresh cookie `SameSite` policy (`none` \| `lax` \| `strict`) |
+| `JWT_ACCESS_SECRET` | **Yes (Prod)** | `openssl rand -hex 32` | ≥ 32-char secret for signing 15m access JWTs |
+| `JWT_REFRESH_SECRET` | **Yes (Prod)** | `openssl rand -hex 32` | ≥ 32-char secret for signing 7d rotating refresh JWTs |
+| `JWT_ACCESS_EXPIRES_IN` | No | `15m` | Access token lifetime |
+| `JWT_REFRESH_EXPIRES_IN` | No | `7d` | Refresh token & cookie lifetime |
+| `OTP_HMAC_SECRET` | **Yes (Prod)** | `openssl rand -hex 32` | ≥ 32-char pepper for HMAC-SHA-256 OTP hashes in MongoDB TTL |
+| `OTP_TTL_SECONDS` | No | `300` | OTP challenge expiry in seconds (default 5 min) |
+| `OTP_PROVIDER` | No | `twilio_whatsapp` (prod) / `console` (dev) | `twilio_whatsapp` \| `meta_cloud` \| `console` \| `demo` (`console` fails boot in production) |
+| `NOTIFY_PROVIDER` | No | `mock` | Donor alert channel: `mock` \| `twilio_whatsapp` \| `twilio` \| `whatsapp_cloud` \| `meta_cloud` \| `sms` |
+| `ALLOW_REAL_SEND_TO_SEEDED` | No | `false` | Safety guard: keeps `isSeeded: true` donors isolated to `MockProvider` unless explicitly `true` |
+| `ADMIN_PHONES` | No | `+919876543210` | Comma-separated E.164 phone allowlist allowed to hold the `admin` role |
+| `TWILIO_ACCOUNT_SID` | If Twilio | `AC...` | Twilio Account SID |
+| `TWILIO_AUTH_TOKEN` | If Twilio | `...` | Twilio Auth Token (also validates inbound webhook signatures) |
+| `TWILIO_WHATSAPP_FROM` | If Twilio | `whatsapp:+14155238886` | Twilio WhatsApp sender (`whatsapp:+...`) |
+| `TWILIO_SANDBOX_JOIN_CODE` | If Sandbox | `<two-words>` | Sandbox keyword shown to users for `join <keyword>` opt-in |
+| `TWILIO_OTP_CONTENT_SID` | No | `HX...` | Optional Content API template SID for outside-24h WhatsApp OTP delivery |
+| `WHATSAPP_CLOUD_API_URL` | If Meta | `https://graph.facebook.com/v20.0` | Meta Graph API base URL |
+| `WHATSAPP_PHONE_NUMBER_ID` | If Meta | `...` | Meta WhatsApp phone number ID |
+| `WHATSAPP_ACCESS_TOKEN` | If Meta | `...` | Meta System User permanent access token |
+| `WHATSAPP_OTP_TEMPLATE_NAME` | If Meta | `otp_verification` | Approved Meta `AUTHENTICATION` template name |
+| `WHATSAPP_WEBHOOK_VERIFY_TOKEN` | If Meta | `...` | Verify token for Meta `GET /api/v1/webhooks/whatsapp` challenge |
+| `WHATSAPP_APP_SECRET` | If Meta | `...` | Meta App Secret for `X-Hub-Signature-256` verification |
+| `DEMO_MODE` | No | `false` | Enables isolated `/api/v1/demo/*` sandbox tour and fast wave timers |
+| `FAST_FORWARD_WAVE_SECONDS` | No | `6` | Wave interval in seconds when `DEMO_MODE=true` |
 
 ---
 
-## ✅ 6. How to Verify All Features
+## ✅ Post-Deploy Smoke-Test Checklist
 
-Once deployed, follow these steps to verify all core platform features:
+Run these 8 checks after deploying Atlas + Render + Vercel + Twilio:
 
-1. **Verify Health**:
-   - Open `https://<your-api-url>/health` in your browser.
-   - Expected response: `{"status":"ok","timestamp":"..."}`
-2. **Create an Emergency Request**:
-   - Navigate to the frontend homepage.
-   - Click **"Raise Emergency Request"**.
-   - Select patient blood group (e.g. `O-` or `A+`), required units (`2`), and select hospital location.
-   - Submit the form. You will be redirected to the **Live Dashboard** (`/r/:code`).
-3. **Observe Automated 4-Wave Escalation**:
-   - In Demo Mode (`DEMO_MODE=true`), wave radii automatically expand every 6 seconds:
-     - **Wave 1:** 0–5 km radius
-     - **Wave 2:** 5–15 km radius
-     - **Wave 3:** 15–30 km radius
-     - **Wave 4:** 30–50 km radius
-   - Donor responses will simulate and appear live on the dashboard with verified status.
-4. **Register as a Donor**:
-   - Click **"Become a Donor"** in the navigation header.
-   - Complete the onboarding form: Age (18–65), Weight ($\ge$45kg), Blood Group, Location, and consent to DPDP Act 2023.
-   - Verification badge and donor registration will be confirmed.
-5. **Access Platform Admin**:
-   - Click **"Admin"** in the header (`/admin`).
-   - Monitor real-time active requests, donor counts, system health, and inspect the tamper-evident SHA-256 audit log.
+1. **Health Endpoint (`GET /health`):**
+   - Visit `https://<your-render-service>.onrender.com/health`.
+   - Verify HTTP `200` and JSON `{ "ok": true, "status": "ok", "redis": "disabled", "mongo": "connected", "uptime": <number> }`.
+2. **Cold-Start Wake Screen:**
+   - Open your Vercel URL after Render has been idle (or simulate a sleeping response). Confirm **"Waking up the server…"** (`Free hosting sleeps when idle; this takes up to ~60 s`) appears cleanly and disappears automatically once `/health` reports `ok: true`.
+3. **Real OTP Send & Verify:**
+   - Send `join <TWILIO_SANDBOX_JOIN_CODE>` to `+1 415 523 8886` from your test phone, request an OTP on `/request` or `/donor`, and verify the 6-digit code received on WhatsApp.
+4. **Cross-Site Cookie Persistence Across Reload:**
+   - Refresh the browser (`Cmd+R` / `F5`) while logged in. Confirm DevTools Network shows `POST /api/v1/auth/refresh` returning `200` (with `Set-Cookie: ... HttpOnly; Secure; SameSite=None; Path=/api/v1/auth`) or `GET /api/v1/auth/me` restoring your session without logging out.
+5. **Emergency Request & Wave Escalation:**
+   - Submit an emergency request and verify redirect to `/r/:code` (`RS-XXXXXX`) and Wave 1 dispatch.
+6. **SSE Live Updates + Reconnect Sync:**
+   - Open `/r/:code` and verify the `EventSource` stream connects directly to `https://<your-render-service>.onrender.com/api/v1/requests/<id>/stream` with `200 text/event-stream` and periodic `: ping` keep-alives. Briefly toggle offline in DevTools and back online; confirm reconnect passes `lastEventId` and triggers a state sync.
+7. **Seeded Donor Mock Isolation:**
+   - Trigger waves with seeded donors present in MongoDB and verify Render logs show seeded donors (`isSeeded: true`) routing strictly to `MockProvider` with zero real Twilio/WhatsApp calls.
+8. **Inbound Twilio WhatsApp Webhook:**
+   - Reply `YES` (or `NO`) from your joined WhatsApp test device to an outbound alert, or send a signed Twilio webhook test to `POST ${PUBLIC_API_URL}/api/v1/webhooks/whatsapp`. Verify `200` TwiML response and idempotent acceptance/decline recording (while unsigned requests fail closed with `401`).
+
+---
+
+## ⏱️ Optional External Keep-Warm Cron
+
+- If you want snappier demo responsiveness during portfolio reviews, you can configure a free external monitor (such as [cron-job.org](https://cron-job.org) or [UptimeRobot](https://uptimerobot.com)) to `GET https://<your-render-service>.onrender.com/health` every **10–14 minutes** (note: Render Free Web Services still enforce monthly free instance hours).
+- **Important:** RaktSetu does **NOT** depend on an external keep-warm ping for correctness—even if Render sleeps for hours, the `ServerWakeOverlay` wakes the API cleanly on arrival and `reconcileActiveRequests()` immediately catches up overdue expirations and pending waves from MongoDB on boot.
+
+---
+
+## 🐳 Self-Hosted Docker Compose + Caddy Reverse Proxy
+
+For single-VPS / self-hosted production (DigitalOcean, Hetzner, AWS EC2) with automatic Let's Encrypt HTTPS, RaktSetu uses `docker-compose.prod.yml` and `Caddyfile`:
+
+- **`server` container:** Runs the Express REST + SSE API with **`RUN_WORKER_IN_API=false`** so HTTP request handling and SSE streams stay isolated from background cron/timer load.
+- **`worker` container:** Runs **`node dist/scheduler.js`** (`npm run start:worker`), connecting to MongoDB, running `reconcileActiveRequests()` on boot, and executing wave timers + fast background reconciliation sweeps.
+- **`caddy` container:** Serves `Caddyfile` on ports `80`/`443` with automatic TLS and `flush_interval -1` on `/api/*` so SSE streams are never buffered.
+
+### Launch Self-Hosted Stack
+
+1. Create a root `.env` from `.env.example` and set:
+   ```env
+   DOMAIN=raktsetu.example.com
+   CORS_ORIGIN=https://raktsetu.example.com
+   APP_BASE_URL=https://raktsetu.example.com
+   PUBLIC_API_URL=https://raktsetu.example.com
+   RUN_WORKER_IN_API=false
+   OTP_HMAC_SECRET=<openssl rand -hex 32>
+   JWT_ACCESS_SECRET=<openssl rand -hex 32>
+   JWT_REFRESH_SECRET=<openssl rand -hex 32>
+   OTP_PROVIDER=twilio_whatsapp
+   NOTIFY_PROVIDER=mock
+   ```
+2. Build and start all production containers (`mongo`, `server`, `worker`, `client`, `caddy`):
+   ```bash
+   docker compose -f docker-compose.prod.yml up -d --build
+   ```
+3. Verify status and logs:
+   ```bash
+   docker compose -f docker-compose.prod.yml ps
+   docker compose -f docker-compose.prod.yml logs -f server worker
+   ```
+
+*(For local multi-container testing without TLS, run `docker compose up -d --build` using `docker-compose.yml`.)*
