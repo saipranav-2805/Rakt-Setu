@@ -1,5 +1,6 @@
 import { Router, Request, Response } from 'express';
 import rateLimit, { ClientRateLimitInfo, Options, Store } from 'express-rate-limit';
+import { z } from 'zod';
 import {
   createSession,
   getScenarioState,
@@ -7,6 +8,7 @@ import {
   verifyScenarioAudit
 } from '../controllers/demoController.js';
 import { requireAuth } from '../middlewares/auth.js';
+import { validate } from '../middlewares/validate.js';
 import {
   RateLimitBucket,
   decrementRateLimitBucket,
@@ -85,11 +87,36 @@ const demoSessionIpLimiter = rateLimit({
   }
 });
 
+const demoScenarioParamSchema = z.object({
+  id: z
+    .string()
+    .trim()
+    .regex(/^[a-zA-Z0-9_-]{4,64}$/, 'Invalid scenario ID format')
+});
+
+const demoEmptyBodySchema = z.object({}).strict().default({});
+
 const router = Router();
 
-router.post('/session', demoSessionIpLimiter, createSession);
-router.post('/scenarios/:id/start', requireAuth, startScenario);
-router.get('/scenarios/:id/state', requireAuth, getScenarioState);
-router.get('/scenarios/:id/audit-verify', requireAuth, verifyScenarioAudit);
+router.post('/session', demoSessionIpLimiter, validate(demoEmptyBodySchema), createSession);
+router.post(
+  '/scenarios/:id/start',
+  validate(demoScenarioParamSchema, 'params'),
+  requireAuth,
+  validate(demoEmptyBodySchema),
+  startScenario
+);
+router.get(
+  '/scenarios/:id/state',
+  validate(demoScenarioParamSchema, 'params'),
+  requireAuth,
+  getScenarioState
+);
+router.get(
+  '/scenarios/:id/audit-verify',
+  validate(demoScenarioParamSchema, 'params'),
+  requireAuth,
+  verifyScenarioAudit
+);
 
 export default router;

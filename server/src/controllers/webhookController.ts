@@ -1,4 +1,4 @@
-import { Request, Response } from 'express';
+import { NextFunction, Request, Response } from 'express';
 import crypto from 'node:crypto';
 import { env } from '../config/env.js';
 import { WebhookEvent } from '../models/WebhookEvent.js';
@@ -169,7 +169,12 @@ function normalizeWebhookStatus(rawStatus: string): NotificationStatus | null {
  * - Preserves monotonic status rank against out-of-order callbacks
  * - Routes inbound YES/NO replies through shared atomic acceptRequestForDonor / declineRequestForDonor
  */
-export async function handleWhatsAppWebhook(req: Request, res: Response): Promise<void> {
+export async function handleWhatsAppWebhook(
+  req: Request,
+  res: Response,
+  next?: NextFunction
+): Promise<void> {
+  try {
   // 1. Meta GET verification challenge
   if (req.method === 'GET') {
     const verifyToken =
@@ -195,17 +200,29 @@ export async function handleWhatsAppWebhook(req: Request, res: Response): Promis
   if (twilioSignature !== undefined) {
     provider = 'twilio';
     if (!validateTwilioSignature(req, twilioSignature)) {
-      res.status(401).json({ success: false, error: 'Invalid webhook signature' });
+      res.status(401).json({
+        success: false,
+        error: 'Invalid webhook signature',
+        code: 'INVALID_WEBHOOK_SIGNATURE'
+      });
       return;
     }
   } else if (metaSignature !== undefined) {
     provider = 'whatsapp';
     if (!verifyMetaSignature(rawBodyBuf, metaSignature)) {
-      res.status(401).json({ success: false, error: 'Invalid webhook signature' });
+      res.status(401).json({
+        success: false,
+        error: 'Invalid webhook signature',
+        code: 'INVALID_WEBHOOK_SIGNATURE'
+      });
       return;
     }
   } else {
-    res.status(401).json({ success: false, error: 'Invalid webhook signature' });
+    res.status(401).json({
+      success: false,
+      error: 'Invalid webhook signature',
+      code: 'INVALID_WEBHOOK_SIGNATURE'
+    });
     return;
   }
 
@@ -351,4 +368,11 @@ export async function handleWhatsAppWebhook(req: Request, res: Response): Promis
   }
 
   res.status(200).json({ success: true, processed: true });
+  } catch (err) {
+    if (next) {
+      next(err);
+      return;
+    }
+    throw err;
+  }
 }

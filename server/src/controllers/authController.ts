@@ -170,7 +170,11 @@ export async function verifyOtp(req: Request, res: Response, next: NextFunction)
       });
     } else {
       if (user.status === 'banned') {
-        res.status(403).json({ success: false, error: 'User account inactive or banned' });
+        res.status(403).json({
+          success: false,
+          error: 'User account inactive or banned',
+          code: 'ACCOUNT_BANNED'
+        });
         return;
       }
       user.phoneVerifiedAt = new Date();
@@ -209,7 +213,11 @@ export async function refreshAccessToken(
   try {
     const rawToken = req.cookies?.[REFRESH_COOKIE_NAME] as string | undefined;
     if (!rawToken) {
-      res.status(401).json({ success: false, error: 'Refresh token required' });
+      res.status(401).json({
+        success: false,
+        error: 'Refresh token required',
+        code: 'REFRESH_TOKEN_REQUIRED'
+      });
       return;
     }
 
@@ -222,13 +230,21 @@ export async function refreshAccessToken(
       };
     } catch {
       clearRefreshCookie(res);
-      res.status(401).json({ success: false, error: 'Invalid or expired refresh token' });
+      res.status(401).json({
+        success: false,
+        error: 'Invalid or expired refresh token',
+        code: 'INVALID_REFRESH_TOKEN'
+      });
       return;
     }
 
     if (!payload.userId || !payload.familyId) {
       clearRefreshCookie(res);
-      res.status(401).json({ success: false, error: 'Invalid refresh token payload' });
+      res.status(401).json({
+        success: false,
+        error: 'Invalid refresh token payload',
+        code: 'INVALID_REFRESH_TOKEN'
+      });
       return;
     }
 
@@ -238,7 +254,11 @@ export async function refreshAccessToken(
 
     if (!storedToken || storedToken.expiresAt.getTime() <= now.getTime()) {
       clearRefreshCookie(res);
-      res.status(401).json({ success: false, error: 'Invalid or expired refresh token' });
+      res.status(401).json({
+        success: false,
+        error: 'Invalid or expired refresh token',
+        code: 'INVALID_REFRESH_TOKEN'
+      });
       return;
     }
 
@@ -249,7 +269,11 @@ export async function refreshAccessToken(
         { $set: { revokedAt: now } }
       ).exec();
       clearRefreshCookie(res);
-      res.status(401).json({ success: false, error: 'Refresh token reuse detected; session revoked' });
+      res.status(401).json({
+        success: false,
+        error: 'Refresh token reuse detected; session revoked',
+        code: 'REFRESH_TOKEN_REUSE_DETECTED'
+      });
       return;
     }
 
@@ -260,9 +284,11 @@ export async function refreshAccessToken(
         { $set: { revokedAt: now } }
       ).exec();
       clearRefreshCookie(res);
-      res
-        .status(user?.status === 'banned' ? 403 : 401)
-        .json({ success: false, error: 'User account inactive or banned' });
+      res.status(user?.status === 'banned' ? 403 : 401).json({
+        success: false,
+        error: 'User account inactive or banned',
+        code: user?.status === 'banned' ? 'ACCOUNT_BANNED' : 'INVALID_REFRESH_TOKEN'
+      });
       return;
     }
 
@@ -279,7 +305,11 @@ export async function refreshAccessToken(
         { $set: { revokedAt: now } }
       ).exec();
       clearRefreshCookie(res);
-      res.status(401).json({ success: false, error: 'Refresh token reuse detected; session revoked' });
+      res.status(401).json({
+        success: false,
+        error: 'Refresh token reuse detected; session revoked',
+        code: 'REFRESH_TOKEN_REUSE_DETECTED'
+      });
       return;
     }
 
@@ -320,7 +350,11 @@ export async function logout(req: Request, res: Response, next: NextFunction): P
 export async function getCurrentUser(req: Request, res: Response): Promise<void> {
   const authReq = req as AuthenticatedRequest;
   if (!authReq.user) {
-    res.status(401).json({ success: false, error: 'Authentication required' });
+    res.status(401).json({
+      success: false,
+      error: 'Authentication required',
+      code: 'AUTH_REQUIRED'
+    });
     return;
   }
 

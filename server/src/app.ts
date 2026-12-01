@@ -12,6 +12,7 @@ import webhookRoutes from './routes/webhookRoutes.js';
 import adminRoutes from './routes/adminRoutes.js';
 import demoRoutes from './routes/demoRoutes.js';
 import { errorHandler } from './middlewares/errorHandler.js';
+import { sanitizeInput } from './middlewares/sanitize.js';
 import { getPublicOtpConfig } from './services/notifications/index.js';
 
 export const app = express();
@@ -48,6 +49,7 @@ const captureRawBody = (req: express.Request, _res: express.Response, buf: Buffe
 };
 app.use(express.json({ verify: captureRawBody }));
 app.use(express.urlencoded({ extended: true, verify: captureRawBody }));
+app.use(sanitizeInput);
 
 // Production Rate Limiting
 const globalLimiter = rateLimit({
@@ -109,7 +111,11 @@ app.use(
   '/api/v1/demo',
   (_req, res, next) => {
     if (!env.demoEnabled) {
-      res.status(404).json({ success: false, error: 'Interactive demo mode is disabled' });
+      res.status(404).json({
+        success: false,
+        error: 'Interactive demo mode is disabled',
+        code: 'DEMO_DISABLED'
+      });
       return;
     }
     next();
