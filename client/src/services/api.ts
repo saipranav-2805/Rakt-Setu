@@ -44,8 +44,44 @@ export interface ApiError extends Error {
 
 const TOKEN_STORAGE_KEY = 'raktsetu_token';
 const USER_STORAGE_KEY = 'raktsetu_user';
+const DEMO_TOKEN_STORAGE_KEY = 'raktsetu_demo_token';
+const DEMO_SCENARIO_STORAGE_KEY = 'raktsetu_demo_scenario';
 export const AUTH_CHANGED_EVENT = 'raktsetu-auth-changed';
 export const SERVER_AWAKE_EVENT = 'raktsetu-server-awake';
+
+export function getDemoToken(): string | null {
+  try {
+    return sessionStorage.getItem(DEMO_TOKEN_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function getDemoScenarioId(): string | null {
+  try {
+    return sessionStorage.getItem(DEMO_SCENARIO_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setDemoSession(scenarioId: string, token: string): void {
+  try {
+    sessionStorage.setItem(DEMO_TOKEN_STORAGE_KEY, token);
+    sessionStorage.setItem(DEMO_SCENARIO_STORAGE_KEY, scenarioId);
+  } catch {
+    // Ignore storage quota errors in restricted browsing contexts
+  }
+}
+
+export function clearDemoSession(): void {
+  try {
+    sessionStorage.removeItem(DEMO_TOKEN_STORAGE_KEY);
+    sessionStorage.removeItem(DEMO_SCENARIO_STORAGE_KEY);
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 export function getStoredToken(): string | null {
   return localStorage.getItem(TOKEN_STORAGE_KEY);
@@ -202,11 +238,14 @@ async function refreshAccessTokenSingleFlight(): Promise<string | null> {
   return refreshPromise;
 }
 
-// Request interceptor to attach JWT token if stored
+// Request interceptor to attach JWT token if stored (never attach real login token to /demo/ calls)
 api.interceptors.request.use((config: InternalAxiosRequestConfig) => {
-  const token = getStoredToken();
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
+  const reqUrl = String(config.url || '');
+  if (!config.headers.Authorization && !reqUrl.includes('/demo/')) {
+    const token = getStoredToken();
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
   }
   return config;
 });
@@ -233,7 +272,8 @@ api.interceptors.response.use(
     const reqUrl = String(originalRequest?.url || '');
     const isAuthBypass =
       reqUrl.includes('/auth/refresh') ||
-      reqUrl.includes('/auth/otp/');
+      reqUrl.includes('/auth/otp/') ||
+      reqUrl.includes('/demo/');
 
     if (
       status === 401 &&
@@ -348,8 +388,161 @@ export const donorsAPI = {
   updateProfile: (profileData: any) => api.patch('/donors/me', profileData)
 };
 
+export interface DemoSessionResponse {
+  success: boolean;
+  scenarioId: string;
+  accessToken: string;
+  expiresInSeconds: number;
+}
+
+export interface DemoScoreBreakdown {
+  proximityScore: number;
+  responseScore: number;
+  exactMatchBonus: number;
+  recencyOfActivity: number;
+  fatigueInverse: number;
+}
+
+export interface DemoRankedCandidate {
+  donorId: string;
+  firstName?: string;
+  donorFirstName?: string;
+  name?: string;
+  bloodGroup: string;
+  distanceKm: number;
+  score: number;
+  wave?: number;
+  coordinates?: [number, number];
+  location?: { type?: string; coordinates: [number, number] };
+  breakdown: DemoScoreBreakdown;
+}
+
+export interface DemoNotificationRecord {
+  id?: string;
+  _id?: string;
+  donorId: string;
+  donorFirstName?: string;
+  firstName?: string;
+  bloodGroup?: string;
+  distanceKm?: number;
+  coordinates?: [number, number];
+  wave: number;
+  status: string;
+  response?: string | null;
+  phoneMasked?: string;
+  createdAt?: string;
+}
+
+export interface DemoAcceptanceRecord {
+  id?: string;
+  _id?: string;
+  donorId?: string;
+  donorFirstName?: string;
+  firstName?: string;
+  bloodGroup?: string;
+  status: 'ACCEPTED' | 'WAITLISTED' | string;
+  acceptedAt?: string;
+  contactUnlocked?: boolean;
+  phone?: string;
+  donorPhoneRevealed?: string;
+  donorPhoneMasked?: string;
+  phoneMasked?: string;
+  coordinates?: [number, number];
+}
+
+export interface DemoAuditEventRecord {
+  id?: string;
+  _id?: string;
+  type: string;
+  actor: string;
+  prevHash: string;
+  hash: string;
+  chainScope?: string;
+  createdAt?: string;
+  payload?: Record<string, any>;
+}
+
+export interface DemoTimelineEvent {
+  type: string;
+  timestamp?: string;
+  payload?: Record<string, any>;
+}
+
+export interface DemoScenarioRequest {
+  id?: string;
+  _id?: string;
+  code: string;
+  patient: {
+    age?: number;
+    gender?: string;
+    bloodGroup: string;
+  };
+  compatibleGroups?: string[];
+  unitsNeeded: number;
+  unitsConfirmed: number;
+  hospital: {
+    name: string;
+    address: string;
+    location: {
+      type?: string;
+      coordinates: [number, number];
+    };
+  };
+  urgency?: string;
+  state: string;
+  currentWave: number;
+  radiusKm: number;
+  isDemo?: boolean;
+  demoScenarioId?: string;
+  expiresAt?: string;
+}
+
+export interface DemoScenarioStateResponse {
+  success: boolean;
+  request: DemoScenarioRequest | null;
+  rankedCandidates: DemoRankedCandidate[];
+  notifications: DemoNotificationRecord[];
+  acceptances: DemoAcceptanceRecord[];
+  auditEvents: DemoAuditEventRecord[];
+  timelineEvents: DemoTimelineEvent[];
+}
+
+export interface DemoAuditVerifyResponse {
+  success: boolean;
+  valid: boolean;
+  count: number;
+  brokenAtId?: string;
+}
+
+export const demoAPI = {
+  createSession: () => api.post<DemoSessionResponse>('/demo/session'),
+  startScenario: (id: string, demoToken: string) =>
+    api.post<{ success: boolean; request: DemoScenarioRequest }>(
+      `/demo/scenarios/${encodeURIComponent(id)}/start`,
+      {},
+      { headers: { Authorization: `Bearer ${demoToken}` } }
+    ),
+  getScenarioState: (id: string, demoToken: string) =>
+    api.get<DemoScenarioStateResponse>(
+      `/demo/scenarios/${encodeURIComponent(id)}/state`,
+      { headers: { Authorization: `Bearer ${demoToken}` } }
+    ),
+  verifyAuditChain: (id: string, demoToken: string) =>
+    api.get<DemoAuditVerifyResponse>(
+      `/demo/scenarios/${encodeURIComponent(id)}/audit-verify`,
+      { headers: { Authorization: `Bearer ${demoToken}` } }
+    )
+};
+
+export type AdminRequestFilter = 'real' | 'all' | 'demo';
+
 export const adminAPI = {
   getStats: () => api.get('/admin/stats'),
-  getFlaggedRequests: () => api.get('/admin/requests?flagged=true'),
+  getFlaggedRequests: (filter: AdminRequestFilter = 'real') => {
+    const params = new URLSearchParams({ flagged: 'true' });
+    if (filter === 'all') params.set('includeDemo', 'true');
+    if (filter === 'demo') params.set('demoOnly', 'true');
+    return api.get(`/admin/requests?${params.toString()}`);
+  },
   banUser: (userId: string, reason?: string) => api.post(`/admin/users/${userId}/ban`, { reason })
 };

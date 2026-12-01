@@ -191,11 +191,25 @@ export default function LiveDashboardPage() {
 
   useEffect(() => {
     if (!sseEvent) return;
-    if (sseEvent.type === 'WAVE_ADVANCED') {
+    if (sseEvent.type === 'wave.started' || sseEvent.type === 'WAVE_ADVANCED') {
+      const wave = sseEvent.payload?.wave;
+      const radiusKm = sseEvent.payload?.radiusKm;
       setRequest((prev: any) =>
-        prev ? { ...prev, currentWave: sseEvent.payload.wave, radiusKm: sseEvent.payload.radiusKm } : prev
+        prev
+          ? {
+              ...prev,
+              currentWave: wave ?? prev.currentWave,
+              radiusKm: radiusKm ?? prev.radiusKm,
+            }
+          : prev
       );
-    } else if (sseEvent.type === 'DONOR_ACCEPTED' || sseEvent.type === 'DONOR_WAITLISTED') {
+    } else if (
+      sseEvent.type === 'acceptance.confirmed' ||
+      sseEvent.type === 'acceptance.waitlisted' ||
+      sseEvent.type === 'request.fulfilled' ||
+      sseEvent.type === 'DONOR_ACCEPTED' ||
+      sseEvent.type === 'DONOR_WAITLISTED'
+    ) {
       fetchRequest();
     }
   }, [sseEvent, fetchRequest]);
@@ -291,6 +305,11 @@ export default function LiveDashboardPage() {
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
+            {request.isDemo === true && (
+              <span className="inline-flex items-center bg-amber-100 text-amber-800 border border-amber-200 px-2.5 py-1 rounded-full text-[11px] font-bold">
+                Demo data is synthetic
+              </span>
+            )}
             <LivePulse connected={connected} />
             <button
               onClick={copyShareLink}
@@ -326,14 +345,14 @@ export default function LiveDashboardPage() {
         <WaveProgressBar currentWave={request.currentWave || 1} radiusKm={request.radiusKm || 5} />
       </div>
 
-      {/* ── Demo Acceleration Banner ── */}
-      {!isFulfilled && (
+      {/* ── Demo Acceleration Banner (only for synthetic demo requests) ── */}
+      {!isFulfilled && request.isDemo === true && (
         <div className="bg-gradient-to-r from-amber-500/10 via-blood-500/10 to-emerald-500/10 border border-amber-300/40 rounded-2xl p-4 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs shadow-sm">
           <div className="flex items-center space-x-2.5 text-slate-700">
             <Zap className="w-4 h-4 text-amber-500 flex-shrink-0 animate-bounce" />
             <div>
-              <span className="font-bold text-slate-800">Fast Wave Search Active:</span>
-              <span className="text-slate-600 ml-1">Expanding wave radius every 6 seconds. You can also simulate an immediate donor response:</span>
+              <span className="font-bold text-slate-800">Demo Wave Search Active:</span>
+              <span className="text-slate-600 ml-1">Demo data is synthetic. You can also simulate an immediate donor response:</span>
             </div>
           </div>
           <button
@@ -374,16 +393,18 @@ export default function LiveDashboardPage() {
             </div>
             <div className="flex items-center justify-center space-x-2 text-xs text-slate-500">
               <Clock className="w-4 h-4 text-amber-500 animate-spin" style={{ animationDuration: '2s' }} />
-              <span>Auto-escalating wave radius every 6 seconds</span>
+              <span>Escalating wave radius automatically if units remain unfulfilled</span>
             </div>
-            <button
-              onClick={handleSimulateDonorResponse}
-              disabled={simulating}
-              className="inline-flex items-center space-x-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-5 py-2.5 rounded-xl shadow-md transition-all mt-2"
-            >
-              <Zap className="w-3.5 h-3.5 fill-white" />
-              <span>{simulating ? 'Processing Acceptance...' : '⚡ Simulate Instant Donor Response'}</span>
-            </button>
+            {request.isDemo === true && (
+              <button
+                onClick={handleSimulateDonorResponse}
+                disabled={simulating}
+                className="inline-flex items-center space-x-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-5 py-2.5 rounded-xl shadow-md transition-all mt-2"
+              >
+                <Zap className="w-3.5 h-3.5 fill-white" />
+                <span>{simulating ? 'Processing Acceptance...' : '⚡ Simulate Instant Donor Response'}</span>
+              </button>
+            )}
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

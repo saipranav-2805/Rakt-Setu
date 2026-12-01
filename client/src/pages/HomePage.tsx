@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
 import {
   ArrowRight, Heart, Users, ShieldCheck, Zap, Droplets,
-  MapPin, Clock, Waves, ChevronRight, Ambulance
+  MapPin, Clock, Waves, ChevronRight, Ambulance, Play, AlertCircle
 } from 'lucide-react';
+import { ApiError, PublicOtpConfig, demoAPI, setDemoSession } from '../services/api';
 
 const BLOOD_GROUPS = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'] as const;
 
@@ -50,12 +50,37 @@ const FEATURES = [
   },
 ];
 
-export default function HomePage() {
+interface HomePageProps {
+  publicConfig?: PublicOtpConfig | null;
+}
+
+export default function HomePage({ publicConfig }: HomePageProps) {
   const navigate = useNavigate();
   const [selectedGroup, setSelectedGroup] = useState<string>('');
+  const [launchingDemo, setLaunchingDemo] = useState(false);
+  const [demoError, setDemoError] = useState('');
+
+  const showDemoButton = publicConfig?.demoEnabled !== false;
 
   const handleStartRequest = () => {
     navigate(selectedGroup ? `/request/new?bloodGroup=${encodeURIComponent(selectedGroup)}` : '/request/new');
+  };
+
+  const handleTryDemo = async () => {
+    setLaunchingDemo(true);
+    setDemoError('');
+    try {
+      const res = await demoAPI.createSession();
+      if (res.data?.success && res.data.scenarioId && res.data.accessToken) {
+        setDemoSession(res.data.scenarioId, res.data.accessToken);
+        navigate(`/demo/${res.data.scenarioId}`);
+      }
+    } catch (err) {
+      const apiErr = err as ApiError;
+      setDemoError(apiErr.message || 'Interactive demo is currently unavailable.');
+    } finally {
+      setLaunchingDemo(false);
+    }
   };
 
   return (
@@ -84,7 +109,7 @@ export default function HomePage() {
               Never wait on chaotic social media groups again.
             </p>
 
-            <div className="flex flex-col sm:flex-row gap-3 pt-2">
+            <div className="flex flex-col sm:flex-row flex-wrap gap-3 pt-2">
               <button
                 onClick={handleStartRequest}
                 className="flex items-center justify-center space-x-2 bg-white text-blood-800 font-black px-6 py-3.5 rounded-xl shadow-lg hover:bg-blood-50 text-sm"
@@ -100,7 +125,24 @@ export default function HomePage() {
                 <Heart className="w-4 h-4 text-blood-300" />
                 <span>Become a Donor</span>
               </button>
+              {showDemoButton && (
+                <button
+                  type="button"
+                  onClick={handleTryDemo}
+                  disabled={launchingDemo}
+                  className="flex items-center justify-center space-x-2 bg-amber-400 hover:bg-amber-300 text-slate-950 font-black px-5 py-3.5 rounded-xl shadow-lg text-sm disabled:opacity-60"
+                >
+                  <Play className="w-4 h-4 fill-slate-950" />
+                  <span>{launchingDemo ? 'Starting Demo...' : 'Try Demo (no login)'}</span>
+                </button>
+              )}
             </div>
+            {demoError && (
+              <div className="inline-flex items-center space-x-2 bg-rose-950/70 border border-rose-400/40 text-rose-100 text-xs px-3.5 py-2 rounded-xl">
+                <AlertCircle className="w-4 h-4 text-rose-300 flex-shrink-0" />
+                <span>{demoError}</span>
+              </div>
+            )}
           </div>
 
           {/* Stats grid */}

@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import OtpVerification, { OtpVerifiedResult } from '../components/OtpVerification';
 import {
+  AdminRequestFilter,
   ApiError,
   PublicOtpConfig,
   adminAPI,
@@ -23,6 +24,12 @@ import {
 
 type AdminAuthState = 'checking' | 'unauthenticated' | 'forbidden' | 'authenticated';
 
+const QUEUE_FILTER_OPTIONS: { value: AdminRequestFilter; label: string }[] = [
+  { value: 'real', label: 'Real Queue' },
+  { value: 'all', label: 'Include Demo' },
+  { value: 'demo', label: 'Demo Only' },
+];
+
 interface AdminPageProps {
   publicConfig?: PublicOtpConfig | null;
 }
@@ -30,12 +37,13 @@ interface AdminPageProps {
 export default function AdminPage({ publicConfig }: AdminPageProps) {
   const [authState, setAuthState] = useState<AdminAuthState>('checking');
   const [phone, setPhone] = useState('');
+  const [queueFilter, setQueueFilter] = useState<AdminRequestFilter>('real');
   const [flaggedRequests, setFlaggedRequests] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
 
-  const fetchFlagged = useCallback(async (isRefresh = false) => {
+  const fetchFlagged = useCallback(async (isRefresh = false, filter: AdminRequestFilter = queueFilter) => {
     const token = getStoredToken();
     if (!token) {
       setAuthState('unauthenticated');
@@ -49,7 +57,7 @@ export default function AdminPage({ publicConfig }: AdminPageProps) {
     setError('');
 
     try {
-      const res = await adminAPI.getFlaggedRequests();
+      const res = await adminAPI.getFlaggedRequests(filter);
       if (res.data.success) {
         setFlaggedRequests(res.data.requests || []);
         setAuthState('authenticated');
@@ -70,7 +78,7 @@ export default function AdminPage({ publicConfig }: AdminPageProps) {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [queueFilter]);
 
   useEffect(() => {
     fetchFlagged();
@@ -278,15 +286,49 @@ export default function AdminPage({ publicConfig }: AdminPageProps) {
 
       {/* Main queue */}
       <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
-        <h2 className="font-black text-slate-800 flex items-center space-x-2 mb-5">
-          <AlertTriangle className="w-4 h-4 text-rose-500" />
-          <span>Risk Queue</span>
-          {flaggedRequests.length > 0 && (
-            <span className="ml-auto text-xs bg-rose-100 text-rose-800 font-bold px-2.5 py-1 rounded-full border border-rose-200">
-              {flaggedRequests.length} flagged
-            </span>
-          )}
-        </h2>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+          <div className="flex items-center space-x-2 flex-wrap gap-y-1.5">
+            <AlertTriangle className="w-4 h-4 text-rose-500" />
+            <h2 className="font-black text-slate-800">Risk Queue</h2>
+            {flaggedRequests.length > 0 && (
+              <span className="text-xs bg-rose-100 text-rose-800 font-bold px-2.5 py-1 rounded-full border border-rose-200">
+                {flaggedRequests.length} flagged
+              </span>
+            )}
+            {queueFilter !== 'real' && (
+              <span className="inline-flex items-center bg-amber-100 text-amber-800 border border-amber-200 px-2.5 py-0.5 rounded-full text-[11px] font-bold">
+                Demo data is synthetic
+              </span>
+            )}
+          </div>
+
+          <div
+            role="group"
+            aria-label="Queue Demo Filter"
+            className="inline-flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200 self-start sm:self-auto"
+          >
+            {QUEUE_FILTER_OPTIONS.map((opt) => {
+              const active = queueFilter === opt.value;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => {
+                    setQueueFilter(opt.value);
+                    void fetchFlagged(true, opt.value);
+                  }}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+                    active
+                      ? 'bg-white text-slate-900 shadow-sm'
+                      : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
 
         {loading ? (
           <div className="space-y-3">
@@ -318,6 +360,11 @@ export default function AdminPage({ publicConfig }: AdminPageProps) {
                   <div>
                     <div className="flex items-center space-x-2 flex-wrap gap-y-1">
                       <span className="font-black text-slate-800">#{req.code}</span>
+                      {req.isDemo === true && (
+                        <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200">
+                          DEMO (SYNTHETIC)
+                        </span>
+                      )}
                       <span className={`text-[10px] font-black px-2.5 py-1 rounded-full border ${getRiskColor(req.riskScore)}`}>
                         {getRiskLabel(req.riskScore)} RISK · {(req.riskScore * 100).toFixed(0)}%
                       </span>

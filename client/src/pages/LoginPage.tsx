@@ -1,12 +1,15 @@
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Ambulance, CheckCircle2, Heart, LogIn, LogOut, ShieldCheck } from 'lucide-react';
+import { AlertCircle, Ambulance, CheckCircle2, Heart, LogIn, LogOut, Play, ShieldCheck, Sparkles } from 'lucide-react';
 import OtpVerification, { OtpVerifiedResult } from '../components/OtpVerification';
 import {
+  ApiError,
   PublicOtpConfig,
   clearAuthSession,
+  demoAPI,
   getStoredToken,
   getStoredUser,
+  setDemoSession,
 } from '../services/api';
 
 interface LoginPageProps {
@@ -18,10 +21,14 @@ export default function LoginPage({ publicConfig }: LoginPageProps) {
   const [searchParams] = useSearchParams();
   const [phone, setPhone] = useState('');
   const [verified, setVerified] = useState(false);
+  const [launchingDemo, setLaunchingDemo] = useState(false);
+  const [demoError, setDemoError] = useState('');
 
   const [currentUser, setCurrentUser] = useState(() =>
     getStoredToken() ? getStoredUser() : null
   );
+
+  const showDemoEntry = publicConfig?.demoEnabled === true;
 
   const rawRedirect = searchParams.get('redirect');
   const safeRedirect =
@@ -47,8 +54,25 @@ export default function LoginPage({ publicConfig }: LoginPageProps) {
     setVerified(false);
   };
 
+  const handleTryDemo = async () => {
+    setLaunchingDemo(true);
+    setDemoError('');
+    try {
+      const res = await demoAPI.createSession();
+      if (res.data?.success && res.data.scenarioId && res.data.accessToken) {
+        setDemoSession(res.data.scenarioId, res.data.accessToken);
+        navigate(`/demo/${res.data.scenarioId}`);
+      }
+    } catch (err) {
+      const apiErr = err as ApiError;
+      setDemoError(apiErr.message || 'Interactive demo is currently unavailable.');
+    } finally {
+      setLaunchingDemo(false);
+    }
+  };
+
   return (
-    <div className="max-w-md mx-auto space-y-6">
+    <div className={`${!currentUser && showDemoEntry ? 'max-w-3xl' : 'max-w-md'} mx-auto space-y-6`}>
       <div className="text-center space-y-2">
         <div className="inline-flex items-center space-x-2 bg-blood-100 text-blood-800 px-3 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider">
           <LogIn className="w-3.5 h-3.5" />
@@ -106,31 +130,71 @@ export default function LoginPage({ publicConfig }: LoginPageProps) {
           </div>
         </div>
       ) : (
-        <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 sm:p-8 space-y-5">
-          <OtpVerification
-            phone={phone}
-            onPhoneChange={setPhone}
-            purpose="login"
-            onVerified={handleVerified}
-            publicConfig={publicConfig}
-            verified={verified}
-            onResetVerification={() => setVerified(false)}
-            verifyButtonLabel="Verify & Sign In"
-          />
+        <div className={showDemoEntry ? 'grid grid-cols-1 md:grid-cols-5 gap-5 items-stretch' : ''}>
+          <div className={`${showDemoEntry ? 'md:col-span-3' : ''} bg-white rounded-2xl shadow-sm border border-slate-200 p-6 sm:p-8 space-y-5`}>
+            <OtpVerification
+              phone={phone}
+              onPhoneChange={setPhone}
+              purpose="login"
+              onVerified={handleVerified}
+              publicConfig={publicConfig}
+              verified={verified}
+              onResetVerification={() => setVerified(false)}
+              verifyButtonLabel="Verify & Sign In"
+            />
 
-          <div className="border-t border-slate-100 pt-4 flex items-center justify-between text-xs text-slate-500">
-            <span className="flex items-center space-x-1">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-              <span>Passwordless OTP</span>
-            </span>
-            <Link
-              to="/register-donor"
-              className="inline-flex items-center space-x-1 font-bold text-blood-700 hover:text-blood-800"
-            >
-              <Heart className="w-3.5 h-3.5" />
-              <span>Register as Donor</span>
-            </Link>
+            <div className="border-t border-slate-100 pt-4 flex items-center justify-between text-xs text-slate-500">
+              <span className="flex items-center space-x-1">
+                <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+                <span>Passwordless OTP</span>
+              </span>
+              <Link
+                to="/register-donor"
+                className="inline-flex items-center space-x-1 font-bold text-blood-700 hover:text-blood-800"
+              >
+                <Heart className="w-3.5 h-3.5" />
+                <span>Register as Donor</span>
+              </Link>
+            </div>
           </div>
+
+          {showDemoEntry && (
+            <div className="md:col-span-2 bg-gradient-to-br from-slate-900 via-blood-950 to-slate-900 text-white rounded-2xl shadow-lg border border-blood-800/60 p-6 flex flex-col justify-between space-y-5">
+              <div className="space-y-3">
+                <div className="inline-flex items-center space-x-1.5 bg-amber-400/15 border border-amber-400/30 text-amber-300 px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider">
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>Recruiter & Reviewer Tour</span>
+                </div>
+                <h2 className="text-lg font-black leading-snug">
+                  Explore the Live Wave & Concurrency Engine
+                </h2>
+                <p className="text-xs text-slate-300 leading-relaxed">
+                  Watch an isolated B+ emergency request scan nearby seeded donors, escalate from 5 km to 15 km, handle simultaneous accepts atomically, and verify the SHA-256 audit chain — no OTP or real account needed.
+                </p>
+              </div>
+
+              <div className="space-y-2.5">
+                {demoError && (
+                  <div className="bg-rose-950/80 border border-rose-500/40 text-rose-200 text-xs px-3 py-2 rounded-xl flex items-center space-x-2">
+                    <AlertCircle className="w-4 h-4 text-rose-300 flex-shrink-0" />
+                    <span>{demoError}</span>
+                  </div>
+                )}
+                <button
+                  type="button"
+                  onClick={handleTryDemo}
+                  disabled={launchingDemo}
+                  className="w-full bg-amber-400 hover:bg-amber-300 text-slate-950 font-black py-3.5 px-4 rounded-xl text-sm flex items-center justify-center space-x-2 shadow-lg disabled:opacity-60"
+                >
+                  <Play className="w-4 h-4 fill-slate-950" />
+                  <span>{launchingDemo ? 'Starting Demo...' : 'Try Demo (no login)'}</span>
+                </button>
+                <p className="text-[11px] text-slate-400 text-center">
+                  Demo data is synthetic · Never touches your real session
+                </p>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>

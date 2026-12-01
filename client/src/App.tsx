@@ -7,6 +7,7 @@ import DonorOnboardingPage from './pages/DonorOnboardingPage';
 import DonorResponsePage from './pages/DonorResponsePage';
 import AdminPage from './pages/AdminPage';
 import LoginPage from './pages/LoginPage';
+import DemoTourPage from './pages/DemoTourPage';
 import ServerWakeOverlay from './components/ServerWakeOverlay';
 import {
   AUTH_CHANGED_EVENT,
@@ -19,7 +20,7 @@ import {
   restoreSession,
   subscribeWakeState,
 } from './services/api';
-import { Heart, Users, ShieldAlert, Droplets, Zap, LogIn, UserCheck } from 'lucide-react';
+import { Heart, Users, ShieldAlert, Droplets, LogIn, UserCheck } from 'lucide-react';
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -29,7 +30,7 @@ function ScrollToTop() {
   return null;
 }
 
-function Header({ publicConfig }: { publicConfig: PublicOtpConfig | null }) {
+function Header() {
   const location = useLocation();
   const isHome = location.pathname === '/';
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(() =>
@@ -48,8 +49,6 @@ function Header({ publicConfig }: { publicConfig: PublicOtpConfig | null }) {
     };
   }, []);
 
-  const showDemoBadge = publicConfig?.demoEnabled === true;
-
   return (
     <header className="bg-gradient-to-r from-blood-900 via-blood-800 to-blood-900 text-white sticky top-0 z-50 shadow-lg">
       <div className="max-w-6xl mx-auto px-4 py-0">
@@ -66,14 +65,6 @@ function Header({ publicConfig }: { publicConfig: PublicOtpConfig | null }) {
               </span>
             </div>
           </Link>
-
-          {/* Center Demo Badge (only when demoEnabled is true) */}
-          {showDemoBadge && (
-            <div className="hidden md:flex items-center space-x-2 bg-blood-950/70 border border-blood-700/60 px-3 py-1 rounded-full text-[11px] text-blood-200">
-              <Zap className="w-3.5 h-3.5 text-amber-400" />
-              <span>Fast Wave Dispatch (6s) · Demo Mode · 5,000 Donors</span>
-            </div>
-          )}
 
           {/* Nav */}
           <nav className="flex items-center gap-1.5">
@@ -120,15 +111,6 @@ function Header({ publicConfig }: { publicConfig: PublicOtpConfig | null }) {
           </nav>
         </div>
       </div>
-
-      {/* Slim mobile-only demo bar (only when demoEnabled is true) */}
-      {showDemoBadge && (
-        <div className="md:hidden bg-blood-950/90 border-t border-blood-800/80 py-1 px-3 text-center">
-          <p className="text-[10px] text-blood-300 font-medium tracking-wide">
-            ⚡ Demo Mode: Fast 6s Wave Schedule
-          </p>
-        </div>
-      )}
     </header>
   );
 }
@@ -182,12 +164,13 @@ export default function App() {
     <div className="flex flex-col min-h-screen bg-slate-50">
       <ServerWakeOverlay onAwake={handleServerAwake} />
       <ScrollToTop />
-      <Header publicConfig={publicConfig} />
+      <Header />
 
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 pt-6 pb-12 sm:px-6 sm:pt-8 sm:pb-16">
         <Routes>
-          <Route path="/" element={<HomePage />} />
+          <Route path="/" element={<HomePage publicConfig={publicConfig} />} />
           <Route path="/login" element={<LoginPage publicConfig={publicConfig} />} />
+          <Route path="/demo/:scenarioId" element={<DemoTourPage publicConfig={publicConfig} />} />
           <Route path="/request/new" element={<CreateRequestPage publicConfig={publicConfig} />} />
           <Route path="/r/:code" element={<LiveDashboardPage />} />
           <Route path="/register-donor" element={<DonorOnboardingPage publicConfig={publicConfig} />} />
