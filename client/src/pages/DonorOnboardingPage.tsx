@@ -1,11 +1,18 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
-import { authAPI, donorsAPI } from '../services/api';
 import {
   Heart, CheckCircle2, ChevronRight, ChevronLeft,
   User, Droplets, MapPin, ShieldCheck, AlertTriangle
 } from 'lucide-react';
+import OtpVerification from '../components/OtpVerification';
+import {
+  ApiError,
+  PublicOtpConfig,
+  clearAuthSession,
+  donorsAPI,
+  getStoredToken,
+  getStoredUser
+} from '../services/api';
 
 const BLOOD_GROUPS = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'] as const;
 
@@ -38,16 +45,22 @@ function StepIndicator({ step }: { step: number }) {
   );
 }
 
-export default function DonorOnboardingPage() {
+interface DonorOnboardingPageProps {
+  publicConfig?: PublicOtpConfig | null;
+}
+
+export default function DonorOnboardingPage({ publicConfig }: DonorOnboardingPageProps) {
   const navigate = useNavigate();
   const [step, setStep] = useState(1);
 
+  const storedUser = getStoredToken() ? getStoredUser() : null;
+
   // Form state
-  const [phone, setPhone] = useState('+919876543210');
-  const [otpCode, setOtpCode] = useState('123456');
-  const [otpSent, setOtpSent] = useState(false);
-  const [otpSending, setOtpSending] = useState(false);
-  const [name, setName] = useState('Sai Pranav');
+  const [phone, setPhone] = useState(storedUser?.phone || '');
+  const [otpVerified, setOtpVerified] = useState(Boolean(storedUser));
+  const [name, setName] = useState(
+    storedUser?.name && storedUser.name !== 'Anonymous User' ? storedUser.name : ''
+  );
   const [bloodGroup, setBloodGroup] = useState('O+');
   const [gender, setGender] = useState<'male' | 'female' | 'other'>('male');
   const [dob, setDob] = useState('2000-01-15');
@@ -62,36 +75,40 @@ export default function DonorOnboardingPage() {
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState('');
 
-  const handleSendOtp = async () => {
-    setOtpSending(true);
-    setError('');
-    try {
-      const res = await authAPI.sendOtp(phone);
-      if (res.data.success) setOtpSent(true);
-      else setError(res.data.error || 'Failed to send OTP');
-    } catch {
-      setOtpSent(true); // demo fallback
-    } finally {
-      setOtpSending(false);
+  const handleContinueToProfile = () => {
+    if (name.trim().length < 2) {
+      setError('Please enter your full name (at least 2 characters).');
+      return;
     }
+    if (!otpVerified) {
+      setError('Please verify your WhatsApp number before continuing.');
+      return;
+    }
+    setError('');
+    setStep(2);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!otpVerified || !getStoredToken()) {
+      setOtpVerified(false);
+      setError('Please verify your WhatsApp number in Step 1 before submitting.');
+      return;
+    }
+
     setIsSubmitting(true);
     setError('');
 
     try {
-      const verifyRes = await authAPI.verifyOtp({ phone, code: otpCode, name, role: 'donor' });
-      const verifyData = verifyRes.data;
-      if (!verifyData.accessToken) throw new Error(verifyData.error || 'OTP verification failed');
-      const token = verifyData.accessToken;
-      localStorage.setItem('raktsetu_token', token);
-
       const donorRes = await donorsAPI.register({
-        bloodGroup, gender, dob, weightKg,
+        bloodGroup,
+        gender,
+        dob,
+        weightKg,
         location: { type: 'Point', coordinates: [78.4867, 17.385] },
-        city, pincode, maxTravelKm,
+        city,
+        pincode,
+        maxTravelKm,
         lastDonationAt: lastDonationAt ? new Date(lastDonationAt).toISOString() : undefined,
         consent: { contact: contactConsent, whatsapp: whatsappConsent, version: '1.0' },
       });
@@ -101,8 +118,15 @@ export default function DonorOnboardingPage() {
       } else {
         throw new Error(donorRes.data.error || 'Failed to register donor');
       }
-    } catch (err: any) {
-      setError(err.message || 'Error communicating with server');
+    } catch (err) {
+      const apiErr = err as ApiError;
+      if (apiErr.status === 401) {
+        clearAuthSession();
+        setOtpVerified(false);
+        setError('Your verification session expired. Please go back to Step 1 and verify your number again.');
+      } else {
+        setError(apiErr.message || 'Error communicating with server');
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -206,47 +230,27 @@ export default function DonorOnboardingPage() {
                 </div>
               </div>
 
-              {/* Phone & OTP */}
-              <div>
-                <label className="block text-xs font-bold text-slate-600 uppercase tracking-wide mb-1">WhatsApp Number</label>
-                <div className="flex gap-2">
-                  <input
-                    type="tel" required
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    placeholder="+919876543210"
-                    className="flex-1 border border-slate-300 rounded-xl px-4 py-3 text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blood-500 bg-white"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleSendOtp}
-                    disabled={otpSending}
-                    className="bg-slate-800 hover:bg-slate-900 text-white font-bold px-5 py-3 rounded-xl text-sm disabled:opacity-60 whitespace-nowrap"
-                  >
-                    {otpSending ? '...' : otpSent ? 'Resend' : 'Send OTP'}
-                  </button>
-                </div>
-              </div>
-
-              {otpSent && (
-                <div className="space-y-2">
-                  <label className="block text-xs font-bold text-slate-600 uppercase tracking-wide mb-1">Enter OTP</label>
-                  <div className="flex items-center gap-3">
-                    <input
-                      type="text"
-                      maxLength={6}
-                      value={otpCode}
-                      onChange={(e) => setOtpCode(e.target.value)}
-                      placeholder="123456"
-                      className="w-36 border border-slate-300 rounded-xl px-4 py-3 text-lg font-mono tracking-widest text-slate-800 text-center focus:outline-none focus:ring-2 focus:ring-blood-500 bg-white"
-                    />
-                    <span className="text-xs text-emerald-700 font-semibold flex items-center space-x-1.5 bg-emerald-50 border border-emerald-200 px-3 py-2 rounded-lg">
-                      <CheckCircle2 className="w-4 h-4" />
-                      <span>Demo: 123456</span>
-                    </span>
-                  </div>
-                </div>
-              )}
+              {/* Phone & Real OTP Verification */}
+              <OtpVerification
+                phone={phone}
+                onPhoneChange={setPhone}
+                purpose="register"
+                name={name}
+                role="donor"
+                publicConfig={publicConfig}
+                verified={otpVerified}
+                onVerified={(result) => {
+                  setPhone(result.phone);
+                  setOtpVerified(true);
+                  setError('');
+                }}
+                onResetVerification={() => {
+                  clearAuthSession();
+                  setOtpVerified(false);
+                }}
+                phoneLabel="WhatsApp Number"
+                verifyButtonLabel="Verify WhatsApp Number"
+              />
 
               {error && (
                 <div className="bg-red-50 border border-red-200 text-red-800 text-xs font-medium px-4 py-3 rounded-xl flex items-center space-x-2">
@@ -257,8 +261,9 @@ export default function DonorOnboardingPage() {
 
               <button
                 type="button"
-                onClick={() => setStep(2)}
-                className="w-full bg-blood-700 hover:bg-blood-800 text-white font-black py-4 rounded-xl flex items-center justify-center space-x-2 shadow-lg"
+                onClick={handleContinueToProfile}
+                disabled={!otpVerified || name.trim().length < 2}
+                className="w-full bg-blood-700 hover:bg-blood-800 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-black py-4 rounded-xl flex items-center justify-center space-x-2 shadow-lg transition-colors"
               >
                 <span>Continue to Profile Details</span>
                 <ChevronRight className="w-5 h-5" />
@@ -279,7 +284,7 @@ export default function DonorOnboardingPage() {
                   <label className="block text-xs font-bold text-slate-600 uppercase tracking-wide mb-1">Gender</label>
                   <select
                     value={gender}
-                    onChange={(e) => setGender(e.target.value as any)}
+                    onChange={(e) => setGender(e.target.value as 'male' | 'female' | 'other')}
                     className="w-full border border-slate-300 rounded-xl px-4 py-3 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blood-500 bg-white"
                   >
                     <option value="male">Male (90-day cooldown)</option>
@@ -301,7 +306,7 @@ export default function DonorOnboardingPage() {
                   <input
                     type="number" min="45" max="200"
                     value={weightKg}
-                    onChange={(e) => setWeightKg(parseInt(e.target.value, 10))}
+                    onChange={(e) => setWeightKg(parseInt(e.target.value, 10) || 45)}
                     className="w-full border border-slate-300 rounded-xl px-4 py-3 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blood-500 bg-white"
                   />
                 </div>
@@ -428,7 +433,7 @@ export default function DonorOnboardingPage() {
                 </button>
                 <button
                   type="submit"
-                  disabled={isSubmitting || !otpSent}
+                  disabled={isSubmitting || !otpVerified}
                   className="flex-1 bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-black py-3.5 rounded-xl flex items-center justify-center space-x-2 shadow-lg text-sm"
                 >
                   {isSubmitting ? (
@@ -445,9 +450,9 @@ export default function DonorOnboardingPage() {
                 </button>
               </div>
 
-              {!otpSent && (
+              {!otpVerified && (
                 <p className="text-xs text-amber-700 text-center bg-amber-50 border border-amber-200 px-3 py-2 rounded-lg">
-                  ⚠️ Please send and verify your OTP in Step 1 before submitting.
+                  ⚠️ Please verify your WhatsApp number in Step 1 before submitting.
                 </p>
               )}
             </div>

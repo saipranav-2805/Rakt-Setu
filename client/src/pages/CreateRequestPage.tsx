@@ -1,11 +1,18 @@
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
 import {
   Heart, MapPin, Building, AlertTriangle, CheckCircle2,
   PhoneCall, ChevronRight, ChevronLeft, Ambulance, Droplets, User
 } from 'lucide-react';
-import { authAPI, requestsAPI } from '../services/api';
+import OtpVerification from '../components/OtpVerification';
+import {
+  ApiError,
+  PublicOtpConfig,
+  clearAuthSession,
+  getStoredToken,
+  getStoredUser,
+  requestsAPI
+} from '../services/api';
 
 const BLOOD_GROUPS = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'] as const;
 
@@ -20,7 +27,7 @@ const COMPATIBILITY_MAP: Record<string, string[]> = {
   'AB+': ['O-', 'O+', 'A-', 'A+', 'B-', 'B+', 'AB-', 'AB+'],
 };
 
-function StepIndicator({ step, total }: { step: number; total: number }) {
+function StepIndicator({ step }: { step: number }) {
   const steps = ['Patient Info', 'Hospital', 'Verify & Dispatch'];
   return (
     <div className="flex items-center justify-center gap-2 mb-8">
@@ -55,10 +62,16 @@ function StepIndicator({ step, total }: { step: number; total: number }) {
   );
 }
 
-export default function CreateRequestPage() {
+interface CreateRequestPageProps {
+  publicConfig?: PublicOtpConfig | null;
+}
+
+export default function CreateRequestPage({ publicConfig }: CreateRequestPageProps) {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [step, setStep] = useState(1);
+
+  const storedUser = getStoredToken() ? getStoredUser() : null;
 
   // Form state
   const [bloodGroup, setBloodGroup] = useState<string>(searchParams.get('bloodGroup') || 'O+');
@@ -70,11 +83,9 @@ export default function CreateRequestPage() {
   const [hospitalName, setHospitalName] = useState<string>('Apollo Hospital');
   const [hospitalAddress, setHospitalAddress] = useState<string>('Jubilee Hills, Hyderabad');
 
-  // OTP state
-  const [phone, setPhone] = useState<string>('+919876543210');
-  const [otpCode, setOtpCode] = useState<string>('123456');
-  const [otpSent, setOtpSent] = useState<boolean>(false);
-  const [otpSending, setOtpSending] = useState<boolean>(false);
+  // Verification state
+  const [phone, setPhone] = useState<string>(storedUser?.phone || '');
+  const [otpVerified, setOtpVerified] = useState<boolean>(Boolean(storedUser));
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [error, setError] = useState<string>('');
 
@@ -82,48 +93,25 @@ export default function CreateRequestPage() {
 
   const messagePreview = `URGENT: ${unitsNeeded} unit(s) of ${bloodGroup} blood required immediately for a ${age}-year-old ${gender} patient at ${hospitalName || '[Hospital]'}, ${hospitalAddress || '[Address]'}. If you can donate, please click to confirm.`;
 
-  const handleSendOtp = async () => {
-    setOtpSending(true);
-    setError('');
-    try {
-      const res = await authAPI.sendOtp(phone);
-      if (res.data.success) {
-        setOtpSent(true);
-      } else {
-        setError(res.data.error || 'Failed to send OTP');
-      }
-    } catch {
-      setOtpSent(true); // in demo/offline mode, still let through
-    } finally {
-      setOtpSending(false);
-    }
-  };
-
   const handleSubmitRequest = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!otpSent) {
-      setError('Please send and verify OTP first.');
+    if (!otpVerified || !getStoredToken()) {
+      setOtpVerified(false);
+      setError('Please verify your mobile number via OTP before dispatching.');
       return;
     }
+
     setIsSubmitting(true);
     setError('');
 
     try {
-      // 1. Verify OTP & get JWT
-      const verifyRes = await authAPI.verifyOtp({ phone, code: otpCode, role: 'requester' });
-      const verifyData = verifyRes.data;
-      if (!verifyData.accessToken) throw new Error(verifyData.error || 'OTP verification failed');
-      const token = verifyData.accessToken;
-      localStorage.setItem('raktsetu_token', token);
-
-      // 2. Submit emergency request via Axios API
       const reqRes = await requestsAPI.create({
         patient: { age, gender, bloodGroup },
         unitsNeeded,
         hospital: {
           name: hospitalName,
           address: hospitalAddress,
-          location: { type: 'Point', coordinates: [78.4867, 17.385] }, // Hyderabad
+          location: { type: 'Point', coordinates: [78.4867, 17.385] },
         },
         urgency,
         exactMatchOnly,
@@ -134,8 +122,15 @@ export default function CreateRequestPage() {
       } else {
         throw new Error(reqRes.data.error || 'Failed to create request');
       }
-    } catch (err: any) {
-      setError(err.message || 'Something went wrong. Please try again.');
+    } catch (err) {
+      const apiErr = err as ApiError;
+      if (apiErr.status === 401) {
+        clearAuthSession();
+        setOtpVerified(false);
+        setError('Your session expired. Please verify your mobile number again.');
+      } else {
+        setError(apiErr.message || 'Something went wrong. Please try again.');
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -160,7 +155,7 @@ export default function CreateRequestPage() {
       </div>
 
       <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 sm:p-8">
-        <StepIndicator step={step} total={3} />
+        <StepIndicator step={step} />
 
         <form onSubmit={handleSubmitRequest}>
 
@@ -223,7 +218,7 @@ export default function CreateRequestPage() {
                   <input
                     type="number" min="1" max="10"
                     value={unitsNeeded}
-                    onChange={(e) => setUnitsNeeded(parseInt(e.target.value, 10))}
+                    onChange={(e) => setUnitsNeeded(parseInt(e.target.value, 10) || 1)}
                     className="w-full border border-slate-300 rounded-xl px-4 py-3 font-bold text-xl text-slate-800 focus:outline-none focus:ring-2 focus:ring-blood-500 bg-white"
                   />
                 </div>
@@ -243,7 +238,7 @@ export default function CreateRequestPage() {
                   <label className="block text-xs font-bold text-slate-600 uppercase tracking-wide mb-1">Patient Gender</label>
                   <select
                     value={gender}
-                    onChange={(e) => setGender(e.target.value as any)}
+                    onChange={(e) => setGender(e.target.value as 'male' | 'female' | 'other')}
                     className="w-full border border-slate-300 rounded-xl px-4 py-3 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blood-500 bg-white"
                   >
                     <option value="male">Male</option>
@@ -255,7 +250,7 @@ export default function CreateRequestPage() {
                   <label className="block text-xs font-bold text-slate-600 uppercase tracking-wide mb-1">Urgency</label>
                   <select
                     value={urgency}
-                    onChange={(e) => setUrgency(e.target.value as any)}
+                    onChange={(e) => setUrgency(e.target.value as 'critical' | 'urgent' | 'planned')}
                     className="w-full border border-slate-300 rounded-xl px-4 py-3 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blood-500 bg-white"
                   >
                     <option value="critical">🚨 Critical</option>
@@ -381,47 +376,25 @@ export default function CreateRequestPage() {
                 </div>
               </div>
 
-              {/* Phone input */}
-              <div>
-                <label className="block text-xs font-bold text-slate-600 uppercase tracking-wide mb-1">Your Mobile Number (WhatsApp)</label>
-                <div className="flex gap-2">
-                  <input
-                    type="tel"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    placeholder="+919876543210"
-                    className="flex-1 border border-slate-300 rounded-xl px-4 py-3 text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blood-500 bg-white"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleSendOtp}
-                    disabled={otpSending}
-                    className="bg-slate-800 hover:bg-slate-900 text-white font-bold px-5 py-3 rounded-xl text-sm disabled:opacity-60 whitespace-nowrap"
-                  >
-                    {otpSending ? '...' : otpSent ? 'Resend' : 'Send OTP'}
-                  </button>
-                </div>
-              </div>
-
-              {otpSent && (
-                <div className="space-y-2">
-                  <label className="block text-xs font-bold text-slate-600 uppercase tracking-wide mb-1">Enter OTP</label>
-                  <div className="flex items-center gap-3">
-                    <input
-                      type="text"
-                      maxLength={6}
-                      value={otpCode}
-                      onChange={(e) => setOtpCode(e.target.value)}
-                      placeholder="6-digit OTP"
-                      className="w-36 border border-slate-300 rounded-xl px-4 py-3 text-lg font-mono tracking-widest text-slate-800 text-center focus:outline-none focus:ring-2 focus:ring-blood-500 bg-white"
-                    />
-                    <span className="text-xs text-emerald-700 font-semibold flex items-center space-x-1.5 bg-emerald-50 border border-emerald-200 px-3 py-2 rounded-lg">
-                      <CheckCircle2 className="w-4 h-4" />
-                      <span>Demo OTP is 123456</span>
-                    </span>
-                  </div>
-                </div>
-              )}
+              <OtpVerification
+                phone={phone}
+                onPhoneChange={setPhone}
+                purpose="login"
+                role="requester"
+                publicConfig={publicConfig}
+                verified={otpVerified}
+                onVerified={(result) => {
+                  setPhone(result.phone);
+                  setOtpVerified(true);
+                  setError('');
+                }}
+                onResetVerification={() => {
+                  clearAuthSession();
+                  setOtpVerified(false);
+                }}
+                phoneLabel="Your Mobile Number (WhatsApp)"
+                verifyButtonLabel="Verify Number"
+              />
 
               {error && (
                 <div className="bg-red-50 border border-red-200 text-red-800 text-xs font-medium px-4 py-3 rounded-xl flex items-center space-x-2">
@@ -441,7 +414,7 @@ export default function CreateRequestPage() {
                 </button>
                 <button
                   type="submit"
-                  disabled={isSubmitting || !otpSent}
+                  disabled={isSubmitting || !otpVerified}
                   className="flex-1 bg-blood-700 hover:bg-blood-800 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-black py-3.5 rounded-xl flex items-center justify-center space-x-2 shadow-lg text-sm"
                 >
                   {isSubmitting ? (
