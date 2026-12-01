@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Routes, Route, Link, useLocation } from 'react-router-dom';
 import HomePage from './pages/HomePage';
 import CreateRequestPage from './pages/CreateRequestPage';
@@ -7,6 +7,7 @@ import DonorOnboardingPage from './pages/DonorOnboardingPage';
 import DonorResponsePage from './pages/DonorResponsePage';
 import AdminPage from './pages/AdminPage';
 import LoginPage from './pages/LoginPage';
+import ServerWakeOverlay from './components/ServerWakeOverlay';
 import {
   AUTH_CHANGED_EVENT,
   AuthUser,
@@ -14,6 +15,9 @@ import {
   configAPI,
   getStoredToken,
   getStoredUser,
+  isServerWaking,
+  restoreSession,
+  subscribeWakeState,
 } from './services/api';
 import { Heart, Users, ShieldAlert, Droplets, Zap, LogIn, UserCheck } from 'lucide-react';
 
@@ -131,24 +135,52 @@ function Header({ publicConfig }: { publicConfig: PublicOtpConfig | null }) {
 
 export default function App() {
   const [publicConfig, setPublicConfig] = useState<PublicOtpConfig | null>(null);
+  const sessionSyncedRef = useRef(false);
 
-  useEffect(() => {
-    let active = true;
+  const loadPublicConfig = useCallback(() => {
     configAPI
       .getPublic()
       .then((res) => {
-        if (active) setPublicConfig(res.data);
+        setPublicConfig(res.data);
       })
       .catch(() => {
         // Non-fatal: app falls back gracefully when backend config is unreachable
       });
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    let sawWakeDuringAttempt = isServerWaking();
+    const unsub = subscribeWakeState((waking) => {
+      if (waking) sawWakeDuringAttempt = true;
+    });
+
+    restoreSession().then(() => {
+      unsub();
+      if (active && !sawWakeDuringAttempt && !isServerWaking()) {
+        sessionSyncedRef.current = true;
+      }
+    });
     return () => {
       active = false;
+      unsub();
     };
   }, []);
 
+  const handleServerAwake = useCallback(() => {
+    loadPublicConfig();
+    if (!sessionSyncedRef.current) {
+      restoreSession().then(() => {
+        if (!isServerWaking()) {
+          sessionSyncedRef.current = true;
+        }
+      });
+    }
+  }, [loadPublicConfig]);
+
   return (
     <div className="flex flex-col min-h-screen bg-slate-50">
+      <ServerWakeOverlay onAwake={handleServerAwake} />
       <ScrollToTop />
       <Header publicConfig={publicConfig} />
 

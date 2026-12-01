@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useEventSource } from '../hooks/useEventSource';
-import { requestsAPI } from '../services/api';
+import { API_ORIGIN, SERVER_AWAKE_EVENT, requestsAPI } from '../services/api';
 import {
   Radio, Phone, MessageSquare, Clock, ShieldCheck,
   Copy, Check, ChevronLeft, Droplets, Users, Ambulance,
@@ -172,9 +172,22 @@ export default function LiveDashboardPage() {
     return () => clearInterval(interval);
   }, [request?.state, fetchRequest]);
 
-  // SSE Stream
-  const sseUrl = request?.id ? `/api/v1/requests/${request.id}/stream` : null;
-  const { data: sseEvent, connected } = useEventSource(sseUrl);
+  // Reload latest request state if backend wakes from cold-start sleep
+  useEffect(() => {
+    const handleServerAwake = () => {
+      fetchRequest();
+    };
+    window.addEventListener(SERVER_AWAKE_EVENT, handleServerAwake);
+    return () => {
+      window.removeEventListener(SERVER_AWAKE_EVENT, handleServerAwake);
+    };
+  }, [fetchRequest]);
+
+  // SSE Stream (connect directly to API_ORIGIN on cross-site deployments like Vercel -> Render)
+  const sseUrl = request?.id ? `${API_ORIGIN}/api/v1/requests/${request.id}/stream` : null;
+  const { data: sseEvent, connected } = useEventSource(sseUrl, {
+    onReconnect: fetchRequest
+  });
 
   useEffect(() => {
     if (!sseEvent) return;
