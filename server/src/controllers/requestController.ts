@@ -2,7 +2,11 @@ import { Response } from 'express';
 import { z } from 'zod';
 import { customAlphabet } from 'nanoid';
 import mongoose from 'mongoose';
-import { AuthenticatedRequest } from '../middlewares/auth.js';
+import {
+  AuthenticatedRequest,
+  DEMO_FORBIDDEN_MESSAGE,
+  isDemoRequestUser
+} from '../middlewares/auth.js';
 import { RequestModel } from '../models/Request.js';
 import { Donor } from '../models/Donor.js';
 import { Acceptance } from '../models/Acceptance.js';
@@ -39,6 +43,11 @@ export const createRequestSchema = z.object({
 });
 
 export async function createEmergencyRequest(req: AuthenticatedRequest, res: Response): Promise<void> {
+  if (isDemoRequestUser(req)) {
+    res.status(403).json({ success: false, error: DEMO_FORBIDDEN_MESSAGE });
+    return;
+  }
+
   const user = req.user!;
   const body = req.body;
 
@@ -113,11 +122,13 @@ export async function getPublicRequestByCode(req: AuthenticatedRequest, res: Res
     populate: { path: 'userId', select: 'name phone' }
   });
 
+  const isDemoCaller = isDemoRequestUser(req);
   const isRequester =
-    req.user &&
+    Boolean(req.user) &&
+    !(isDemoCaller && !request.isDemo) &&
     ((request.requesterId as any)?._id
-      ? req.user._id.toString() === (request.requesterId as any)._id.toString()
-      : req.user._id.toString() === request.requesterId.toString());
+      ? req.user!._id.toString() === (request.requesterId as any)._id.toString()
+      : req.user!._id.toString() === request.requesterId.toString());
 
   // Mask donor contact details unless user is the authenticated requester
   const maskedAcceptances = acceptances.map((acc: any) => {
@@ -149,6 +160,7 @@ export async function getPublicRequestByCode(req: AuthenticatedRequest, res: Res
       currentWave: request.currentWave,
       radiusKm: request.radiusKm,
       expiresAt: request.expiresAt,
+      isDemo: Boolean(request.isDemo),
       acceptances: maskedAcceptances
     }
   });
@@ -240,7 +252,19 @@ export async function closeRequest(req: AuthenticatedRequest, res: Response): Pr
     return;
   }
 
-  if (request.requesterId.toString() !== user._id.toString() && user.role !== 'admin') {
+  if (isDemoRequestUser(req)) {
+    if (
+      !request.isDemo ||
+      (request.demoScenarioId && req.auth?.scenarioId && request.demoScenarioId !== req.auth.scenarioId)
+    ) {
+      res.status(403).json({ success: false, error: DEMO_FORBIDDEN_MESSAGE });
+      return;
+    }
+    if (request.requesterId.toString() !== user._id.toString()) {
+      res.status(403).json({ success: false, error: 'Only the requester can close this request' });
+      return;
+    }
+  } else if (request.requesterId.toString() !== user._id.toString() && user.role !== 'admin') {
     res.status(403).json({ success: false, error: 'Only the requester can close this request' });
     return;
   }

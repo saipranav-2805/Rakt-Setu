@@ -11,6 +11,9 @@ export interface INotification extends Document {
   sentAt?: Date;
   respondedAt?: Date;
   response: NotificationResponse;
+  isDemo: boolean;
+  demoScenarioId?: string;
+  demoExpiresAt?: Date;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -57,6 +60,18 @@ const NotificationSchema = new Schema<INotification>(
       type: String,
       enum: ['ACCEPTED', 'DECLINED', null],
       default: null
+    },
+    isDemo: {
+      type: Boolean,
+      default: false,
+      index: true
+    },
+    demoScenarioId: {
+      type: String,
+      index: true
+    },
+    demoExpiresAt: {
+      type: Date
     }
   },
   {
@@ -67,5 +82,6 @@ const NotificationSchema = new Schema<INotification>(
 // Blueprint Section 9 Required Index:
 // notifications (requestId, donorId) unique
 NotificationSchema.index({ requestId: 1, donorId: 1 }, { unique: true });
+NotificationSchema.index({ demoExpiresAt: 1 }, { expireAfterSeconds: 0 });
 
 export const NotificationModel = mongoose.model<INotification>('Notification', NotificationSchema);

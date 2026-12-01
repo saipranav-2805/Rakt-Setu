@@ -1,6 +1,10 @@
 import { Response } from 'express';
 import { z } from 'zod';
-import { AuthenticatedRequest } from '../middlewares/auth.js';
+import {
+  AuthenticatedRequest,
+  DEMO_FORBIDDEN_MESSAGE,
+  isDemoRequestUser
+} from '../middlewares/auth.js';
 import { Donor } from '../models/Donor.js';
 import { calculateNextEligibleDate, isDemographicallyEligible } from '../config/cooldown.js';
 
@@ -38,6 +42,11 @@ export const updateDonorSchema = z.object({
 });
 
 export async function registerDonor(req: AuthenticatedRequest, res: Response): Promise<void> {
+  if (isDemoRequestUser(req)) {
+    res.status(403).json({ success: false, error: DEMO_FORBIDDEN_MESSAGE });
+    return;
+  }
+
   const user = req.user!;
 
   if (!user.phoneVerifiedAt) {
@@ -109,6 +118,11 @@ export async function registerDonor(req: AuthenticatedRequest, res: Response): P
 }
 
 export async function updateDonorProfile(req: AuthenticatedRequest, res: Response): Promise<void> {
+  if (isDemoRequestUser(req)) {
+    res.status(403).json({ success: false, error: DEMO_FORBIDDEN_MESSAGE });
+    return;
+  }
+
   const user = req.user!;
   const donor = await Donor.findOneAndUpdate(
     { userId: user._id },
@@ -125,6 +139,11 @@ export async function updateDonorProfile(req: AuthenticatedRequest, res: Respons
 }
 
 export async function deleteDonorData(req: AuthenticatedRequest, res: Response): Promise<void> {
+  if (isDemoRequestUser(req)) {
+    res.status(403).json({ success: false, error: DEMO_FORBIDDEN_MESSAGE });
+    return;
+  }
+
   const user = req.user!;
   // DPDP Act 2023: Right to withdraw and delete
   await Donor.findOneAndDelete({ userId: user._id });

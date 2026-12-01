@@ -8,6 +8,9 @@ export interface IAcceptance extends Document {
   acceptedAt: Date;
   screeningAnswers?: Record<string, any>;
   contactRevealedAt?: Date;
+  isDemo: boolean;
+  demoScenarioId?: string;
+  demoExpiresAt?: Date;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -41,6 +44,18 @@ const AcceptanceSchema = new Schema<IAcceptance>(
     },
     contactRevealedAt: {
       type: Date
+    },
+    isDemo: {
+      type: Boolean,
+      default: false,
+      index: true
+    },
+    demoScenarioId: {
+      type: String,
+      index: true
+    },
+    demoExpiresAt: {
+      type: Date
     }
   },
   {
@@ -51,5 +66,6 @@ const AcceptanceSchema = new Schema<IAcceptance>(
 // Blueprint Section 9 Required Index:
 // Unique compound index on (requestId, donorId) prevents duplicates
 AcceptanceSchema.index({ requestId: 1, donorId: 1 }, { unique: true });
+AcceptanceSchema.index({ demoExpiresAt: 1 }, { expireAfterSeconds: 0 });
 
 export const Acceptance = mongoose.model<IAcceptance>('Acceptance', AcceptanceSchema);

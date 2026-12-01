@@ -33,6 +33,9 @@ export interface IRequest extends Document {
   message: string;
   riskScore: number;
   version: number;
+  isDemo: boolean;
+  demoScenarioId?: string;
+  demoExpiresAt?: Date;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -154,6 +157,18 @@ const RequestSchema = new Schema<IRequest>(
     version: {
       type: Number,
       default: 1
+    },
+    isDemo: {
+      type: Boolean,
+      default: false,
+      index: true
+    },
+    demoScenarioId: {
+      type: String,
+      index: true
+    },
+    demoExpiresAt: {
+      type: Date
     }
   },
   {
@@ -166,5 +181,7 @@ const RequestSchema = new Schema<IRequest>(
 RequestSchema.index({ state: 1, expiresAt: 1 });
 // In-process scheduler reconciliation & backup cron sweep
 RequestSchema.index({ state: 1, nextWaveAt: 1 });
+// Demo TTL auto-expiry (real records without demoExpiresAt are skipped by MongoDB)
+RequestSchema.index({ demoExpiresAt: 1 }, { expireAfterSeconds: 0 });
 
 export const RequestModel = mongoose.model<IRequest>('Request', RequestSchema);

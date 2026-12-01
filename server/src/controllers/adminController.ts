@@ -1,5 +1,9 @@
 import { Response } from 'express';
-import { AuthenticatedRequest } from '../middlewares/auth.js';
+import {
+  AuthenticatedRequest,
+  DEMO_FORBIDDEN_MESSAGE,
+  isDemoRequestUser
+} from '../middlewares/auth.js';
 import { RequestModel } from '../models/Request.js';
 import { User } from '../models/User.js';
 import { appendAuditEvent } from '../services/audit/hashChain.js';
@@ -9,9 +13,25 @@ import { appendAuditEvent } from '../services/audit/hashChain.js';
  * Returns flagged and high-risk requests
  */
 export async function getFlaggedRequests(req: AuthenticatedRequest, res: Response): Promise<void> {
-  const requests = await RequestModel.find({
+  if (isDemoRequestUser(req)) {
+    res.status(403).json({ success: false, error: DEMO_FORBIDDEN_MESSAGE });
+    return;
+  }
+
+  const demoOnly = String(req.query.demoOnly || '').toLowerCase() === 'true';
+  const includeDemo = String(req.query.includeDemo || '').toLowerCase() === 'true';
+
+  const filter: Record<string, any> = {
     $or: [{ riskScore: { $gte: 50 } }, { state: 'VERIFYING' }]
-  })
+  };
+
+  if (demoOnly) {
+    filter.isDemo = true;
+  } else if (!includeDemo) {
+    filter.isDemo = { $ne: true };
+  }
+
+  const requests = await RequestModel.find(filter)
     .populate('requesterId', 'name phone trustScore')
     .sort({ createdAt: -1 });
 
@@ -25,6 +45,11 @@ export async function getFlaggedRequests(req: AuthenticatedRequest, res: Respons
  * Ban abusive user (Section 15)
  */
 export async function banUser(req: AuthenticatedRequest, res: Response): Promise<void> {
+  if (isDemoRequestUser(req)) {
+    res.status(403).json({ success: false, error: DEMO_FORBIDDEN_MESSAGE });
+    return;
+  }
+
   const id = req.params.id as string;
   const { reason } = req.body;
   const admin = req.user!;

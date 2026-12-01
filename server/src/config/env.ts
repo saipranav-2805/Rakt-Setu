@@ -181,7 +181,10 @@ export interface ValidatedEnv {
   readonly whatsappOtpTemplateName: string;
   readonly whatsappWebhookVerifyToken: string;
   readonly whatsappAppSecret: string;
+  readonly demoEnabled: boolean;
   readonly demoMode: boolean;
+  readonly demoWaveSeconds: number;
+  readonly demoMaxConcurrentScenarios: number;
   readonly fastForwardWaveSeconds: number;
   readonly adminPhones: string[];
 }
@@ -313,11 +316,25 @@ export const env: ValidatedEnv = {
   get whatsappAppSecret(): string {
     return process.env.WHATSAPP_APP_SECRET?.trim() || '';
   },
+  get demoEnabled(): boolean {
+    return (
+      process.env.DEMO_ENABLED?.trim().toLowerCase() === 'true' ||
+      process.env.DEMO_MODE?.trim().toLowerCase() === 'true'
+    );
+  },
   get demoMode(): boolean {
-    return process.env.DEMO_MODE?.trim().toLowerCase() === 'true';
+    return env.demoEnabled;
+  },
+  get demoWaveSeconds(): number {
+    const raw =
+      process.env.DEMO_WAVE_SECONDS?.trim() || process.env.FAST_FORWARD_WAVE_SECONDS?.trim();
+    return parsePositiveInt(raw, 6);
+  },
+  get demoMaxConcurrentScenarios(): number {
+    return parsePositiveInt(process.env.DEMO_MAX_CONCURRENT_SCENARIOS, 10);
   },
   get fastForwardWaveSeconds(): number {
-    return parsePositiveInt(process.env.FAST_FORWARD_WAVE_SECONDS, 6);
+    return env.demoWaveSeconds;
   },
   get adminPhones(): string[] {
     return parseCommaList(process.env.ADMIN_PHONES);
@@ -374,4 +391,5 @@ export const TWILIO_WHATSAPP_FROM =
   process.env.TWILIO_WHATSAPP_NUMBER?.trim() ||
   DEFAULT_TWILIO_WHATSAPP_FROM;
 export const TWILIO_SANDBOX_JOIN_CODE = process.env.TWILIO_SANDBOX_JOIN_CODE?.trim() || '';
-export const DEMO_MODE = process.env.DEMO_MODE?.trim().toLowerCase() === 'true';
+export const DEMO_ENABLED = env.demoEnabled;
+export const DEMO_MODE = env.demoEnabled;

@@ -8,6 +8,9 @@ export interface IUser extends Document {
   phoneVerifiedAt?: Date;
   status: UserStatus;
   trustScore: number;
+  isDemo: boolean;
+  demoScenarioId?: string;
+  demoExpiresAt?: Date;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -43,11 +46,25 @@ const UserSchema = new Schema<IUser>(
     trustScore: {
       type: Number,
       default: 100
+    },
+    isDemo: {
+      type: Boolean,
+      default: false,
+      index: true
+    },
+    demoScenarioId: {
+      type: String,
+      index: true
+    },
+    demoExpiresAt: {
+      type: Date
     }
   },
   {
     timestamps: true
   }
 );
+
+UserSchema.index({ demoExpiresAt: 1 }, { expireAfterSeconds: 0 });
 
 export const User = mongoose.model<IUser>('User', UserSchema);

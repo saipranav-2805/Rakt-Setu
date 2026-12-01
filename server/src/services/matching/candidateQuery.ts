@@ -9,6 +9,7 @@ export interface CandidateQueryOptions {
   compatibleGroups: BloodGroup[];
   radiusKm: number;
   requestId: Types.ObjectId | string;
+  seededOnly?: boolean;
 }
 
 export interface CandidateWithDistance {
@@ -37,10 +38,12 @@ export async function findEligibleCandidates(
     requestId: options.requestId
   }).distinct('donorId');
 
-  // 2. Identify donors fatigued by ANY notification in the last 24 hours
-  const fatiguedDonors = await NotificationModel.find({
-    createdAt: { $gte: fatigueThreshold }
-  }).distinct('donorId');
+  // 2. Identify donors fatigued by ANY notification in the last 24 hours (skipped for seeded demo runs)
+  const fatiguedDonors = options.seededOnly
+    ? []
+    : await NotificationModel.find({
+        createdAt: { $gte: fatigueThreshold }
+      }).distinct('donorId');
 
   // Excluded IDs combined
   const excludedDonorIds = [
@@ -73,7 +76,8 @@ export async function findEligibleCandidates(
           $or: [
             { weightKg: { $exists: false } },
             { weightKg: { $gte: COOLDOWN_CONFIG.MIN_WEIGHT_KG } }
-          ]
+          ],
+          ...(options.seededOnly ? { isSeeded: true } : {})
         }
       }
     },

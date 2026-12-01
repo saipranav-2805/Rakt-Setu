@@ -38,9 +38,20 @@ export async function appendAuditEvent(params: {
   actor: string;
   type: string;
   payload: Record<string, any>;
+  isDemo?: boolean;
+  demoScenarioId?: string;
+  demoExpiresAt?: Date;
+  chainScope?: string;
 }): Promise<IAuditEvent> {
-  // Get the most recent audit event to chain from
-  const lastEvent = await AuditEvent.findOne().sort({ createdAt: -1, _id: -1 }).exec();
+  const isDemo = Boolean(params.isDemo);
+  const chainScope =
+    params.chainScope ||
+    (isDemo && params.demoScenarioId ? `demo:${params.demoScenarioId}` : 'prod');
+
+  // Get the most recent audit event in this chainScope so demo chains never pollute prod
+  const lastEvent = await AuditEvent.findOne({ chainScope })
+    .sort({ createdAt: -1, _id: -1 })
+    .exec();
   const prevHash = lastEvent ? lastEvent.hash : GENESIS_HASH;
 
   const eventData = {
@@ -58,22 +69,28 @@ export async function appendAuditEvent(params: {
     type: params.type,
     payload: params.payload,
     prevHash,
-    hash
+    hash,
+    isDemo,
+    ...(params.demoScenarioId !== undefined ? { demoScenarioId: params.demoScenarioId } : {}),
+    chainScope,
+    ...(params.demoExpiresAt !== undefined ? { demoExpiresAt: params.demoExpiresAt } : {})
   });
 
   return await auditRecord.save();
 }
 
 /**
- * Verify integrity of the audit chain
+ * Verify integrity of the audit chain for a given chainScope (defaults to 'prod')
  */
-export async function verifyAuditChain(): Promise<{ valid: boolean; brokenAtId?: string }> {
-  const events = await AuditEvent.find().sort({ createdAt: 1, _id: 1 }).exec();
+export async function verifyAuditChain(
+  chainScope = 'prod'
+): Promise<{ valid: boolean; count: number; brokenAtId?: string }> {
+  const events = await AuditEvent.find({ chainScope }).sort({ createdAt: 1, _id: 1 }).exec();
   let expectedPrevHash = GENESIS_HASH;
 
   for (const event of events) {
     if (event.prevHash !== expectedPrevHash) {
-      return { valid: false, brokenAtId: String(event._id) };
+      return { valid: false, count: events.length, brokenAtId: String(event._id) };
     }
 
     const eventData = {
@@ -85,11 +102,11 @@ export async function verifyAuditChain(): Promise<{ valid: boolean; brokenAtId?:
 
     const calculatedHash = computeEventHash(event.prevHash, eventData);
     if (calculatedHash !== event.hash) {
-      return { valid: false, brokenAtId: String(event._id) };
+      return { valid: false, count: events.length, brokenAtId: String(event._id) };
     }
 
     expectedPrevHash = event.hash;
   }
 
-  return { valid: true };
+  return { valid: true, count: events.length };
 }

@@ -7,6 +7,10 @@ export interface IAuditEvent extends Document {
   payload: Record<string, any>;
   prevHash: string;
   hash: string;
+  isDemo: boolean;
+  demoScenarioId?: string;
+  chainScope: string;
+  demoExpiresAt?: Date;
   createdAt: Date;
 }
 
@@ -38,11 +42,31 @@ const AuditEventSchema = new Schema<IAuditEvent>(
       type: String,
       required: true,
       unique: true
+    },
+    isDemo: {
+      type: Boolean,
+      default: false,
+      index: true
+    },
+    demoScenarioId: {
+      type: String,
+      index: true
+    },
+    chainScope: {
+      type: String,
+      default: 'prod',
+      index: true
+    },
+    demoExpiresAt: {
+      type: Date
     }
   },
   {
     timestamps: { createdAt: true, updatedAt: false }
   }
 );
+
+AuditEventSchema.index({ chainScope: 1, createdAt: 1, _id: 1 });
+AuditEventSchema.index({ demoExpiresAt: 1 }, { expireAfterSeconds: 0 });
 
 export const AuditEvent = mongoose.model<IAuditEvent>('AuditEvent', AuditEventSchema);
