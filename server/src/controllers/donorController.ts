@@ -20,7 +20,7 @@ export const registerDonorSchema = z.object({
   consent: z.object({
     contact: z.literal(true, { errorMap: () => ({ message: 'Consent to contact is required' }) }),
     whatsapp: z.literal(true, { errorMap: () => ({ message: 'WhatsApp messaging consent is required' }) }),
-    version: z.string().default('1.0')
+    version: z.string().trim().min(1, 'Consent version is required')
   })
 });
 
@@ -39,6 +39,15 @@ export const updateDonorSchema = z.object({
 
 export async function registerDonor(req: AuthenticatedRequest, res: Response): Promise<void> {
   const user = req.user!;
+
+  if (!user.phoneVerifiedAt) {
+    res.status(403).json({
+      success: false,
+      error: 'Phone number must be OTP-verified before registering as a donor'
+    });
+    return;
+  }
+
   const parsedDob = new Date(req.body.dob);
 
   // Demographic check (age 18-65, weight >= 45 kg)
@@ -61,6 +70,9 @@ export async function registerDonor(req: AuthenticatedRequest, res: Response): P
     return;
   }
 
+  const now = new Date();
+  const whatsappConsent = Boolean(req.body.consent.whatsapp);
+
   donor = await Donor.create({
     userId: user._id,
     bloodGroup: req.body.bloodGroup,
@@ -74,11 +86,14 @@ export async function registerDonor(req: AuthenticatedRequest, res: Response): P
     lastDonationAt: lastDonation,
     nextEligibleAt,
     availability: 'available',
+    isSeeded: false,
+    whatsappVerified: Boolean(whatsappConsent && user.phoneVerifiedAt),
+    whatsappOptInAt: whatsappConsent ? now : undefined,
     consent: {
       contact: true,
-      whatsapp: true,
-      version: req.body.consent.version || '1.0',
-      at: new Date()
+      whatsapp: whatsappConsent,
+      version: req.body.consent.version,
+      at: now
     },
     responseScore: 1.0
   });

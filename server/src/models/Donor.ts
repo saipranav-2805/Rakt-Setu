@@ -32,6 +32,10 @@ export interface IDonor extends Document {
   consent: IDonorConsent;
   stats: IDonorStats;
   responseScore: number;
+  isSeeded: boolean;
+  whatsappOptInAt?: Date;
+  whatsappVerified: boolean;
+  seedBatchId?: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -128,6 +132,22 @@ const DonorSchema = new Schema<IDonor>(
     responseScore: {
       type: Number,
       default: 1.0 // Initial neutral-high score for new willing donors
+    },
+    isSeeded: {
+      type: Boolean,
+      default: false,
+      index: true
+    },
+    whatsappOptInAt: {
+      type: Date
+    },
+    whatsappVerified: {
+      type: Boolean,
+      default: false
+    },
+    seedBatchId: {
+      type: String,
+      index: true
     }
   },
   {

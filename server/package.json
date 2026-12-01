@@ -12,6 +12,7 @@
     "test:watch": "vitest",
     "test:concurrency": "vitest run tests/concurrency/acceptContention.test.ts",
     "seed": "tsx src/scripts/seedDonors.ts",
+    "migrate:seeded": "tsx src/scripts/backfillSeededDonors.ts",
     "lint": "tsc --noEmit"
   },
   "dependencies": {

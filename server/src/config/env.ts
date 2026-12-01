@@ -2,11 +2,28 @@ import crypto from 'crypto';
 
 export type OtpProviderName = 'twilio_whatsapp' | 'meta_cloud' | 'console' | 'demo';
 
+export type NotifyProviderName =
+  | 'mock'
+  | 'twilio_whatsapp'
+  | 'twilio'
+  | 'whatsapp_cloud'
+  | 'meta_cloud'
+  | 'sms';
+
 const VALID_OTP_PROVIDERS: readonly OtpProviderName[] = [
   'twilio_whatsapp',
   'meta_cloud',
   'console',
   'demo'
+];
+
+const VALID_NOTIFY_PROVIDERS: readonly NotifyProviderName[] = [
+  'mock',
+  'twilio_whatsapp',
+  'twilio',
+  'whatsapp_cloud',
+  'meta_cloud',
+  'sms'
 ];
 
 const DEFAULT_TWILIO_WHATSAPP_FROM = 'whatsapp:+14155238886';
@@ -59,6 +76,23 @@ export function resolveOtpProvider(nodeEnv = getNodeEnv()): OtpProviderName {
   return raw as OtpProviderName;
 }
 
+export function resolveNotifyProvider(): NotifyProviderName {
+  const raw = (
+    process.env.NOTIFY_PROVIDER?.trim() ||
+    process.env.NOTIFICATION_PROVIDER?.trim() ||
+    ''
+  ).toLowerCase();
+  if (!raw) {
+    return 'mock';
+  }
+  if (!VALID_NOTIFY_PROVIDERS.includes(raw as NotifyProviderName)) {
+    throw new Error(
+      `Invalid configuration: NOTIFY_PROVIDER="${raw}" must be one of ${VALID_NOTIFY_PROVIDERS.join(', ')}`
+    );
+  }
+  return raw as NotifyProviderName;
+}
+
 export function resolveOtpTtlSeconds(): number {
   const raw = process.env.OTP_TTL_SECONDS?.trim();
   if (!raw) {
@@ -100,6 +134,9 @@ export interface ValidatedEnv {
   readonly jwtRefreshExpiresIn: string;
   readonly otpTtlSeconds: number;
   readonly otpProvider: OtpProviderName;
+  readonly notifyProvider: NotifyProviderName;
+  readonly allowRealSendToSeeded: boolean;
+  readonly publicApiUrl: string;
   readonly twilioAccountSid: string;
   readonly twilioAuthToken: string;
   readonly twilioWhatsappFrom: string;
@@ -175,6 +212,15 @@ export const env: ValidatedEnv = {
   get otpProvider(): OtpProviderName {
     return resolveOtpProvider();
   },
+  get notifyProvider(): NotifyProviderName {
+    return resolveNotifyProvider();
+  },
+  get allowRealSendToSeeded(): boolean {
+    return process.env.ALLOW_REAL_SEND_TO_SEEDED?.trim().toLowerCase() === 'true';
+  },
+  get publicApiUrl(): string {
+    return process.env.PUBLIC_API_URL?.trim() || '';
+  },
   get twilioAccountSid(): string {
     return process.env.TWILIO_ACCOUNT_SID?.trim() || '';
   },
@@ -239,6 +285,7 @@ export function validateEnv(): ValidatedEnv {
   const nodeEnv = getNodeEnv();
   const provider = resolveOtpProvider(nodeEnv);
   resolveOtpTtlSeconds();
+  resolveNotifyProvider();
 
   if (isProdEnv(nodeEnv)) {
     const errors: string[] = [];
