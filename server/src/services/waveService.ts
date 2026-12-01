@@ -10,8 +10,14 @@ import { OVER_NOTIFICATION_MULTIPLIER } from '../config/ranking.js';
 import { env } from '../config/env.js';
 import { sseManager } from './sse/sseManager.js';
 import { appendAuditEvent } from './audit/hashChain.js';
-import { executeSimulatedAcceptance } from '../controllers/requestController.js';
-import { sendAlertToDonor } from './notifications/index.js';
+import { getMockNotificationProvider, sendAlertToDonor } from './notifications/index.js';
+import {
+  DemoNotifiedDonorEntry,
+  DemoRankedCandidateSnapshot,
+  recordDemoWaveRanking,
+  runDemoScenarioWaveBehavior
+} from './demo/demoService.js';
+import { maskPhone } from '../utils/phone.js';
 
 interface ScheduledWaveEntry {
   timer: NodeJS.Timeout;
@@ -55,6 +61,11 @@ function clearAutoSimTimer(requestId: string): void {
     clearTimeout(existing);
     activeAutoSimTimers.delete(requestId);
   }
+}
+
+function registerAutoSimTimer(requestId: string, timer: NodeJS.Timeout): void {
+  clearAutoSimTimer(requestId);
+  activeAutoSimTimers.set(requestId, timer);
 }
 
 function scheduleWaveTimer(
@@ -156,7 +167,15 @@ async function expireRequestAtomically(
     requestId: expiredReq._id,
     actor: 'SYSTEM_WAVE_SCHEDULER',
     type: 'REQUEST_EXPIRED',
-    payload: { state: 'EXPIRED', expiredAt: now }
+    payload: { state: 'EXPIRED', expiredAt: now },
+    ...(expiredReq.isDemo
+      ? {
+          isDemo: true,
+          demoScenarioId: expiredReq.demoScenarioId,
+          demoExpiresAt: expiredReq.demoExpiresAt,
+          chainScope: expiredReq.demoScenarioId ? `demo:${expiredReq.demoScenarioId}` : undefined
+        }
+      : {})
   });
 
   sseManager.broadcastToRequest(requestId, {
@@ -189,7 +208,7 @@ export async function triggerWave(requestId: string, waveNumber: number): Promis
 
     // 1. Lightweight pre-check to compute nextWaveAt and short-circuit terminal/duplicate calls
     const existing = await RequestModel.findById(requestId).select(
-      'urgency state unitsConfirmed unitsNeeded currentWave expiresAt'
+      'urgency state unitsConfirmed unitsNeeded currentWave expiresAt isDemo demoScenarioId demoExpiresAt'
     );
     if (!existing) {
       console.warn(`[WaveService] Request ${requestId} not found. Aborting wave.`);
@@ -216,7 +235,7 @@ export async function triggerWave(requestId: string, waveNumber: number): Promis
     // 2. Compute nextWaveAt BEFORE atomically claiming wave and before scheduling setTimeout
     const nextWaveConfig = WAVE_SCHEDULE.find((w) => w.waveNumber === waveNumber + 1);
     const delayMs = nextWaveConfig
-      ? getWaveDelayMs(waveNumber, existing.urgency, env.demoMode, env.fastForwardWaveSeconds)
+      ? getWaveDelayMs(waveNumber, existing.urgency, existing.isDemo === true, env.demoWaveSeconds)
       : 0;
     const nextWaveAt = nextWaveConfig ? new Date(now.getTime() + delayMs) : undefined;
 
@@ -264,7 +283,8 @@ export async function triggerWave(requestId: string, waveNumber: number): Promis
       hospitalLocation: request.hospital.location,
       compatibleGroups: request.compatibleGroups,
       radiusKm: currentWaveConfig.radiusKm,
-      requestId: request._id
+      requestId: request._id,
+      seededOnly: request.isDemo === true
     });
 
     console.log(
@@ -272,9 +292,15 @@ export async function triggerWave(requestId: string, waveNumber: number): Promis
     );
 
     let selectedDonorsCount = 0;
-    const seededSelectedDonorIds: any[] = [];
+    let rankedSnapshots: DemoRankedCandidateSnapshot[] = [];
+    const notifiedDemoDonors: DemoNotifiedDonorEntry[] = [];
+    const sentNotificationsSnapshot: Array<Record<string, any>> = [];
 
     if (candidates.length > 0) {
+      const candidateById = new Map(
+        candidates.map((c) => [(c.donor._id as any).toString(), c])
+      );
+
       // 5. Rank candidates using 5-factor scoring engine
       const rankingInputs: DonorRankingInput[] = candidates.map((c) => ({
         donorId: (c.donor._id as any).toString(),
@@ -288,6 +314,29 @@ export async function triggerWave(requestId: string, waveNumber: number): Promis
 
       const ranked = rankCandidates(rankingInputs);
 
+      rankedSnapshots = ranked.map((r) => {
+        const match = candidateById.get(r.donorId);
+        const donorAny: any = match?.donor;
+        const firstName = donorAny?.user?.name
+          ? String(donorAny.user.name).split(' ')[0]
+          : 'Donor';
+        return {
+          donorId: r.donorId,
+          firstName,
+          donorFirstName: firstName,
+          bloodGroup: donorAny?.bloodGroup,
+          distanceKm: match?.distanceKm ?? 0,
+          score: r.score,
+          wave: waveNumber,
+          coordinates: donorAny?.location?.coordinates,
+          breakdown: r.breakdown
+        };
+      });
+
+      if (request.isDemo === true) {
+        recordDemoWaveRanking(request._id.toString(), rankedSnapshots);
+      }
+
       // 6. Batch size with over-notification multiplier (3x - 5x)
       const unitsRemaining = Math.max(1, request.unitsNeeded - request.unitsConfirmed);
       const targetBatchSize = Math.min(
@@ -299,11 +348,9 @@ export async function triggerWave(requestId: string, waveNumber: number): Promis
       selectedDonorsCount = selectedDonors.length;
       const appBaseUrl = env.appBaseUrl.replace(/\/$/, '');
 
-      // 7. Record notification and dispatch directly via per-donor provider routing
+      // 7. Record notification and dispatch via MockProvider (for demo) or per-donor router
       for (const donorScore of selectedDonors) {
-        const candidateMatch = candidates.find(
-          (c) => (c.donor._id as any).toString() === donorScore.donorId
-        );
+        const candidateMatch = candidateById.get(donorScore.donorId);
         if (!candidateMatch) continue;
 
         let notifId: any = null;
@@ -313,7 +360,14 @@ export async function triggerWave(requestId: string, waveNumber: number): Promis
             donorId: candidateMatch.donor._id,
             wave: waveNumber,
             channel: 'whatsapp',
-            status: 'QUEUED'
+            status: 'QUEUED',
+            ...(request.isDemo
+              ? {
+                  isDemo: true,
+                  demoScenarioId: request.demoScenarioId,
+                  demoExpiresAt: request.demoExpiresAt
+                }
+              : {})
           });
           notifId = notif._id;
 
@@ -322,12 +376,8 @@ export async function triggerWave(requestId: string, waveNumber: number): Promis
           const donorUser: any = populatedDonor?.userId;
           const donorPhone = donorUser?.phone;
 
-          if (targetDonor.isSeeded === true) {
-            seededSelectedDonorIds.push(targetDonor._id);
-          }
-
           if (donorPhone) {
-            const result = await sendAlertToDonor(targetDonor, {
+            const alertPayload = {
               toPhone: donorPhone,
               donorName: donorUser?.name,
               bloodGroup: request.patient.bloodGroup,
@@ -336,7 +386,12 @@ export async function triggerWave(requestId: string, waveNumber: number): Promis
               requestCode: request.code,
               requestLink: `${appBaseUrl}/respond/${request.code}?donor=${candidateMatch.donor._id}`,
               urgency: request.urgency
-            });
+            };
+
+            const result =
+              request.isDemo === true
+                ? await getMockNotificationProvider().sendBloodRequestAlert(alertPayload)
+                : await sendAlertToDonor(targetDonor, alertPayload);
 
             if (result.success) {
               notif.status = 'SENT';
@@ -346,8 +401,9 @@ export async function triggerWave(requestId: string, waveNumber: number): Promis
               }
             } else {
               notif.status = 'FAILED';
+              const routed = 'routedProvider' in result ? result.routedProvider : result.provider;
               console.warn(
-                `[WaveService] Notification skipped/failed for donor ${donorScore.donorId} (${result.routedProvider}): ${result.error}`
+                `[WaveService] Notification skipped/failed for donor ${donorScore.donorId} (${routed}): ${result.error}`
               );
             }
             await notif.save();
@@ -355,6 +411,34 @@ export async function triggerWave(requestId: string, waveNumber: number): Promis
             notif.status = 'FAILED';
             await notif.save();
           }
+
+          if (request.isDemo === true && donorUser?._id) {
+            notifiedDemoDonors.push({
+              donor: targetDonor,
+              donorUser: {
+                _id: donorUser._id,
+                name: donorUser.name,
+                phone: donorUser.phone
+              },
+              notificationId: notif._id
+            });
+          }
+
+          const firstName = donorUser?.name ? String(donorUser.name).split(' ')[0] : 'Donor';
+          sentNotificationsSnapshot.push({
+            id: String(notif._id),
+            donorId: String(candidateMatch.donor._id),
+            donorFirstName: firstName,
+            firstName,
+            bloodGroup: targetDonor.bloodGroup,
+            distanceKm: candidateMatch.distanceKm,
+            coordinates: targetDonor.location?.coordinates,
+            wave: waveNumber,
+            status: notif.status,
+            response: notif.response,
+            phoneMasked: donorPhone ? maskPhone(donorPhone) : undefined,
+            createdAt: notif.createdAt
+          });
         } catch (err: any) {
           if (notifId) {
             await NotificationModel.findByIdAndUpdate(notifId, { status: 'FAILED' }).catch(() => {});
@@ -364,17 +448,31 @@ export async function triggerWave(requestId: string, waveNumber: number): Promis
       }
     }
 
-    // 8. Broadcast wave update via SSE to requester's live dashboard
-    sseManager.broadcastToRequest(request._id.toString(), {
-      type: 'WAVE_ADVANCED',
+    // 8. Broadcast wave & notification updates via SSE
+    const waveStartedEvent = {
+      type: 'wave.started',
+      legacyType: 'WAVE_ADVANCED',
       payload: {
         wave: waveNumber,
         radiusKm: currentWaveConfig.radiusKm,
+        candidateCount: candidates.length,
         donorsNotifiedInWave: selectedDonorsCount,
         totalUnitsConfirmed: request.unitsConfirmed,
-        unitsNeeded: request.unitsNeeded
+        unitsNeeded: request.unitsNeeded,
+        rankedCandidates: rankedSnapshots.slice(0, 8)
       }
-    });
+    };
+    sseManager.broadcastToRequest(request._id.toString(), waveStartedEvent);
+
+    if (sentNotificationsSnapshot.length > 0) {
+      sseManager.broadcastToRequest(request._id.toString(), {
+        type: 'notification.sent',
+        payload: {
+          wave: waveNumber,
+          notifications: sentNotificationsSnapshot
+        }
+      });
+    }
 
     // 9. Hash-chained audit event
     await appendAuditEvent({
@@ -385,43 +483,20 @@ export async function triggerWave(requestId: string, waveNumber: number): Promis
         waveNumber,
         radiusKm: currentWaveConfig.radiusKm,
         notifiedCount: selectedDonorsCount
-      }
+      },
+      ...(request.isDemo
+        ? {
+            isDemo: true,
+            demoScenarioId: request.demoScenarioId,
+            demoExpiresAt: request.demoExpiresAt,
+            chainScope: request.demoScenarioId ? `demo:${request.demoScenarioId}` : undefined
+          }
+        : {})
     });
 
-    // 10. Auto-simulate donor acceptance ONLY in demo mode and ONLY for seeded/demo donors
-    if (env.demoMode === true && seededSelectedDonorIds.length > 0) {
-      clearAutoSimTimer(requestId);
-      const autoSimTimer = setTimeout(async () => {
-        if (activeAutoSimTimers.get(requestId) === autoSimTimer) {
-          activeAutoSimTimers.delete(requestId);
-        }
-        try {
-          const freshReq = await RequestModel.findById(requestId);
-          if (
-            freshReq &&
-            freshReq.unitsConfirmed < freshReq.unitsNeeded &&
-            !TERMINAL_STATES.includes(freshReq.state)
-          ) {
-            const hasSeededDonor = await Donor.exists({
-              _id: { $in: seededSelectedDonorIds },
-              isSeeded: true,
-              availability: 'available'
-            });
-            if (!hasSeededDonor) return;
-
-            const res = await executeSimulatedAcceptance(requestId);
-            if (res?.success) {
-              console.log(
-                `[WaveService] Demo Auto-simulated donor response for request ${requestId}: ${res.donorFirstName} confirmed`
-              );
-            }
-          }
-        } catch (e: any) {
-          console.warn('[WaveService] Simulated donor response error:', e.message);
-        }
-      }, 3500);
-
-      activeAutoSimTimers.set(requestId, autoSimTimer);
+    // 10. Scripted demo simulation ONLY for isolated demo scenarios (never real requests)
+    if (request.isDemo === true && notifiedDemoDonors.length > 0) {
+      runDemoScenarioWaveBehavior(request, waveNumber, notifiedDemoDonors, registerAutoSimTimer);
     }
 
     // 11. Schedule next wave if next wave exists and request is still active

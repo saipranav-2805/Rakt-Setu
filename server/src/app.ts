@@ -10,6 +10,7 @@ import donorRoutes from './routes/donorRoutes.js';
 import requestRoutes from './routes/requestRoutes.js';
 import webhookRoutes from './routes/webhookRoutes.js';
 import adminRoutes from './routes/adminRoutes.js';
+import demoRoutes from './routes/demoRoutes.js';
 import { errorHandler } from './middlewares/errorHandler.js';
 import { getPublicOtpConfig } from './services/notifications/index.js';
 
@@ -104,5 +105,16 @@ app.use('/api/v1/donors', globalLimiter, donorRoutes);
 app.use('/api/v1/requests', globalLimiter, requestRoutes);
 app.use('/api/v1/webhooks', webhookRoutes);
 app.use('/api/v1/admin', globalLimiter, adminRoutes);
+app.use(
+  '/api/v1/demo',
+  (_req, res, next) => {
+    if (!env.demoEnabled) {
+      res.status(404).json({ success: false, error: 'Interactive demo mode is disabled' });
+      return;
+    }
+    next();
+  },
+  demoRoutes
+);
 
 app.use(errorHandler);

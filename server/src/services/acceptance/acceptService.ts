@@ -6,11 +6,29 @@ import { NotificationModel } from '../../models/Notification.js';
 import { cancelRequestTimers } from '../waveService.js';
 import { sseManager } from '../sse/sseManager.js';
 import { appendAuditEvent } from '../audit/hashChain.js';
+import { maskPhone } from '../../utils/phone.js';
+
+const scopedAuditQueues = new Map<string, Promise<unknown>>();
+
+function enqueueScopedAudit<T>(chainScope: string, task: () => Promise<T>): Promise<T> {
+  const prev = scopedAuditQueues.get(chainScope) ?? Promise.resolve();
+  const next = prev.then(task, task);
+  const settled = next.then(
+    () => undefined,
+    () => undefined
+  );
+  scopedAuditQueues.set(chainScope, settled);
+  return next.finally(() => {
+    if (scopedAuditQueues.get(chainScope) === settled) {
+      scopedAuditQueues.delete(chainScope);
+    }
+  });
+}
 
 export interface AcceptRequestForDonorParams {
   requestIdOrCode: string;
   donor: IDonor;
-  donorUser: { _id: Types.ObjectId | string; name?: string };
+  donorUser: { _id: Types.ObjectId | string; name?: string; phone?: string };
   screeningAnswers?: Record<string, any>;
 }
 
@@ -82,7 +100,14 @@ export async function acceptRequestForDonor(
           donorId: donor._id,
           status: 'WAITLISTED',
           acceptedAt: new Date(),
-          screeningAnswers: screeningAnswers || {}
+          screeningAnswers: screeningAnswers || {},
+          ...(targetReq.isDemo
+            ? {
+                isDemo: true,
+                demoScenarioId: targetReq.demoScenarioId,
+                demoExpiresAt: targetReq.demoExpiresAt
+              }
+            : {})
         }
       },
       { upsert: true, new: true, includeResultMetadata: true }
@@ -172,24 +197,55 @@ export async function acceptRequestForDonor(
   await Donor.findByIdAndUpdate(donor._id, { $inc: { 'stats.accepted': 1 } });
 
   // 6. Broadcast real-time SSE update to requester
-  sseManager.broadcastToRequest(idStr, {
-    type: acceptanceStatus === 'ACCEPTED' ? 'DONOR_ACCEPTED' : 'DONOR_WAITLISTED',
+  const donorPhoneMasked = donorUser.phone ? maskPhone(donorUser.phone) : undefined;
+  const acceptanceEvent = {
+    type: acceptanceStatus === 'ACCEPTED' ? 'acceptance.confirmed' : 'acceptance.waitlisted',
+    legacyType: acceptanceStatus === 'ACCEPTED' ? 'DONOR_ACCEPTED' : 'DONOR_WAITLISTED',
     payload: {
       acceptanceId: finalAcceptance?._id ?? acceptanceDoc._id,
       donorFirstName: (donorUser.name || 'Donor').split(' ')[0],
       bloodGroup: donor.bloodGroup,
       status: acceptanceStatus,
-      unitsConfirmed: updatedRequest ? updatedRequest.unitsConfirmed : undefined
+      unitsConfirmed: updatedRequest ? updatedRequest.unitsConfirmed : undefined,
+      unitsNeeded: targetReq.unitsNeeded,
+      donorPhoneMasked,
+      donorPhoneRevealed:
+        targetReq.isDemo && acceptanceStatus === 'ACCEPTED' ? donorUser.phone : undefined
     }
-  });
+  };
+  sseManager.broadcastToRequest(idStr, acceptanceEvent);
 
-  // 7. Append audit event
-  await appendAuditEvent({
-    requestId: idStr,
-    actor: donorUser._id.toString(),
-    type: `DONOR_${acceptanceStatus}`,
-    payload: { donorId: donor._id, status: acceptanceStatus }
-  });
+  if (updatedRequest && updatedRequest.unitsConfirmed >= updatedRequest.unitsNeeded) {
+    sseManager.broadcastToRequest(idStr, {
+      type: 'request.fulfilled',
+      payload: {
+        requestId: idStr,
+        state: 'FULFILLED',
+        unitsConfirmed: updatedRequest.unitsConfirmed,
+        unitsNeeded: updatedRequest.unitsNeeded
+      }
+    });
+  }
+
+  // 7. Append hash-chained audit event (serialized per chainScope to avoid hash-chain forks)
+  const chainScope =
+    targetReq.isDemo && targetReq.demoScenarioId ? `demo:${targetReq.demoScenarioId}` : 'prod';
+  await enqueueScopedAudit(chainScope, () =>
+    appendAuditEvent({
+      requestId: idStr,
+      actor: donorUser._id.toString(),
+      type: `DONOR_${acceptanceStatus}`,
+      payload: { donorId: donor._id, status: acceptanceStatus },
+      ...(targetReq.isDemo
+        ? {
+            isDemo: true,
+            demoScenarioId: targetReq.demoScenarioId,
+            demoExpiresAt: targetReq.demoExpiresAt,
+            chainScope
+          }
+        : { chainScope })
+    })
+  );
 
   return {
     success: true,
@@ -223,12 +279,30 @@ export async function declineRequestForDonor(params: {
 
   await Donor.findByIdAndUpdate(donor._id, { $inc: { 'stats.declined': 1 } });
 
-  await appendAuditEvent({
-    requestId: updatedNotif.requestId.toString(),
-    actor: donorUser?._id ? donorUser._id.toString() : donor.userId.toString(),
-    type: 'DONOR_DECLINED',
-    payload: { donorId: donor._id, notificationId: updatedNotif._id }
-  });
+  const targetReq = await RequestModel.findById(updatedNotif.requestId).select(
+    'isDemo demoScenarioId demoExpiresAt'
+  );
+  const isDemo = Boolean(targetReq?.isDemo || updatedNotif.isDemo);
+  const demoScenarioId = targetReq?.demoScenarioId || updatedNotif.demoScenarioId;
+  const demoExpiresAt = targetReq?.demoExpiresAt || updatedNotif.demoExpiresAt;
+  const chainScope = isDemo && demoScenarioId ? `demo:${demoScenarioId}` : 'prod';
+
+  await enqueueScopedAudit(chainScope, () =>
+    appendAuditEvent({
+      requestId: updatedNotif.requestId.toString(),
+      actor: donorUser?._id ? donorUser._id.toString() : donor.userId.toString(),
+      type: 'DONOR_DECLINED',
+      payload: { donorId: donor._id, notificationId: updatedNotif._id },
+      ...(isDemo
+        ? {
+            isDemo: true,
+            demoScenarioId,
+            demoExpiresAt,
+            chainScope
+          }
+        : { chainScope })
+    })
+  );
 
   return {
     success: true,
