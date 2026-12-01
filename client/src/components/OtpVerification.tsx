@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Check,
@@ -94,6 +94,8 @@ export default function OtpVerification({
   const [copiedJoin, setCopiedJoin] = useState(false);
 
   const inputRefs = useRef<Array<HTMLInputElement | null>>([]);
+  const phoneInputId = useId();
+  const alertId = useId();
 
   // Fetch public config only if caller didn't supply publicConfig prop
   useEffect(() => {
@@ -393,14 +395,14 @@ export default function OtpVerification({
 
   if (verified) {
     return (
-      <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 flex items-center justify-between gap-3">
-        <div className="flex items-center space-x-3">
+      <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center space-x-3 min-w-0">
           <div className="w-10 h-10 bg-emerald-500 rounded-xl flex items-center justify-center flex-shrink-0">
-            <CheckCircle2 className="w-5 h-5 text-white" />
+            <CheckCircle2 className="w-5 h-5 text-white" aria-hidden="true" />
           </div>
-          <div>
+          <div className="min-w-0">
             <div className="text-sm font-black text-emerald-900">WhatsApp Number Verified</div>
-            <div className="text-xs text-emerald-700 font-medium">
+            <div className="text-xs text-emerald-800 font-medium break-all">
               {maskedPhone || phone}
             </div>
           </div>
@@ -414,7 +416,7 @@ export default function OtpVerification({
               setAlert(null);
               onResetVerification();
             }}
-            className="text-xs font-bold text-emerald-800 hover:text-emerald-950 bg-white border border-emerald-300 px-3 py-1.5 rounded-lg"
+            className="text-xs font-bold text-emerald-900 hover:text-emerald-950 bg-white border border-emerald-300 px-3 py-1.5 rounded-lg"
           >
             Change number
           </button>
@@ -439,7 +441,7 @@ export default function OtpVerification({
       {/* Twilio WhatsApp Sandbox onboarding card */}
       {isTwilioSandbox && (
         <div
-          className={`rounded-2xl border p-4 transition-all ${
+          className={`rounded-2xl border p-3.5 sm:p-4 transition-all ${
             sandboxHighlighted
               ? 'bg-amber-50 border-amber-400 ring-2 ring-amber-300 shadow-sm'
               : 'bg-emerald-50/70 border-emerald-200'
@@ -447,14 +449,14 @@ export default function OtpVerification({
         >
           <div className="flex items-start gap-3">
             <div className="w-9 h-9 bg-[#25D366] rounded-xl flex items-center justify-center flex-shrink-0 text-white shadow-sm">
-              <MessageCircle className="w-5 h-5" />
+              <MessageCircle className="w-5 h-5" aria-hidden="true" />
             </div>
-            <div className="flex-1 space-y-2.5">
+            <div className="flex-1 min-w-0 space-y-2.5">
               <div>
                 <div className="text-xs font-black uppercase tracking-wide text-emerald-900">
                   WhatsApp Sandbox Activation
                 </div>
-                <p className="text-xs text-slate-700 leading-relaxed mt-1">
+                <p className="text-xs text-slate-700 leading-relaxed mt-1 break-words">
                   To receive your code on WhatsApp, first message{' '}
                   <code className="bg-white border border-emerald-300 text-emerald-900 font-bold px-1.5 py-0.5 rounded">
                     join {joinCode || '<code>'}
@@ -475,9 +477,9 @@ export default function OtpVerification({
                       : 'bg-[#25D366] hover:bg-[#1db954] text-white'
                   }`}
                 >
-                  <MessageCircle className="w-3.5 h-3.5" />
+                  <MessageCircle className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Open WhatsApp Sandbox</span>
-                  <ExternalLink className="w-3 h-3" />
+                  <ExternalLink className="w-3 h-3" aria-hidden="true" />
                 </a>
 
                 {joinCode && (
@@ -488,12 +490,12 @@ export default function OtpVerification({
                   >
                     {copiedJoin ? (
                       <>
-                        <Check className="w-3.5 h-3.5 text-emerald-600" />
+                        <Check className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
                         <span>Copied!</span>
                       </>
                     ) : (
                       <>
-                        <Copy className="w-3.5 h-3.5" />
+                        <Copy className="w-3.5 h-3.5" aria-hidden="true" />
                         <span>Copy "join {joinCode}"</span>
                       </>
                     )}
@@ -508,37 +510,43 @@ export default function OtpVerification({
       {/* Channel helper note for console/demo */}
       {config?.otpChannel === 'console' && (
         <div className="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs text-slate-600 flex items-center space-x-2">
-          <Smartphone className="w-4 h-4 text-slate-500 flex-shrink-0" />
+          <Smartphone className="w-4 h-4 text-slate-600 flex-shrink-0" aria-hidden="true" />
           <span>Development channel: verification codes are logged to the server console.</span>
         </div>
       )}
 
       {/* Phone input + Send CTA */}
       <div>
-        <label className="block text-xs font-bold text-slate-600 uppercase tracking-wide mb-1.5">
+        <label
+          htmlFor={phoneInputId}
+          className="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1.5"
+        >
           {phoneLabel}
         </label>
         <div className="flex flex-col sm:flex-row gap-2">
           <input
+            id={phoneInputId}
             type="tel"
             value={phone}
             onChange={(e) => handlePhoneInput(e.target.value)}
             placeholder="+91 98765 43210"
             disabled={disabled || sending || verifying}
-            className="flex-1 border border-slate-300 rounded-xl px-4 py-3 text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blood-500 bg-white disabled:bg-slate-100"
+            aria-invalid={alert ? 'true' : undefined}
+            aria-describedby={alert ? alertId : undefined}
+            className="flex-1 min-w-0 border border-slate-300 rounded-xl px-4 py-3 text-sm font-medium text-slate-800 focus:ring-2 focus:ring-blood-600 bg-white disabled:bg-slate-100"
           />
           <button
             type="button"
             onClick={handleSendOtp}
             disabled={disabled || sending || cooldown > 0 || lockSeconds > 0}
-            className="bg-slate-800 hover:bg-slate-900 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-bold px-5 py-3 rounded-xl text-sm whitespace-nowrap flex items-center justify-center space-x-2 transition-colors"
+            className="bg-slate-800 hover:bg-slate-900 disabled:bg-slate-400 disabled:cursor-not-allowed text-white font-bold px-4 sm:px-5 py-3 rounded-xl text-sm whitespace-nowrap flex items-center justify-center space-x-2 transition-colors"
           >
             {sending ? (
               <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
             ) : cooldown > 0 ? (
-              <Clock className="w-4 h-4" />
+              <Clock className="w-4 h-4" aria-hidden="true" />
             ) : otpSent ? (
-              <RefreshCw className="w-4 h-4" />
+              <RefreshCw className="w-4 h-4" aria-hidden="true" />
             ) : null}
             <span>{sendLabel}</span>
           </button>
@@ -547,24 +555,24 @@ export default function OtpVerification({
 
       {/* 6-box OTP entry */}
       {otpSent && (
-        <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-4">
+        <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3 sm:p-4 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <div className="text-xs font-bold text-slate-700 uppercase tracking-wide">
                 Enter 6-Digit Verification Code
               </div>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Sent to <strong className="text-slate-700">{maskedPhone || phone}</strong> · Expires in 5 minutes
+              <p className="text-xs text-slate-600 mt-0.5">
+                Sent to <strong className="text-slate-800">{maskedPhone || phone}</strong> · Expires in 5 minutes
               </p>
             </div>
             {cooldown > 0 && (
-              <span className="text-[11px] font-semibold text-slate-500 bg-white border border-slate-200 px-2.5 py-1 rounded-full">
+              <span className="text-[11px] font-semibold text-slate-600 bg-white border border-slate-200 px-2.5 py-1 rounded-full">
                 Resend available in {cooldown}s
               </span>
             )}
           </div>
 
-          <div className="flex items-center justify-center sm:justify-start gap-2 sm:gap-2.5">
+          <div className="flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2">
             {digits.map((digit, index) => (
               <input
                 key={index}
@@ -576,22 +584,24 @@ export default function OtpVerification({
                 pattern="[0-9]*"
                 autoComplete={index === 0 ? 'one-time-code' : 'off'}
                 aria-label={`OTP digit ${index + 1} of 6`}
+                aria-invalid={alert?.kind === 'invalid' || alert?.kind === 'expired' ? 'true' : undefined}
+                aria-describedby={alert ? alertId : undefined}
                 value={digit}
                 disabled={disabled || verifying || lockSeconds > 0}
                 onChange={(e) => handleDigitChange(index, e.target.value)}
                 onKeyDown={(e) => handleDigitKeyDown(index, e)}
                 onPaste={handlePaste}
-                className="w-11 h-12 sm:w-12 sm:h-13 border-2 border-slate-300 focus:border-blood-600 focus:ring-2 focus:ring-blood-200 rounded-xl text-center text-xl font-mono font-black text-slate-800 bg-white outline-none transition-all disabled:bg-slate-100"
+                className="w-10 h-12 sm:w-11 sm:h-12 flex-shrink-0 border-2 border-slate-300 focus:border-blood-600 focus:ring-2 focus:ring-blood-200 rounded-xl text-center text-lg sm:text-xl font-mono font-black text-slate-800 bg-white transition-all disabled:bg-slate-100"
               />
             ))}
           </div>
 
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <button
               type="button"
               onClick={handleVerify}
               disabled={disabled || verifying || code.length !== 6 || lockSeconds > 0}
-              className="flex-1 sm:flex-none bg-blood-700 hover:bg-blood-800 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-black px-6 py-3 rounded-xl text-sm flex items-center justify-center space-x-2 shadow-sm transition-colors"
+              className="flex-1 sm:flex-none bg-blood-700 hover:bg-blood-800 disabled:bg-slate-400 disabled:cursor-not-allowed text-white font-black px-5 sm:px-6 py-3 rounded-xl text-sm flex items-center justify-center space-x-2 shadow-sm transition-colors"
             >
               {verifying ? (
                 <>
@@ -600,7 +610,7 @@ export default function OtpVerification({
                 </>
               ) : (
                 <>
-                  <ShieldCheck className="w-4 h-4" />
+                  <ShieldCheck className="w-4 h-4" aria-hidden="true" />
                   <span>{verifyButtonLabel}</span>
                 </>
               )}
@@ -610,7 +620,7 @@ export default function OtpVerification({
               type="button"
               onClick={handleSendOtp}
               disabled={disabled || sending || cooldown > 0 || lockSeconds > 0}
-              className="text-xs font-bold text-slate-600 hover:text-blood-700 disabled:text-slate-400 disabled:cursor-not-allowed underline underline-offset-2"
+              className="text-xs font-bold text-slate-700 hover:text-blood-700 disabled:text-slate-500 disabled:cursor-not-allowed underline underline-offset-2"
             >
               {cooldown > 0 ? `Resend in ${cooldown}s` : 'Resend code'}
             </button>
@@ -621,6 +631,7 @@ export default function OtpVerification({
       {/* Distinct error alerts */}
       {alert && (
         <div
+          id={alertId}
           role="alert"
           className={`rounded-xl border px-4 py-3 text-xs font-medium flex items-start space-x-2.5 ${
             alert.kind === 'locked' || alert.kind === 'invalid' || alert.kind === 'generic'

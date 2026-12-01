@@ -30,12 +30,12 @@ const COMPATIBILITY_MAP: Record<string, string[]> = {
 function StepIndicator({ step }: { step: number }) {
   const steps = ['Patient Info', 'Hospital', 'Verify & Dispatch'];
   return (
-    <div className="flex items-center justify-center gap-2 mb-8">
+    <div className="flex items-center justify-center gap-1 sm:gap-2 mb-8">
       {steps.map((label, i) => {
         const isActive = i + 1 === step;
         const isDone = i + 1 < step;
         return (
-          <div key={label} className="flex items-center">
+          <div key={label} className="flex items-center" aria-current={isActive ? 'step' : undefined}>
             <div className="flex flex-col items-center">
               <div
                 className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-black border-2 ${
@@ -43,17 +43,17 @@ function StepIndicator({ step }: { step: number }) {
                     ? 'bg-emerald-500 border-emerald-500 text-white'
                     : isActive
                     ? 'bg-blood-700 border-blood-700 text-white'
-                    : 'bg-white border-slate-300 text-slate-400'
+                    : 'bg-white border-slate-300 text-slate-600'
                 }`}
               >
-                {isDone ? <CheckCircle2 className="w-4 h-4" /> : i + 1}
+                {isDone ? <CheckCircle2 className="w-4 h-4" aria-hidden="true" /> : i + 1}
               </div>
-              <span className={`text-[10px] font-semibold mt-1 ${isActive ? 'text-blood-700' : 'text-slate-400'}`}>
+              <span className={`text-[10px] font-semibold mt-1 text-center ${isActive ? 'text-blood-700' : 'text-slate-600'}`}>
                 {label}
               </span>
             </div>
             {i < steps.length - 1 && (
-              <div className={`w-10 sm:w-16 h-0.5 mx-2 mb-4 ${isDone ? 'bg-emerald-400' : 'bg-slate-200'}`} />
+              <div className={`w-6 sm:w-16 h-0.5 mx-1.5 sm:mx-2 mb-4 ${isDone ? 'bg-emerald-400' : 'bg-slate-200'}`} />
             )}
           </div>
         );
@@ -154,7 +154,7 @@ export default function CreateRequestPage({ publicConfig }: CreateRequestPagePro
         <p className="text-slate-500 text-sm mt-1">Donors will be notified by wave radius across WhatsApp</p>
       </div>
 
-      <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 sm:p-8">
+      <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-8">
         <StepIndicator step={step} />
 
         <form onSubmit={handleSubmitRequest}>
@@ -163,18 +163,29 @@ export default function CreateRequestPage({ publicConfig }: CreateRequestPagePro
           {step === 1 && (
             <div className="space-y-5">
               <h2 className="font-black text-slate-800 text-base flex items-center space-x-2">
-                <User className="w-4 h-4 text-blood-600" />
+                <User className="w-4 h-4 text-blood-600" aria-hidden="true" />
                 <span>Patient Information</span>
               </h2>
 
               {/* Blood Group */}
               <div>
-                <label className="block text-xs font-bold text-slate-600 uppercase tracking-wide mb-2">Blood Group Required</label>
-                <div className="grid grid-cols-4 sm:grid-cols-8 gap-2">
+                <span
+                  id="req-blood-group-label"
+                  className="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-2"
+                >
+                  Blood Group Required
+                </span>
+                <div
+                  role="group"
+                  aria-labelledby="req-blood-group-label"
+                  className="grid grid-cols-4 sm:grid-cols-8 gap-2"
+                >
                   {BLOOD_GROUPS.map((bg) => (
                     <button
                       key={bg}
                       type="button"
+                      aria-pressed={bloodGroup === bg}
+                      aria-label={`Blood group ${bg}`}
                       onClick={() => setBloodGroup(bg)}
                       className={`py-3 rounded-xl font-black text-sm border-2 transition-all ${
                         bloodGroup === bg
@@ -190,14 +201,15 @@ export default function CreateRequestPage({ publicConfig }: CreateRequestPagePro
 
               {/* Compatible Groups */}
               <div className="bg-slate-50 rounded-xl p-4 border border-slate-200">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-xs font-bold text-slate-600 uppercase tracking-wide">Compatible Donor Groups</span>
-                  <label className="flex items-center space-x-2 text-xs text-slate-600 cursor-pointer">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                  <span className="text-xs font-bold text-slate-700 uppercase tracking-wide">Compatible Donor Groups</span>
+                  <label htmlFor="req-exact-match" className="flex items-center space-x-2 text-xs text-slate-700 cursor-pointer">
                     <input
+                      id="req-exact-match"
                       type="checkbox"
                       checked={exactMatchOnly}
                       onChange={(e) => setExactMatchOnly(e.target.checked)}
-                      className="rounded text-blood-600"
+                      className="rounded text-blood-600 focus:ring-blood-600"
                     />
                     <span>Exact match only</span>
                   </label>
@@ -212,34 +224,43 @@ export default function CreateRequestPage({ publicConfig }: CreateRequestPagePro
               </div>
 
               {/* Units, Age, Gender, Urgency */}
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-2 gap-3 sm:gap-4">
                 <div>
-                  <label className="block text-xs font-bold text-slate-600 uppercase tracking-wide mb-1">Units Needed</label>
+                  <label htmlFor="req-units-needed" className="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">
+                    Units Needed
+                  </label>
                   <input
+                    id="req-units-needed"
                     type="number" min="1" max="10"
                     value={unitsNeeded}
                     onChange={(e) => setUnitsNeeded(parseInt(e.target.value, 10) || 1)}
-                    className="w-full border border-slate-300 rounded-xl px-4 py-3 font-bold text-xl text-slate-800 focus:outline-none focus:ring-2 focus:ring-blood-500 bg-white"
+                    className="w-full border border-slate-300 rounded-xl px-4 py-3 font-bold text-xl text-slate-800 focus:ring-2 focus:ring-blood-600 bg-white"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-600 uppercase tracking-wide mb-1">Patient Age</label>
+                  <label htmlFor="req-patient-age" className="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">
+                    Patient Age
+                  </label>
                   <input
+                    id="req-patient-age"
                     type="number" min="0" max="120"
                     value={age}
                     onChange={(e) => setAge(parseInt(e.target.value, 10) || 0)}
-                    className="w-full border border-slate-300 rounded-xl px-4 py-3 font-bold text-xl text-slate-800 focus:outline-none focus:ring-2 focus:ring-blood-500 bg-white"
+                    className="w-full border border-slate-300 rounded-xl px-4 py-3 font-bold text-xl text-slate-800 focus:ring-2 focus:ring-blood-600 bg-white"
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-2 gap-3 sm:gap-4">
                 <div>
-                  <label className="block text-xs font-bold text-slate-600 uppercase tracking-wide mb-1">Patient Gender</label>
+                  <label htmlFor="req-patient-gender" className="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">
+                    Patient Gender
+                  </label>
                   <select
+                    id="req-patient-gender"
                     value={gender}
                     onChange={(e) => setGender(e.target.value as 'male' | 'female' | 'other')}
-                    className="w-full border border-slate-300 rounded-xl px-4 py-3 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blood-500 bg-white"
+                    className="w-full border border-slate-300 rounded-xl px-3 sm:px-4 py-3 text-sm text-slate-800 focus:ring-2 focus:ring-blood-600 bg-white"
                   >
                     <option value="male">Male</option>
                     <option value="female">Female</option>
@@ -247,11 +268,14 @@ export default function CreateRequestPage({ publicConfig }: CreateRequestPagePro
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-600 uppercase tracking-wide mb-1">Urgency</label>
+                  <label htmlFor="req-urgency" className="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">
+                    Urgency
+                  </label>
                   <select
+                    id="req-urgency"
                     value={urgency}
                     onChange={(e) => setUrgency(e.target.value as 'critical' | 'urgent' | 'planned')}
-                    className="w-full border border-slate-300 rounded-xl px-4 py-3 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blood-500 bg-white"
+                    className="w-full border border-slate-300 rounded-xl px-3 sm:px-4 py-3 text-sm text-slate-800 focus:ring-2 focus:ring-blood-600 bg-white"
                   >
                     <option value="critical">🚨 Critical</option>
                     <option value="urgent">⚠️ Urgent</option>
@@ -262,7 +286,7 @@ export default function CreateRequestPage({ publicConfig }: CreateRequestPagePro
 
               {/* Urgency badge */}
               <div className={`flex items-center space-x-2 p-3 rounded-xl border text-xs font-semibold ${urgencyConfig[urgency].color}`}>
-                <AlertTriangle className="w-4 h-4 flex-shrink-0" />
+                <AlertTriangle className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
                 <div>
                   <strong>{urgencyConfig[urgency].label}</strong> — {urgencyConfig[urgency].sublabel}
                 </div>
@@ -271,10 +295,10 @@ export default function CreateRequestPage({ publicConfig }: CreateRequestPagePro
               <button
                 type="button"
                 onClick={() => setStep(2)}
-                className="w-full bg-blood-700 hover:bg-blood-800 text-white font-black py-4 rounded-xl flex items-center justify-center space-x-2 shadow-lg"
+                className="w-full bg-blood-700 hover:bg-blood-800 text-white font-black py-4 rounded-xl flex items-center justify-center space-x-2 shadow-lg text-sm"
               >
                 <span>Continue to Hospital Details</span>
-                <ChevronRight className="w-5 h-5" />
+                <ChevronRight className="w-5 h-5" aria-hidden="true" />
               </button>
             </div>
           )}
@@ -283,34 +307,40 @@ export default function CreateRequestPage({ publicConfig }: CreateRequestPagePro
           {step === 2 && (
             <div className="space-y-5">
               <h2 className="font-black text-slate-800 text-base flex items-center space-x-2">
-                <Building className="w-4 h-4 text-blood-600" />
+                <Building className="w-4 h-4 text-blood-600" aria-hidden="true" />
                 <span>Hospital & Location</span>
               </h2>
 
               <div>
-                <label className="block text-xs font-bold text-slate-600 uppercase tracking-wide mb-1">Hospital Name</label>
+                <label htmlFor="req-hospital-name" className="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">
+                  Hospital Name
+                </label>
                 <div className="relative">
-                  <Building className="w-5 h-5 absolute left-3 top-3.5 text-slate-400" />
+                  <Building className="w-5 h-5 absolute left-3 top-3.5 text-slate-500" aria-hidden="true" />
                   <input
+                    id="req-hospital-name"
                     type="text" required
                     value={hospitalName}
                     onChange={(e) => setHospitalName(e.target.value)}
                     placeholder="e.g. Apollo Hospital"
-                    className="w-full border border-slate-300 rounded-xl pl-10 pr-4 py-3 text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blood-500 bg-white"
+                    className="w-full border border-slate-300 rounded-xl pl-10 pr-4 py-3 text-sm font-medium text-slate-800 focus:ring-2 focus:ring-blood-600 bg-white"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-600 uppercase tracking-wide mb-1">Hospital Address / Area</label>
+                <label htmlFor="req-hospital-address" className="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">
+                  Hospital Address / Area
+                </label>
                 <div className="relative">
-                  <MapPin className="w-5 h-5 absolute left-3 top-3.5 text-slate-400" />
+                  <MapPin className="w-5 h-5 absolute left-3 top-3.5 text-slate-500" aria-hidden="true" />
                   <input
+                    id="req-hospital-address"
                     type="text" required
                     value={hospitalAddress}
                     onChange={(e) => setHospitalAddress(e.target.value)}
                     placeholder="e.g. Jubilee Hills, Hyderabad"
-                    className="w-full border border-slate-300 rounded-xl pl-10 pr-4 py-3 text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blood-500 bg-white"
+                    className="w-full border border-slate-300 rounded-xl pl-10 pr-4 py-3 text-sm font-medium text-slate-800 focus:ring-2 focus:ring-blood-600 bg-white"
                   />
                 </div>
               </div>
@@ -318,21 +348,21 @@ export default function CreateRequestPage({ publicConfig }: CreateRequestPagePro
               {/* Auto-generated WhatsApp message preview */}
               <div className="bg-amber-50 border border-amber-200 rounded-xl p-4">
                 <div className="flex items-center space-x-2 mb-2">
-                  <AlertTriangle className="w-4 h-4 text-amber-600" />
-                  <span className="text-xs font-bold text-amber-800 uppercase tracking-wide">WhatsApp Message Preview</span>
+                  <AlertTriangle className="w-4 h-4 text-amber-700" aria-hidden="true" />
+                  <span className="text-xs font-bold text-amber-900 uppercase tracking-wide">WhatsApp Message Preview</span>
                 </div>
-                <p className="text-xs text-amber-900 font-mono bg-white/70 p-3 rounded-lg border border-amber-100 leading-relaxed">
+                <p className="text-xs text-amber-950 font-mono bg-white/80 p-3 rounded-lg border border-amber-100 leading-relaxed break-words">
                   "{messagePreview}"
                 </p>
               </div>
 
-              <div className="flex gap-3">
+              <div className="flex flex-col-reverse sm:flex-row gap-3">
                 <button
                   type="button"
                   onClick={() => setStep(1)}
-                  className="flex items-center space-x-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold px-5 py-3.5 rounded-xl border border-slate-200 text-sm"
+                  className="flex items-center justify-center space-x-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold px-5 py-3.5 rounded-xl border border-slate-200 text-sm"
                 >
-                  <ChevronLeft className="w-4 h-4" />
+                  <ChevronLeft className="w-4 h-4" aria-hidden="true" />
                   <span>Back</span>
                 </button>
                 <button
@@ -341,7 +371,7 @@ export default function CreateRequestPage({ publicConfig }: CreateRequestPagePro
                   className="flex-1 bg-blood-700 hover:bg-blood-800 text-white font-black py-3.5 rounded-xl flex items-center justify-center space-x-2 shadow-lg text-sm"
                 >
                   <span>Continue to Verification</span>
-                  <ChevronRight className="w-5 h-5" />
+                  <ChevronRight className="w-5 h-5" aria-hidden="true" />
                 </button>
               </div>
             </div>
@@ -351,27 +381,27 @@ export default function CreateRequestPage({ publicConfig }: CreateRequestPagePro
           {step === 3 && (
             <div className="space-y-5">
               <h2 className="font-black text-slate-800 text-base flex items-center space-x-2">
-                <PhoneCall className="w-4 h-4 text-blood-600" />
+                <PhoneCall className="w-4 h-4 text-blood-600" aria-hidden="true" />
                 <span>Requester Verification</span>
               </h2>
 
               {/* Summary card */}
               <div className="bg-slate-50 rounded-xl border border-slate-200 p-4 space-y-2">
-                <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wide mb-3">Request Summary</h3>
+                <h3 className="text-xs font-bold text-slate-600 uppercase tracking-wide mb-3">Request Summary</h3>
                 <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
                   <div className="flex items-center space-x-2">
-                    <Droplets className="w-4 h-4 text-blood-500" />
+                    <Droplets className="w-4 h-4 text-blood-500 flex-shrink-0" aria-hidden="true" />
                     <span className="text-slate-600">Blood Group:</span>
                     <strong className="text-blood-700">{bloodGroup}</strong>
                   </div>
                   <div className="flex items-center space-x-2">
-                    <Heart className="w-4 h-4 text-rose-500" />
+                    <Heart className="w-4 h-4 text-rose-500 flex-shrink-0" aria-hidden="true" />
                     <span className="text-slate-600">Units:</span>
                     <strong className="text-slate-800">{unitsNeeded}</strong>
                   </div>
-                  <div className="flex items-center space-x-2 col-span-2">
-                    <Building className="w-4 h-4 text-slate-400" />
-                    <span className="text-slate-600 text-xs">{hospitalName}, {hospitalAddress}</span>
+                  <div className="flex items-start space-x-2 col-span-2 min-w-0">
+                    <Building className="w-4 h-4 text-slate-500 flex-shrink-0 mt-0.5" aria-hidden="true" />
+                    <span className="text-slate-700 text-xs break-words">{hospitalName}, {hospitalAddress}</span>
                   </div>
                 </div>
               </div>
@@ -397,25 +427,30 @@ export default function CreateRequestPage({ publicConfig }: CreateRequestPagePro
               />
 
               {error && (
-                <div className="bg-red-50 border border-red-200 text-red-800 text-xs font-medium px-4 py-3 rounded-xl flex items-center space-x-2">
-                  <AlertTriangle className="w-4 h-4 flex-shrink-0" />
+                <div
+                  id="create-request-error"
+                  role="alert"
+                  className="bg-red-50 border border-red-200 text-red-800 text-xs font-medium px-4 py-3 rounded-xl flex items-center space-x-2"
+                >
+                  <AlertTriangle className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
                   <span>{error}</span>
                 </div>
               )}
 
-              <div className="flex gap-3">
+              <div className="flex flex-col-reverse sm:flex-row gap-3">
                 <button
                   type="button"
                   onClick={() => setStep(2)}
-                  className="flex items-center space-x-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold px-5 py-3.5 rounded-xl border border-slate-200 text-sm"
+                  className="flex items-center justify-center space-x-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold px-5 py-3.5 rounded-xl border border-slate-200 text-sm"
                 >
-                  <ChevronLeft className="w-4 h-4" />
+                  <ChevronLeft className="w-4 h-4" aria-hidden="true" />
                   <span>Back</span>
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmitting || !otpVerified}
-                  className="flex-1 bg-blood-700 hover:bg-blood-800 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-black py-3.5 rounded-xl flex items-center justify-center space-x-2 shadow-lg text-sm"
+                  aria-describedby={error ? 'create-request-error' : undefined}
+                  className="flex-1 bg-blood-700 hover:bg-blood-800 disabled:bg-slate-400 disabled:cursor-not-allowed text-white font-black py-3.5 px-4 rounded-xl flex items-center justify-center space-x-2 shadow-lg text-sm"
                 >
                   {isSubmitting ? (
                     <>
@@ -424,7 +459,7 @@ export default function CreateRequestPage({ publicConfig }: CreateRequestPagePro
                     </>
                   ) : (
                     <>
-                      <Ambulance className="w-4 h-4" />
+                      <Ambulance className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
                       <span>Confirm & Start Escalation Waves</span>
                     </>
                   )}

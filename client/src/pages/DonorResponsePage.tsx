@@ -124,53 +124,64 @@ export default function DonorResponsePage() {
       </div>
 
       {/* Screening checklist */}
-      <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-4">
+      <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-4">
         <h2 className="font-black text-slate-800 flex items-center space-x-2">
           <div className="w-8 h-8 bg-emerald-100 rounded-xl flex items-center justify-center">
-            <ShieldCheck className="w-4 h-4 text-emerald-600" />
+            <ShieldCheck className="w-4 h-4 text-emerald-600" aria-hidden="true" />
           </div>
           <span>Same-Day Health Checklist</span>
         </h2>
-        <p className="text-xs text-slate-500">All 4 checks are required to accept (NBTC same-day screening guidelines)</p>
+        <p className="text-xs text-slate-600">All 4 checks are required to accept (NBTC same-day screening guidelines)</p>
 
         <div className="space-y-3">
-          {SCREENING_ITEMS.map(({ key, label }) => (
-            <label
-              key={key}
-              className={`flex items-start space-x-3 p-3.5 rounded-xl border cursor-pointer transition-all ${
-                screening[key]
-                  ? 'bg-emerald-50 border-emerald-300'
-                  : 'bg-slate-50 border-slate-200 hover:border-slate-300'
-              }`}
-            >
-              <div className="mt-0.5">
-                <input
-                  type="checkbox"
-                  checked={screening[key]}
-                  onChange={(e) => setScreening((prev) => ({ ...prev, [key]: e.target.checked }))}
-                  className="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500"
-                />
-              </div>
-              <span className="text-sm text-slate-700 leading-relaxed">{label}</span>
-              {screening[key] && <CheckCircle2 className="w-4 h-4 text-emerald-500 mt-0.5 flex-shrink-0 ml-auto" />}
-            </label>
-          ))}
+          {SCREENING_ITEMS.map(({ key, label }) => {
+            const inputId = `screening-${key}`;
+            return (
+              <label
+                key={key}
+                htmlFor={inputId}
+                className={`flex items-start space-x-3 p-3.5 rounded-xl border cursor-pointer transition-all ${
+                  screening[key]
+                    ? 'bg-emerald-50 border-emerald-300'
+                    : 'bg-slate-50 border-slate-200 hover:border-slate-300'
+                }`}
+              >
+                <div className="mt-0.5">
+                  <input
+                    id={inputId}
+                    type="checkbox"
+                    checked={screening[key]}
+                    onChange={(e) => setScreening((prev) => ({ ...prev, [key]: e.target.checked }))}
+                    className="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-600"
+                  />
+                </div>
+                <span className="text-sm text-slate-700 leading-relaxed">{label}</span>
+                {screening[key] && <CheckCircle2 className="w-4 h-4 text-emerald-500 mt-0.5 flex-shrink-0 ml-auto" aria-hidden="true" />}
+              </label>
+            );
+          })}
         </div>
 
         {!allChecked && (
-          <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-800 font-medium flex items-center space-x-2">
-            <AlertTriangle className="w-4 h-4 flex-shrink-0" />
+          <div
+            id="screening-warning"
+            role="alert"
+            className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-900 font-medium flex items-center space-x-2"
+          >
+            <AlertTriangle className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
             <span>All health checks must be confirmed before you can accept.</span>
           </div>
         )}
       </div>
 
       {/* Action buttons */}
-      <div className="flex gap-3">
+      <div className="flex flex-col sm:flex-row gap-3">
         <button
+          type="button"
           onClick={handleAccept}
           disabled={loading || !allChecked}
-          className="flex-1 bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-200 disabled:cursor-not-allowed text-white font-black py-4 rounded-2xl shadow-lg flex items-center justify-center space-x-2 text-sm"
+          aria-describedby={!allChecked ? 'screening-warning' : undefined}
+          className="flex-1 bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-400 disabled:cursor-not-allowed text-white font-black py-4 px-5 rounded-2xl shadow-lg flex items-center justify-center space-x-2 text-sm"
         >
           {loading ? (
             <>
@@ -179,21 +190,22 @@ export default function DonorResponsePage() {
             </>
           ) : (
             <>
-              <Heart className="w-4 h-4 fill-white" />
+              <Heart className="w-4 h-4 fill-white" aria-hidden="true" />
               <span>Yes, I Can Donate</span>
             </>
           )}
         </button>
         <button
+          type="button"
           onClick={handleDecline}
           disabled={loading}
-          className="bg-slate-100 hover:bg-red-50 hover:border-red-200 hover:text-red-700 text-slate-600 font-semibold px-5 py-4 rounded-2xl border border-slate-200 text-sm transition-all"
+          className="bg-slate-100 hover:bg-red-50 hover:border-red-200 hover:text-red-700 text-slate-700 font-semibold px-5 py-4 rounded-2xl border border-slate-200 text-sm transition-all"
         >
           Decline
         </button>
       </div>
 
-      <p className="text-center text-xs text-slate-400">
+      <p className="text-center text-xs text-slate-600">
         Your decision is completely voluntary. Declining has no negative consequences.
       </p>
     </div>

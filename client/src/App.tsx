@@ -51,61 +51,66 @@ function Header() {
 
   return (
     <header className="bg-gradient-to-r from-blood-900 via-blood-800 to-blood-900 text-white sticky top-0 z-50 shadow-lg">
-      <div className="max-w-6xl mx-auto px-4 py-0">
-        <div className="flex items-center justify-between h-16">
+      <div className="max-w-6xl mx-auto px-3 sm:px-4 py-0">
+        <div className="flex items-center justify-between h-16 gap-2">
           {/* Logo */}
-          <Link to="/" className="flex items-center space-x-3 group">
-            <div className="w-9 h-9 bg-white/15 rounded-xl flex items-center justify-center backdrop-blur-sm border border-white/20">
-              <Droplets className="w-5 h-5 text-blood-200 heartbeat" />
+          <Link
+            to="/"
+            className="flex items-center space-x-2 sm:space-x-3 group min-w-0 focus-visible:outline-white rounded-xl"
+          >
+            <div className="w-8 h-8 sm:w-9 sm:h-9 bg-white/15 rounded-xl flex items-center justify-center backdrop-blur-sm border border-white/20 flex-shrink-0">
+              <Droplets className="w-4 h-4 sm:w-5 sm:h-5 text-blood-200 heartbeat" aria-hidden="true" />
             </div>
-            <div className="flex flex-col leading-none">
-              <span className="font-black text-xl tracking-tight text-white">RaktSetu</span>
-              <span className="text-[9px] text-blood-300 font-semibold uppercase tracking-widest -mt-0.5">
+            <div className="flex flex-col leading-none min-w-0">
+              <span className="font-black text-lg sm:text-xl tracking-tight text-white truncate">RaktSetu</span>
+              <span className="text-[9px] text-blood-200 font-semibold uppercase tracking-widest -mt-0.5 truncate">
                 Emergency Blood Platform
               </span>
             </div>
           </Link>
 
           {/* Nav */}
-          <nav className="flex items-center gap-1.5">
+          <nav aria-label="Primary navigation" className="flex items-center gap-1 sm:gap-1.5 flex-shrink-0">
             {!isHome && (
               <Link
                 to="/"
-                className="hidden sm:flex items-center space-x-1.5 text-sm font-medium text-blood-200 hover:text-white hover:bg-white/10 px-3 py-2 rounded-lg"
+                className="hidden sm:flex items-center space-x-1.5 text-sm font-medium text-blood-100 hover:text-white hover:bg-white/10 px-3 py-2 rounded-lg focus-visible:outline-white"
               >
-                <Heart className="w-4 h-4" />
+                <Heart className="w-4 h-4" aria-hidden="true" />
                 <span>Home</span>
               </Link>
             )}
             <Link
               to="/register-donor"
-              className="flex items-center space-x-1.5 text-sm font-semibold bg-white/10 hover:bg-white/20 text-white px-3.5 py-2 rounded-lg border border-white/15 transition-all"
+              className="flex items-center space-x-1.5 text-xs sm:text-sm font-semibold bg-white/10 hover:bg-white/20 text-white px-2.5 sm:px-3.5 py-2 rounded-lg border border-white/15 transition-all whitespace-nowrap focus-visible:outline-white"
             >
-              <Users className="w-4 h-4" />
+              <Users className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
               <span className="hidden sm:inline">Become a Donor</span>
               <span className="sm:hidden">Donate</span>
             </Link>
             <Link
               to="/login"
-              className="flex items-center space-x-1.5 text-sm font-medium text-blood-100 hover:text-white hover:bg-white/10 px-3 py-2 rounded-lg transition-all"
+              aria-label={currentUser ? 'Account' : 'Sign In'}
+              className="flex items-center space-x-1.5 text-sm font-medium text-blood-100 hover:text-white hover:bg-white/10 px-2.5 sm:px-3 py-2 rounded-lg transition-all whitespace-nowrap focus-visible:outline-white"
             >
               {currentUser ? (
                 <>
-                  <UserCheck className="w-4 h-4 text-emerald-300" />
+                  <UserCheck className="w-4 h-4 text-emerald-300" aria-hidden="true" />
                   <span className="hidden sm:inline">Account</span>
                 </>
               ) : (
                 <>
-                  <LogIn className="w-4 h-4" />
+                  <LogIn className="w-4 h-4" aria-hidden="true" />
                   <span className="hidden sm:inline">Sign In</span>
                 </>
               )}
             </Link>
             <Link
               to="/admin"
-              className="flex items-center space-x-1 text-xs font-medium text-blood-300 hover:text-white px-2.5 py-2 rounded-lg opacity-80 hover:opacity-100"
+              aria-label="Admin"
+              className="flex items-center space-x-1 text-xs font-medium text-blood-200 hover:text-white px-2 sm:px-2.5 py-2 rounded-lg transition-all whitespace-nowrap focus-visible:outline-white"
             >
-              <ShieldAlert className="w-3.5 h-3.5" />
+              <ShieldAlert className="w-3.5 h-3.5" aria-hidden="true" />
               <span className="hidden sm:inline">Admin</span>
             </Link>
           </nav>
@@ -161,12 +166,12 @@ export default function App() {
   }, [loadPublicConfig]);
 
   return (
-    <div className="flex flex-col min-h-screen bg-slate-50">
+    <div className="flex flex-col min-h-screen w-full overflow-x-hidden bg-slate-50">
       <ServerWakeOverlay onAwake={handleServerAwake} />
       <ScrollToTop />
       <Header />
 
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 pt-6 pb-12 sm:px-6 sm:pt-8 sm:pb-16">
+      <main className="flex-1 max-w-6xl w-full mx-auto px-4 pt-6 pb-12 sm:px-6 sm:pt-8 sm:pb-16 min-w-0">
         <Routes>
           <Route path="/" element={<HomePage publicConfig={publicConfig} />} />
           <Route path="/login" element={<LoginPage publicConfig={publicConfig} />} />
@@ -184,24 +189,24 @@ export default function App() {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 mb-6">
             <div>
               <div className="flex items-center space-x-2 mb-2">
-                <Droplets className="w-4 h-4 text-blood-500" />
+                <Droplets className="w-4 h-4 text-blood-500" aria-hidden="true" />
                 <span className="font-bold text-white text-sm">RaktSetu</span>
               </div>
-              <p className="text-xs text-slate-400 leading-relaxed">
+              <p className="text-xs text-slate-300 leading-relaxed">
                 Emergency blood donor matching via escalating wave notifications. Under 60-second dispatch to verified voluntary donors.
               </p>
             </div>
             <div>
-              <h4 className="text-xs font-bold text-slate-300 uppercase tracking-wider mb-2">Compliance</h4>
-              <ul className="text-xs text-slate-400 space-y-1">
+              <h4 className="text-xs font-bold text-slate-200 uppercase tracking-wider mb-2">Compliance</h4>
+              <ul className="text-xs text-slate-300 space-y-1">
                 <li>DPDP Act 2023 — Data Privacy</li>
                 <li>NBTC Voluntary Donation Guidelines</li>
                 <li>Donor cooldown: 90-day (M) / 120-day (F)</li>
               </ul>
             </div>
             <div>
-              <h4 className="text-xs font-bold text-slate-300 uppercase tracking-wider mb-2">Architecture</h4>
-              <ul className="text-xs text-slate-400 space-y-1">
+              <h4 className="text-xs font-bold text-slate-200 uppercase tracking-wider mb-2">Architecture</h4>
+              <ul className="text-xs text-slate-300 space-y-1">
                 <li>MongoDB · Mongoose · $geoNear</li>
                 <li>Wave Scheduler · In-Memory Timers</li>
                 <li>Server-Sent Events · Atomic Updates</li>
@@ -209,8 +214,8 @@ export default function App() {
             </div>
           </div>
           <div className="border-t border-slate-800 pt-4 text-center">
-            <p className="text-xs text-slate-500 leading-relaxed max-w-2xl mx-auto">
-              ⚠️ <strong className="text-slate-400">Medical Disclaimer:</strong> RaktSetu is a voluntary coordination platform.
+            <p className="text-xs text-slate-400 leading-relaxed max-w-2xl mx-auto">
+              ⚠️ <strong className="text-slate-200">Medical Disclaimer:</strong> RaktSetu is a voluntary coordination platform.
               We do not provide medical screening, diagnosis, or sell blood. Selling blood is illegal under Indian law.
               Final eligibility is determined solely by certified medical personnel.
             </p>
