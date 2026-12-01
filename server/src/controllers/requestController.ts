@@ -1,6 +1,6 @@
 import { Response } from 'express';
 import { z } from 'zod';
-import { nanoid } from 'nanoid';
+import { customAlphabet } from 'nanoid';
 import mongoose from 'mongoose';
 import { AuthenticatedRequest } from '../middlewares/auth.js';
 import { RequestModel } from '../models/Request.js';
@@ -13,7 +13,10 @@ import { triggerWave, scheduleRequestExpiry, cancelRequestTimers } from '../serv
 import { sseManager } from '../services/sse/sseManager.js';
 import { appendAuditEvent } from '../services/audit/hashChain.js';
 import { getNotificationProvider } from '../services/notifications/index.js';
+import { acceptRequestForDonor } from '../services/acceptance/acceptService.js';
 import { TERMINAL_STATES } from '../constants/requestStates.js';
+
+const generateRequestCodeSuffix = customAlphabet('0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ', 6);
 
 export const createRequestSchema = z.object({
   patient: z.object({
@@ -41,8 +44,8 @@ export async function createEmergencyRequest(req: AuthenticatedRequest, res: Res
   // Auto-expand compatible blood groups based on Section 10
   const compatibleGroups = getCompatibleBloodGroups(body.patient.bloodGroup, body.exactMatchOnly);
 
-  // Short public tracking code (e.g. RS-8X2F)
-  const code = `RS-${nanoid(6).toUpperCase()}`;
+  // Short public tracking code (e.g. RS-8X2F9A)
+  const code = `RS-${generateRequestCodeSuffix()}`;
 
   // Default expiry: 24h for urgent/planned, 6h for critical
   const expiryHours = body.urgency === 'critical' ? 6 : 24;
@@ -194,86 +197,23 @@ export async function acceptRequest(req: AuthenticatedRequest, res: Response): P
     return;
   }
 
-  // 3. Atomic conditional update: only increment if unitsConfirmed < unitsNeeded
-  const updatedRequest = await RequestModel.findOneAndUpdate(
-    {
-      _id: id,
-      unitsConfirmed: { $lt: targetReq.unitsNeeded },
-      state: { $in: ['OPEN', 'MATCHING', 'PARTIALLY_FULFILLED'] }
-    },
-    {
-      $inc: { unitsConfirmed: 1 }
-    },
-    { new: true }
-  );
+  const result = await acceptRequestForDonor({
+    requestIdOrCode: id,
+    donor,
+    donorUser,
+    screeningAnswers
+  });
 
-  let acceptanceStatus: 'ACCEPTED' | 'WAITLISTED';
-
-  if (updatedRequest) {
-    acceptanceStatus = 'ACCEPTED';
-
-    // Check if fully fulfilled
-    if (updatedRequest.unitsConfirmed >= updatedRequest.unitsNeeded) {
-      updatedRequest.state = 'FULFILLED';
-      await updatedRequest.save();
-      cancelRequestTimers(id);
-    } else {
-      updatedRequest.state = 'PARTIALLY_FULFILLED';
-      await updatedRequest.save();
-    }
-  } else {
-    // Capacity filled by competing requests -> place donor on WAITLIST
-    acceptanceStatus = 'WAITLISTED';
+  if (!result.success) {
+    res.status(result.statusCode || 400).json({ success: false, error: result.error });
+    return;
   }
-
-  // Record acceptance
-  const acceptance = await Acceptance.findOneAndUpdate(
-    { requestId: id, donorId: donor._id },
-    {
-      status: acceptanceStatus,
-      acceptedAt: new Date(),
-      screeningAnswers: screeningAnswers || {},
-      contactRevealedAt: acceptanceStatus === 'ACCEPTED' ? new Date() : undefined
-    },
-    { upsert: true, new: true }
-  );
-
-  // Update notification response status
-  await NotificationModel.findOneAndUpdate(
-    { requestId: id, donorId: donor._id },
-    { response: 'ACCEPTED', respondedAt: new Date(), status: 'READ' }
-  );
-
-  // Update donor acceptance stats
-  await Donor.findByIdAndUpdate(donor._id, { $inc: { 'stats.accepted': 1 } });
-
-  // Broadcast real-time SSE update to requester
-  sseManager.broadcastToRequest(id, {
-    type: acceptanceStatus === 'ACCEPTED' ? 'DONOR_ACCEPTED' : 'DONOR_WAITLISTED',
-    payload: {
-      acceptanceId: acceptance._id,
-      donorFirstName: (donorUser.name || 'Donor').split(' ')[0],
-      bloodGroup: donor.bloodGroup,
-      status: acceptanceStatus,
-      unitsConfirmed: updatedRequest ? updatedRequest.unitsConfirmed : undefined
-    }
-  });
-
-  // Append audit event
-  await appendAuditEvent({
-    requestId: id,
-    actor: donorUser._id.toString(),
-    type: `DONOR_${acceptanceStatus}`,
-    payload: { donorId: donor._id, status: acceptanceStatus }
-  });
 
   res.status(200).json({
     success: true,
-    status: acceptanceStatus,
-    message:
-      acceptanceStatus === 'ACCEPTED'
-        ? 'Thank you! Your donation commitment is confirmed. Hospital and contact details unlocked.'
-        : 'Thank you! The required units are currently covered by earlier donors. You have been placed on standby (waitlist).'
+    status: result.status,
+    ...(result.alreadyResponded ? { alreadyResponded: true } : {}),
+    message: result.message
   });
 }
 

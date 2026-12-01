@@ -33,8 +33,11 @@ app.use(
   })
 );
 app.use(cookieParser());
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+const captureRawBody = (req: express.Request, _res: express.Response, buf: Buffer): void => {
+  (req as any).rawBody = buf;
+};
+app.use(express.json({ verify: captureRawBody }));
+app.use(express.urlencoded({ extended: true, verify: captureRawBody }));
 
 // Production Rate Limiting
 const globalLimiter = rateLimit({
