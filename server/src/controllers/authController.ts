@@ -1,14 +1,86 @@
-import { NextFunction, Request, Response } from 'express';
+import crypto from 'crypto';
+import { CookieOptions, NextFunction, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
 import { z } from 'zod';
 import { env } from '../config/env.js';
-import { User } from '../models/User.js';
+import { AuthenticatedRequest } from '../middlewares/auth.js';
+import { RefreshToken } from '../models/RefreshToken.js';
+import { IUser, User } from '../models/User.js';
 import {
   OtpServiceError,
   sendOtpChallenge,
   verifyOtpChallenge
 } from '../services/otp/otpService.js';
 import { normalizePhoneE164 } from '../utils/phone.js';
+
+const REFRESH_COOKIE_NAME = 'refreshToken';
+const REFRESH_COOKIE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+
+export function getRefreshCookieBaseOptions(): CookieOptions {
+  return {
+    httpOnly: true,
+    secure: env.isProduction,
+    sameSite: env.cookieSameSite,
+    path: '/api/v1/auth'
+  };
+}
+
+export function getRefreshCookieOptions(): CookieOptions {
+  return {
+    ...getRefreshCookieBaseOptions(),
+    maxAge: REFRESH_COOKIE_MAX_AGE_MS
+  };
+}
+
+function clearRefreshCookie(res: Response): void {
+  res.clearCookie(REFRESH_COOKIE_NAME, getRefreshCookieBaseOptions());
+}
+
+function hashRefreshToken(token: string): string {
+  return crypto.createHash('sha256').update(token).digest('hex');
+}
+
+function serializeUser(user: IUser) {
+  return {
+    id: user._id,
+    phone: user.phone,
+    name: user.name,
+    role: user.role,
+    status: user.status
+  };
+}
+
+async function issueSessionTokens(
+  user: IUser,
+  familyId: string = crypto.randomUUID()
+): Promise<{ accessToken: string; refreshToken: string }> {
+  const accessToken = jwt.sign(
+    { userId: String(user._id), role: user.role },
+    env.jwtAccessSecret,
+    { expiresIn: env.jwtAccessExpiresIn as jwt.SignOptions['expiresIn'] }
+  );
+
+  const refreshToken = jwt.sign(
+    { userId: String(user._id), familyId, jti: crypto.randomUUID() },
+    env.jwtRefreshSecret,
+    { expiresIn: env.jwtRefreshExpiresIn as jwt.SignOptions['expiresIn'] }
+  );
+
+  const decodedRefresh = jwt.decode(refreshToken) as { exp?: number } | null;
+  const expiresAt = decodedRefresh?.exp
+    ? new Date(decodedRefresh.exp * 1000)
+    : new Date(Date.now() + REFRESH_COOKIE_MAX_AGE_MS);
+
+  await RefreshToken.create({
+    tokenHash: hashRefreshToken(refreshToken),
+    userId: user._id,
+    familyId,
+    revokedAt: null,
+    expiresAt
+  });
+
+  return { accessToken, refreshToken };
+}
 
 const normalizedPhoneSchema = z
   .string()
@@ -111,35 +183,14 @@ export async function verifyOtp(req: Request, res: Response, next: NextFunction)
       await user.save();
     }
 
-    const accessToken = jwt.sign(
-      { userId: user._id, role: user.role },
-      env.jwtAccessSecret,
-      { expiresIn: env.jwtAccessExpiresIn as jwt.SignOptions['expiresIn'] }
-    );
+    const { accessToken, refreshToken } = await issueSessionTokens(user);
 
-    const refreshToken = jwt.sign(
-      { userId: user._id },
-      env.jwtRefreshSecret,
-      { expiresIn: env.jwtRefreshExpiresIn as jwt.SignOptions['expiresIn'] }
-    );
-
-    res.cookie('refreshToken', refreshToken, {
-      httpOnly: true,
-      secure: env.isProduction,
-      sameSite: env.isProduction ? 'none' : 'lax',
-      maxAge: 7 * 24 * 60 * 60 * 1000
-    });
+    res.cookie(REFRESH_COOKIE_NAME, refreshToken, getRefreshCookieOptions());
 
     res.status(200).json({
       success: true,
       accessToken,
-      user: {
-        id: user._id,
-        phone: user.phone,
-        name: user.name,
-        role: user.role,
-        status: user.status
-      }
+      user: serializeUser(user)
     });
   } catch (err) {
     if (err instanceof OtpServiceError) {
@@ -148,4 +199,133 @@ export async function verifyOtp(req: Request, res: Response, next: NextFunction)
     }
     next(err);
   }
+}
+
+export async function refreshAccessToken(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const rawToken = req.cookies?.[REFRESH_COOKIE_NAME] as string | undefined;
+    if (!rawToken) {
+      res.status(401).json({ success: false, error: 'Refresh token required' });
+      return;
+    }
+
+    let payload: { userId?: string; familyId?: string; jti?: string };
+    try {
+      payload = jwt.verify(rawToken, env.jwtRefreshSecret) as {
+        userId?: string;
+        familyId?: string;
+        jti?: string;
+      };
+    } catch {
+      clearRefreshCookie(res);
+      res.status(401).json({ success: false, error: 'Invalid or expired refresh token' });
+      return;
+    }
+
+    if (!payload.userId || !payload.familyId) {
+      clearRefreshCookie(res);
+      res.status(401).json({ success: false, error: 'Invalid refresh token payload' });
+      return;
+    }
+
+    const tokenHash = hashRefreshToken(rawToken);
+    const storedToken = await RefreshToken.findOne({ tokenHash }).exec();
+    const now = new Date();
+
+    if (!storedToken || storedToken.expiresAt.getTime() <= now.getTime()) {
+      clearRefreshCookie(res);
+      res.status(401).json({ success: false, error: 'Invalid or expired refresh token' });
+      return;
+    }
+
+    if (storedToken.revokedAt) {
+      // Reuse attack detected: revoke the entire token family
+      await RefreshToken.updateMany(
+        { familyId: storedToken.familyId, revokedAt: null },
+        { $set: { revokedAt: now } }
+      ).exec();
+      clearRefreshCookie(res);
+      res.status(401).json({ success: false, error: 'Refresh token reuse detected; session revoked' });
+      return;
+    }
+
+    const user = await User.findById(storedToken.userId).exec();
+    if (!user || user.status === 'banned') {
+      await RefreshToken.updateMany(
+        { familyId: storedToken.familyId, revokedAt: null },
+        { $set: { revokedAt: now } }
+      ).exec();
+      clearRefreshCookie(res);
+      res
+        .status(user?.status === 'banned' ? 403 : 401)
+        .json({ success: false, error: 'User account inactive or banned' });
+      return;
+    }
+
+    const revokedCurrent = await RefreshToken.findOneAndUpdate(
+      { _id: storedToken._id, revokedAt: null, expiresAt: { $gt: now } },
+      { $set: { revokedAt: now } },
+      { new: true }
+    ).exec();
+
+    if (!revokedCurrent) {
+      // Concurrent rotation race or already revoked: revoke the entire family
+      await RefreshToken.updateMany(
+        { familyId: storedToken.familyId, revokedAt: null },
+        { $set: { revokedAt: now } }
+      ).exec();
+      clearRefreshCookie(res);
+      res.status(401).json({ success: false, error: 'Refresh token reuse detected; session revoked' });
+      return;
+    }
+
+    const { accessToken, refreshToken: newRefreshToken } = await issueSessionTokens(
+      user,
+      storedToken.familyId
+    );
+
+    res.cookie(REFRESH_COOKIE_NAME, newRefreshToken, getRefreshCookieOptions());
+
+    res.status(200).json({
+      success: true,
+      accessToken,
+      user: serializeUser(user)
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function logout(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const rawToken = req.cookies?.[REFRESH_COOKIE_NAME] as string | undefined;
+    if (rawToken) {
+      await RefreshToken.updateOne(
+        { tokenHash: hashRefreshToken(rawToken), revokedAt: null },
+        { $set: { revokedAt: new Date() } }
+      ).exec();
+    }
+
+    clearRefreshCookie(res);
+    res.status(200).json({ success: true });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function getCurrentUser(req: Request, res: Response): Promise<void> {
+  const authReq = req as AuthenticatedRequest;
+  if (!authReq.user) {
+    res.status(401).json({ success: false, error: 'Authentication required' });
+    return;
+  }
+
+  res.status(200).json({
+    success: true,
+    user: serializeUser(authReq.user)
+  });
 }

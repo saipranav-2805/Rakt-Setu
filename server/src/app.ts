@@ -3,6 +3,7 @@ import cors from 'cors';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import rateLimit from 'express-rate-limit';
+import mongoose from 'mongoose';
 import { env } from './config/env.js';
 import authRoutes from './routes/authRoutes.js';
 import donorRoutes from './routes/donorRoutes.js';
@@ -18,18 +19,26 @@ app.set('trust proxy', 1);
 
 app.use(helmet());
 
-const allowedOrigins = env.clientOrigins;
-
 app.use(
   cors({
     origin: (origin, callback) => {
       // Allow requests with no origin (like mobile apps, curl, or same-origin SSR)
-      if (!origin || allowedOrigins.includes(origin) || allowedOrigins.includes('*')) {
+      if (!origin) {
         return callback(null, true);
       }
-      return callback(null, true); // Fallback gracefully for production flexibility
+      const allowedOrigins = env.clientOrigins;
+      if (allowedOrigins.includes('*') || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+      const previewRegex = env.corsPreviewRegex;
+      if (previewRegex && previewRegex.test(origin)) {
+        return callback(null, true);
+      }
+      // Deny unauthorized origins cleanly without emitting CORS headers
+      return callback(null, false);
     },
-    credentials: true
+    credentials: true,
+    allowedHeaders: ['Content-Type', 'Authorization', 'Last-Event-ID']
   })
 );
 app.use(cookieParser());
@@ -56,9 +65,17 @@ const authLimiter = rateLimit({
   message: { success: false, error: 'Too many authentication attempts. Please try again in 15 minutes.' }
 });
 
-// Health Check
-app.get('/health', (req, res) => {
-  res.status(200).json({ status: 'ok', timestamp: new Date() });
+// Cheap Health Check (zero DB queries)
+app.get('/health', (_req, res) => {
+  const mongoConnected = mongoose.connection.readyState === 1;
+  res.status(200).json({
+    ok: mongoConnected,
+    status: mongoConnected ? 'ok' : 'degraded',
+    uptime: Math.floor(process.uptime()),
+    redis: 'disabled',
+    mongo: mongoConnected ? 'connected' : 'disconnected',
+    timestamp: new Date()
+  });
 });
 
 // Public secret-free OTP & demo channel configuration

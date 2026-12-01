@@ -10,6 +10,10 @@ export type NotifyProviderName =
   | 'meta_cloud'
   | 'sms';
 
+export type CookieSameSite = 'none' | 'lax' | 'strict';
+
+const VALID_COOKIE_SAME_SITE: readonly CookieSameSite[] = ['none', 'lax', 'strict'];
+
 const VALID_OTP_PROVIDERS: readonly OtpProviderName[] = [
   'twilio_whatsapp',
   'meta_cloud',
@@ -119,13 +123,41 @@ function parseCommaList(raw: string | undefined): string[] {
     .filter(Boolean);
 }
 
+export function resolveCookieSameSite(nodeEnv = getNodeEnv()): CookieSameSite {
+  const raw = process.env.COOKIE_SAME_SITE?.trim().toLowerCase();
+  if (!raw) {
+    return isProdEnv(nodeEnv) ? 'none' : 'lax';
+  }
+  if (!VALID_COOKIE_SAME_SITE.includes(raw as CookieSameSite)) {
+    throw new Error(
+      `Invalid configuration: COOKIE_SAME_SITE="${raw}" must be one of ${VALID_COOKIE_SAME_SITE.join(', ')}`
+    );
+  }
+  return raw as CookieSameSite;
+}
+
+export function resolveCorsPreviewRegex(): RegExp | null {
+  const raw = process.env.CORS_ORIGIN_PREVIEW_REGEX?.trim();
+  if (!raw) return null;
+  try {
+    return new RegExp(raw);
+  } catch {
+    throw new Error(`Invalid configuration: CORS_ORIGIN_PREVIEW_REGEX="${raw}" is not a valid RegExp`);
+  }
+}
+
 export interface ValidatedEnv {
   readonly nodeEnv: string;
   readonly isProduction: boolean;
   readonly port: number;
   readonly mongodbUri: string;
+  readonly corsOrigin: string;
+  readonly corsOrigins: string[];
   readonly clientOrigin: string;
   readonly clientOrigins: string[];
+  readonly corsPreviewRegex: RegExp | null;
+  readonly runWorkerInApi: boolean;
+  readonly cookieSameSite: CookieSameSite;
   readonly appBaseUrl: string;
   readonly otpHmacSecret: string;
   readonly jwtAccessSecret: string;
@@ -175,17 +207,37 @@ export const env: ValidatedEnv = {
       'mongodb://localhost:27017/raktsetu'
     );
   },
-  get clientOrigin(): string {
-    return process.env.CLIENT_ORIGIN?.trim() || '';
+  get corsOrigin(): string {
+    return process.env.CORS_ORIGIN?.trim() || process.env.CLIENT_ORIGIN?.trim() || '';
   },
-  get clientOrigins(): string[] {
-    const origins = parseCommaList(process.env.CLIENT_ORIGIN);
+  get corsOrigins(): string[] {
+    const raw = process.env.CORS_ORIGIN?.trim() || process.env.CLIENT_ORIGIN?.trim();
+    const origins = parseCommaList(raw);
     if (origins.length > 0) return origins;
     return isProdEnv() ? [] : ['http://localhost:3000', 'http://localhost:5173'];
+  },
+  get clientOrigin(): string {
+    return process.env.CORS_ORIGIN?.trim() || process.env.CLIENT_ORIGIN?.trim() || '';
+  },
+  get clientOrigins(): string[] {
+    const raw = process.env.CORS_ORIGIN?.trim() || process.env.CLIENT_ORIGIN?.trim();
+    const origins = parseCommaList(raw);
+    if (origins.length > 0) return origins;
+    return isProdEnv() ? [] : ['http://localhost:3000', 'http://localhost:5173'];
+  },
+  get corsPreviewRegex(): RegExp | null {
+    return resolveCorsPreviewRegex();
+  },
+  get runWorkerInApi(): boolean {
+    return process.env.RUN_WORKER_IN_API?.trim().toLowerCase() !== 'false';
+  },
+  get cookieSameSite(): CookieSameSite {
+    return resolveCookieSameSite();
   },
   get appBaseUrl(): string {
     return (
       process.env.APP_BASE_URL?.trim() ||
+      parseCommaList(process.env.CORS_ORIGIN)[0] ||
       parseCommaList(process.env.CLIENT_ORIGIN)[0] ||
       process.env.CLIENT_URL?.trim() ||
       'http://localhost:5173'
@@ -279,13 +331,15 @@ export function getEnv(): ValidatedEnv {
 /**
  * Validates required configuration at server boot.
  * Fails fast in NODE_ENV=production if OTP_PROVIDER=console, if any secret is
- * missing or shorter than 32 characters, or if CLIENT_ORIGIN is missing.
+ * missing or shorter than 32 characters, or if CORS_ORIGIN / CLIENT_ORIGIN is missing.
  */
 export function validateEnv(): ValidatedEnv {
   const nodeEnv = getNodeEnv();
   const provider = resolveOtpProvider(nodeEnv);
   resolveOtpTtlSeconds();
   resolveNotifyProvider();
+  resolveCookieSameSite(nodeEnv);
+  resolveCorsPreviewRegex();
 
   if (isProdEnv(nodeEnv)) {
     const errors: string[] = [];
@@ -301,8 +355,8 @@ export function validateEnv(): ValidatedEnv {
       }
     }
 
-    if (!process.env.CLIENT_ORIGIN?.trim()) {
-      errors.push('CLIENT_ORIGIN is required in production');
+    if (!process.env.CORS_ORIGIN?.trim() && !process.env.CLIENT_ORIGIN?.trim()) {
+      errors.push('CORS_ORIGIN (or CLIENT_ORIGIN) is required in production');
     }
 
     if (errors.length > 0) {

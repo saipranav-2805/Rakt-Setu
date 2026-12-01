@@ -1,6 +1,15 @@
 import { Router, Request, Response } from 'express';
 import rateLimit, { ClientRateLimitInfo, Options, Store } from 'express-rate-limit';
-import { sendOtp, verifyOtp, sendOtpSchema, verifyOtpSchema } from '../controllers/authController.js';
+import {
+  getCurrentUser,
+  logout,
+  refreshAccessToken,
+  sendOtp,
+  sendOtpSchema,
+  verifyOtp,
+  verifyOtpSchema
+} from '../controllers/authController.js';
+import { requireAuth } from '../middlewares/auth.js';
 import { validate } from '../middlewares/validate.js';
 import {
   RateLimitBucket,
@@ -87,5 +96,8 @@ const router = Router();
 
 router.post('/otp/send', otpSendIpLimiter, validate(sendOtpSchema), sendOtp);
 router.post('/otp/verify', validate(verifyOtpSchema), verifyOtp);
+router.post('/refresh', refreshAccessToken);
+router.post('/logout', logout);
+router.get('/me', requireAuth, getCurrentUser);
 
 export default router;
