@@ -130,7 +130,9 @@ describe('Showpiece Concurrency Test: 50-way Concurrent Accept under Contention'
     };
 
     // Fire all 50 accept calls simultaneously via Promise.all
+    const startPerf = performance.now();
     const results = await Promise.all(testDonors.map((d) => simulateAccept(d)));
+    const elapsedMs = Number((performance.now() - startPerf).toFixed(2));
 
     const acceptedCount = results.filter((r) => r.status === 'ACCEPTED').length;
     const waitlistedCount = results.filter((r) => r.status === 'WAITLISTED').length;
@@ -146,5 +148,12 @@ describe('Showpiece Concurrency Test: 50-way Concurrent Accept under Contention'
 
     const totalAcceptances = await Acceptance.countDocuments({ requestId: testRequestId });
     expect(totalAcceptances).toBe(50);
+
+    const overAllocation = Math.max(0, (finalRequest?.unitsConfirmed ?? 0) - 2);
+    expect(overAllocation).toBe(0);
+
+    console.log(
+      `[Concurrency Showpiece] 50 simultaneous accepts for 2 units -> confirmed=${acceptedCount}, waitlisted=${waitlistedCount}, overAllocation=${overAllocation}, durationMs=${elapsedMs}`
+    );
   });
 });

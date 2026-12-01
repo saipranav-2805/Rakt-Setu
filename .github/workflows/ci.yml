@@ -1,0 +1,155 @@
+name: RaktSetu CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  server-lint-and-test:
+    name: Server Lint, Build, Unit & Integration Tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    services:
+      mongo:
+        image: mongo:7.0
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --eval 'db.adminCommand({ ping: 1 }).ok' --quiet"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+
+      - name: Install server dependencies
+        run: npm ci
+
+      - name: TypeScript typecheck (lint)
+        run: npm run lint
+
+      - name: Build server
+        run: npm run build
+
+      - name: Run unit and integration tests
+        env:
+          NODE_ENV: test
+          MONGODB_URI: mongodb://localhost:27017/raktsetu_test
+          MONGODB_TEST_URI: mongodb://localhost:27017/raktsetu_test
+        run: npm test -- --exclude tests/concurrency/**
+
+      - name: Audit server dependencies (high/critical)
+        continue-on-error: true
+        run: |
+          echo "Running npm audit --audit-level=high in ./server (informational until major-version upstream bumps for zod@4 / vitest@4)"
+          npm audit --audit-level=high
+
+  concurrency-showpiece:
+    name: 50-Way Concurrency Showpiece Test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    services:
+      mongo:
+        image: mongo:7.0
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --eval 'db.adminCommand({ ping: 1 }).ok' --quiet"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+
+      - name: Install server dependencies
+        run: npm ci
+
+      - name: Run 50-way concurrent accept contention test
+        env:
+          NODE_ENV: test
+          MONGODB_URI: mongodb://localhost:27017/raktsetu_test
+          MONGODB_TEST_URI: mongodb://localhost:27017/raktsetu_test
+        run: npm run test:concurrency
+
+  client-lint-and-build:
+    name: Client Lint, Build & Audit
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install client dependencies
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
+
+      - name: TypeScript typecheck (lint)
+        run: npm run lint
+
+      - name: Build client bundle
+        run: npm run build
+
+      - name: Audit client dependencies (high/critical)
+        run: npm audit --audit-level=high
+
+  secrets-scan:
+    name: Untracked .env & Secrets Scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify no .env files are tracked
+        run: |
+          TRACKED_ENV=$(git ls-files | grep -E '(^|/)\.env($|\.)' | grep -v '\.env\.example$' || true)
+          if [ -n "$TRACKED_ENV" ]; then
+            echo "ERROR: Tracked .env file(s) detected:"
+            echo "$TRACKED_ENV"
+            exit 1
+          fi
+          echo "OK: Only .env.example templates are tracked."
+
+      - name: Scan tracked files for private keys or API tokens
+        run: |
+          if git grep -nE '(BEGIN (RSA |EC |DSA |OPENSSH )?PRIVATE KEY|sk_live_[0-9a-zA-Z]{16,}|ghp_[0-9a-zA-Z]{20,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}|xox[baprs]-[0-9A-Za-z-]{10,}|AC[0-9a-f]{32})' -- . ':!*.md'; then
+            echo "ERROR: Potential hardcoded secret pattern detected."
+            exit 1
+          fi
+          if git grep -nE '(JWT_.*SECRET|OTP_HMAC_SECRET|TWILIO_AUTH_TOKEN|WHATSAPP_ACCESS_TOKEN|WHATSAPP_APP_SECRET|MONGODB_URI)\s*[:=]\s*["'\''][^"'\'']{8,}["'\'']' -- server/src client/src ':!*.test.ts'; then
+            echo "ERROR: Hardcoded secret literal detected in source."
+            exit 1
+          fi
+          echo "OK: Zero secret patterns found across tracked source files."
