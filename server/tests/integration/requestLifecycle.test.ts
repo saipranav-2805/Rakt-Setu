@@ -6,6 +6,9 @@ import { User } from '../../src/models/User.js';
 import { Donor } from '../../src/models/Donor.js';
 import { RequestModel } from '../../src/models/Request.js';
 import { Acceptance } from '../../src/models/Acceptance.js';
+import { OtpChallenge } from '../../src/models/OtpChallenge.js';
+import { RateLimitBucket } from '../../src/models/RateLimitBucket.js';
+import { OtpSender, setOtpSender } from '../../src/services/notifications/index.js';
 
 describe('API Integration: End-to-End Request Lifecycle & Business Rules', () => {
   const MONGODB_TEST_URI = process.env.MONGODB_TEST_URI || 'mongodb://localhost:27017/raktsetu_test';
@@ -20,25 +23,41 @@ describe('API Integration: End-to-End Request Lifecycle & Business Rules', () =>
   const requesterPhone = '+919988776655';
   const donorPhone = '+919988776656';
   const secondDonorPhone = '+919988776657';
+  const testPhones = [requesterPhone, donorPhone, secondDonorPhone];
+
+  const dispatchedOtps = new Map<string, string>();
+  const otpSpy: OtpSender = {
+    name: 'console',
+    async send(phoneE164, code) {
+      dispatchedOtps.set(phoneE164, code);
+      return { providerMessageId: `lifecycle_${Date.now()}` };
+    }
+  };
 
   beforeAll(async () => {
     await mongoose.connect(MONGODB_TEST_URI);
+    setOtpSender(otpSpy);
 
-    // Clean up test users and requests
+    // Clean up test users, OTP state, and requests
     await Promise.all([
-      User.deleteMany({ phone: { $in: [requesterPhone, donorPhone, secondDonorPhone] } }),
+      User.deleteMany({ phone: { $in: testPhones } }),
+      OtpChallenge.deleteMany({ phone: { $in: testPhones } }),
+      RateLimitBucket.deleteMany({ key: { $in: testPhones.map((p) => `otp:phone:${p}`) } }),
       RequestModel.deleteMany({ code: /^RS-TEST/ })
     ]);
   });
 
   afterAll(async () => {
+    setOtpSender(null);
     // Teardown
-    const testUsers = await User.find({ phone: { $in: [requesterPhone, donorPhone, secondDonorPhone] } }).select('_id');
+    const testUsers = await User.find({ phone: { $in: testPhones } }).select('_id');
     const userIds = testUsers.map((u) => u._id);
 
     await Promise.all([
       User.deleteMany({ _id: { $in: userIds } }),
       Donor.deleteMany({ userId: { $in: userIds } }),
+      OtpChallenge.deleteMany({ phone: { $in: testPhones } }),
+      RateLimitBucket.deleteMany({ key: { $in: testPhones.map((p) => `otp:phone:${p}`) } }),
       RequestModel.deleteMany({ code: /^RS-TEST/ }),
       Acceptance.deleteMany({ requestId: { $in: [createdRequestId] } })
     ]);
@@ -69,23 +88,29 @@ describe('API Integration: End-to-End Request Lifecycle & Business Rules', () =>
 
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
+      expect(dispatchedOtps.get(requesterPhone)).toMatch(/^\d{6}$/);
     });
 
     it('POST /api/v1/auth/otp/verify rejects invalid OTP', async () => {
+      const actualCode = dispatchedOtps.get(requesterPhone);
+      const wrongCode = actualCode === '000000' ? '000001' : '000000';
+
       const res = await request(app)
         .post('/api/v1/auth/otp/verify')
-        .send({ phone: requesterPhone, code: '000000' });
+        .send({ phone: requesterPhone, code: wrongCode });
 
       expect(res.status).toBe(400);
       expect(res.body.success).toBe(false);
-      expect(res.body.error).toMatch(/Invalid OTP/i);
+      expect(res.body.error).toMatch(/Invalid/i);
     });
 
-    it('POST /api/v1/auth/otp/verify authenticates requester with valid OTP', async () => {
-      // In DEMO_MODE, default OTP is 123456
+    it('POST /api/v1/auth/otp/verify authenticates requester with dispatched OTP', async () => {
+      const code = dispatchedOtps.get(requesterPhone);
+      expect(code).toMatch(/^\d{6}$/);
+
       const res = await request(app)
         .post('/api/v1/auth/otp/verify')
-        .send({ phone: requesterPhone, code: '123456', name: 'Integration Requester', role: 'requester' });
+        .send({ phone: requesterPhone, code, name: 'Integration Requester', role: 'requester' });
 
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
@@ -98,11 +123,15 @@ describe('API Integration: End-to-End Request Lifecycle & Business Rules', () =>
     });
 
     it('POST /api/v1/auth/otp/verify creates and authenticates donor user', async () => {
-      await request(app).post('/api/v1/auth/otp/send').send({ phone: donorPhone });
+      const sendRes = await request(app).post('/api/v1/auth/otp/send').send({ phone: donorPhone });
+      expect(sendRes.status).toBe(200);
+
+      const donorCode = dispatchedOtps.get(donorPhone);
+      expect(donorCode).toMatch(/^\d{6}$/);
 
       const res = await request(app)
         .post('/api/v1/auth/otp/verify')
-        .send({ phone: donorPhone, code: '123456', name: 'Integration Donor', role: 'donor' });
+        .send({ phone: donorPhone, code: donorCode, name: 'Integration Donor', role: 'donor' });
 
       expect(res.status).toBe(200);
       expect(res.body.accessToken).toBeDefined();
