@@ -6,10 +6,11 @@ import { rankCandidates, DonorRankingInput } from './matching/ranking.js';
 import { WAVE_SCHEDULE, getWaveDelayMs } from '../constants/waves.js';
 import { TERMINAL_STATES } from '../constants/requestStates.js';
 import { OVER_NOTIFICATION_MULTIPLIER } from '../config/ranking.js';
+import { env } from '../config/env.js';
 import { sseManager } from './sse/sseManager.js';
 import { appendAuditEvent } from './audit/hashChain.js';
 import { executeSimulatedAcceptance } from '../controllers/requestController.js';
-import { getNotificationProvider } from './notifications/index.js';
+import { sendAlertToDonor } from './notifications/index.js';
 
 // In-memory active timer registry to allow clean cancellation
 const activeWaveTimers = new Map<string, NodeJS.Timeout>();
@@ -99,13 +100,15 @@ export async function triggerWave(requestId: string, waveNumber: number): Promis
     );
 
     const selectedDonors = ranked.slice(0, targetBatchSize);
-    const notificationProvider = getNotificationProvider();
+    const appBaseUrl = env.appBaseUrl.replace(/\/$/, '');
+    const seededSelectedDonorIds: any[] = [];
 
-    // 7. Record notification and dispatch directly
+    // 7. Record notification and dispatch directly via per-donor provider routing
     for (const donorScore of selectedDonors) {
       const candidateMatch = candidates.find((c) => (c.donor._id as any).toString() === donorScore.donorId);
       if (!candidateMatch) continue;
 
+      let notifId: any = null;
       try {
         const notif = await NotificationModel.create({
           requestId: request._id,
@@ -114,29 +117,51 @@ export async function triggerWave(requestId: string, waveNumber: number): Promis
           channel: 'whatsapp',
           status: 'QUEUED'
         });
+        notifId = notif._id;
 
         // Dispatch outbound notification
         const populatedDonor = await Donor.findById(candidateMatch.donor._id).populate('userId');
+        const targetDonor = populatedDonor || candidateMatch.donor;
         const donorUser: any = populatedDonor?.userId;
         const donorPhone = donorUser?.phone;
 
+        if (targetDonor.isSeeded === true) {
+          seededSelectedDonorIds.push(targetDonor._id);
+        }
+
         if (donorPhone) {
-          await notificationProvider.sendBloodRequestAlert({
+          const result = await sendAlertToDonor(targetDonor, {
             toPhone: donorPhone,
             donorName: donorUser?.name,
             bloodGroup: request.patient.bloodGroup,
             hospitalName: request.hospital.name,
             distanceKm: candidateMatch.distanceKm,
             requestCode: request.code,
-            requestLink: `${process.env.CLIENT_URL || 'http://localhost:5173'}/respond/${request.code}?donor=${candidateMatch.donor._id}`,
+            requestLink: `${appBaseUrl}/respond/${request.code}?donor=${candidateMatch.donor._id}`,
             urgency: request.urgency
           });
 
-          notif.status = 'SENT';
-          notif.sentAt = new Date();
+          if (result.success) {
+            notif.status = 'SENT';
+            notif.sentAt = new Date();
+            if (result.providerMessageId) {
+              notif.providerMessageId = result.providerMessageId;
+            }
+          } else {
+            notif.status = 'FAILED';
+            console.warn(
+              `[WaveService] Notification skipped/failed for donor ${donorScore.donorId} (${result.routedProvider}): ${result.error}`
+            );
+          }
+          await notif.save();
+        } else {
+          notif.status = 'FAILED';
           await notif.save();
         }
       } catch (err: any) {
+        if (notifId) {
+          await NotificationModel.findByIdAndUpdate(notifId, { status: 'FAILED' }).catch(() => {});
+        }
         console.warn(`[WaveService] Skipping donor notification ${donorScore.donorId}:`, err.message);
       }
     }
@@ -165,16 +190,28 @@ export async function triggerWave(requestId: string, waveNumber: number): Promis
       }
     });
 
-    // 10. Auto-simulate donor acceptance in demo mode after 3.5 seconds
-    const isDemoMode = process.env.DEMO_MODE === 'true';
-    if (isDemoMode && selectedDonors.length > 0) {
+    // 10. Auto-simulate donor acceptance ONLY in demo mode and ONLY for seeded/demo donors
+    if (env.demoMode === true && seededSelectedDonorIds.length > 0) {
       setTimeout(async () => {
         try {
           const freshReq = await RequestModel.findById(requestId);
-          if (freshReq && freshReq.unitsConfirmed < freshReq.unitsNeeded && !TERMINAL_STATES.includes(freshReq.state)) {
+          if (
+            freshReq &&
+            freshReq.unitsConfirmed < freshReq.unitsNeeded &&
+            !TERMINAL_STATES.includes(freshReq.state)
+          ) {
+            const hasSeededDonor = await Donor.exists({
+              _id: { $in: seededSelectedDonorIds },
+              isSeeded: true,
+              availability: 'available'
+            });
+            if (!hasSeededDonor) return;
+
             const res = await executeSimulatedAcceptance(requestId);
             if (res?.success) {
-              console.log(`[WaveService] Demo Auto-simulated donor response for request ${requestId}: ${res.donorFirstName} confirmed`);
+              console.log(
+                `[WaveService] Demo Auto-simulated donor response for request ${requestId}: ${res.donorFirstName} confirmed`
+              );
             }
           }
         } catch (e: any) {
@@ -187,8 +224,12 @@ export async function triggerWave(requestId: string, waveNumber: number): Promis
   // 11. Schedule next wave if next wave exists
   const nextWaveConfig = WAVE_SCHEDULE.find((w) => w.waveNumber === waveNumber + 1);
   if (nextWaveConfig) {
-    const isDemoMode = process.env.DEMO_MODE === 'true';
-    const delayMs = getWaveDelayMs(waveNumber, request.urgency, isDemoMode);
+    const delayMs = getWaveDelayMs(
+      waveNumber,
+      request.urgency,
+      env.demoMode,
+      env.fastForwardWaveSeconds
+    );
 
     console.log(`[WaveService] Scheduling Wave ${waveNumber + 1} in ${delayMs / 1000}s for Request ${requestId}`);
 
