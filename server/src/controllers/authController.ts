@@ -1,113 +1,151 @@
-import { Request, Response } from 'express';
+import { NextFunction, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
 import { z } from 'zod';
+import { env } from '../config/env.js';
 import { User } from '../models/User.js';
+import {
+  OtpServiceError,
+  sendOtpChallenge,
+  verifyOtpChallenge
+} from '../services/otp/otpService.js';
+import { normalizePhoneE164 } from '../utils/phone.js';
 
-// In-memory OTP storage for dev / test / mock
-const otpStore = new Map<string, { code: string; expiresAt: number; attempts: number }>();
+const normalizedPhoneSchema = z
+  .string()
+  .trim()
+  .transform((val, ctx) => {
+    const normalized = normalizePhoneE164(val);
+    if (!normalized) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Valid phone number required (e.g. +919876543210 or 9876543210)'
+      });
+      return z.NEVER;
+    }
+    return normalized;
+  });
 
 export const sendOtpSchema = z.object({
-  phone: z.string().regex(/^\+[1-9]\d{9,14}$/, 'Valid E.164 phone number required (e.g. +919876543210)')
+  phone: normalizedPhoneSchema,
+  purpose: z.enum(['login', 'register']).optional().default('login')
 });
 
 export const verifyOtpSchema = z.object({
-  phone: z.string().regex(/^\+[1-9]\d{9,14}$/, 'Valid E.164 phone number required'),
-  code: z.string().length(6, '6-digit OTP code required'),
-  name: z.string().min(2).optional(),
-  role: z.enum(['requester', 'donor', 'admin']).optional()
+  phone: normalizedPhoneSchema,
+  code: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/, '6-digit numeric OTP code required'),
+  purpose: z.enum(['login', 'register']).optional().default('login'),
+  name: z.string().trim().min(2).max(100).optional(),
+  role: z.enum(['requester', 'donor']).optional()
 });
 
-export async function sendOtp(req: Request, res: Response): Promise<void> {
-  const { phone } = req.body;
-
-  // Generate 6-digit OTP (in dev/demo fixed code 123456 can be allowed if configured)
-  const isDemo = process.env.DEMO_MODE === 'true' || process.env.NODE_ENV === 'development';
-  const code = isDemo ? '123456' : Math.floor(100000 + Math.random() * 900000).toString();
-
-  otpStore.set(phone, {
-    code,
-    expiresAt: Date.now() + 5 * 60 * 1000, // 5 minutes validity
-    attempts: 0
-  });
-
-  console.log(`[AuthService] OTP for ${phone} is: ${code}`);
-
-  res.status(200).json({
-    success: true,
-    message: 'OTP dispatched successfully',
-    ...(isDemo ? { demoOtp: code } : {})
+function isAdminPhoneAllowlisted(phoneE164: string): boolean {
+  return env.adminPhones.some((raw) => {
+    const normalized = normalizePhoneE164(raw);
+    return normalized === phoneE164 || raw.trim() === phoneE164;
   });
 }
 
-export async function verifyOtp(req: Request, res: Response): Promise<void> {
-  const { phone, code, name, role } = req.body;
-  const stored = otpStore.get(phone);
+function respondOtpError(res: Response, err: OtpServiceError): void {
+  res.status(err.statusCode).json({
+    success: false,
+    error: err.message,
+    code: err.code,
+    ...(err.retryAfterSeconds !== undefined ? { retryAfterSeconds: err.retryAfterSeconds } : {}),
+    ...(err.attemptsLeft !== undefined ? { attemptsLeft: err.attemptsLeft } : {})
+  });
+}
 
-  if (!stored) {
-    res.status(400).json({ success: false, error: 'No OTP requested for this phone number' });
-    return;
-  }
+export async function sendOtp(req: Request, res: Response, next: NextFunction): Promise<void> {
+  const { phone, purpose } = req.body as z.infer<typeof sendOtpSchema>;
 
-  if (Date.now() > stored.expiresAt) {
-    otpStore.delete(phone);
-    res.status(400).json({ success: false, error: 'OTP has expired. Please request a new one' });
-    return;
-  }
-
-  if (stored.attempts >= 5) {
-    otpStore.delete(phone);
-    res.status(429).json({ success: false, error: 'Too many failed attempts. Account temporarily locked.' });
-    return;
-  }
-
-  if (stored.code !== code) {
-    stored.attempts++;
-    res.status(400).json({ success: false, error: 'Invalid OTP code' });
-    return;
-  }
-
-  // OTP verified successfully
-  otpStore.delete(phone);
-
-  // Find or create user
-  let user = await User.findOne({ phone });
-  if (!user) {
-    user = await User.create({
-      phone,
-      name: name || 'Anonymous User',
-      role: role || 'requester',
-      phoneVerifiedAt: new Date(),
-      status: 'active',
-      trustScore: 100
+  try {
+    const result = await sendOtpChallenge(phone, purpose);
+    res.status(200).json({
+      success: true,
+      message: 'Verification code dispatched successfully',
+      maskedPhone: result.maskedPhone,
+      cooldownSeconds: result.cooldownSeconds,
+      expiresInSeconds: result.expiresInSeconds
     });
-  } else {
-    user.phoneVerifiedAt = new Date();
-    await user.save();
-  }
-
-  const accessSecret = process.env.JWT_ACCESS_SECRET || 'raktsetu_default_dev_secret_32_chars_long!';
-  const refreshSecret = process.env.JWT_REFRESH_SECRET || 'raktsetu_default_refresh_secret_32_chars_long!';
-
-  const accessToken = jwt.sign({ userId: user._id, role: user.role }, accessSecret, { expiresIn: '15m' });
-  const refreshToken = jwt.sign({ userId: user._id }, refreshSecret, { expiresIn: '7d' });
-
-  // Set httpOnly refresh cookie
-  res.cookie('refreshToken', refreshToken, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'strict',
-    maxAge: 7 * 24 * 60 * 60 * 1000
-  });
-
-  res.status(200).json({
-    success: true,
-    accessToken,
-    user: {
-      id: user._id,
-      phone: user.phone,
-      name: user.name,
-      role: user.role,
-      status: user.status
+  } catch (err) {
+    if (err instanceof OtpServiceError) {
+      respondOtpError(res, err);
+      return;
     }
-  });
+    next(err);
+  }
+}
+
+export async function verifyOtp(req: Request, res: Response, next: NextFunction): Promise<void> {
+  const { phone, code, purpose, name, role } = req.body as z.infer<typeof verifyOtpSchema>;
+
+  try {
+    const verified = await verifyOtpChallenge(phone, code, purpose);
+    const allowlistedAdmin = isAdminPhoneAllowlisted(verified.phoneE164);
+
+    let user = await User.findOne({ phone: verified.phoneE164 }).exec();
+    if (!user) {
+      user = await User.create({
+        phone: verified.phoneE164,
+        name: name || 'Anonymous User',
+        role: allowlistedAdmin ? 'admin' : role || 'requester',
+        phoneVerifiedAt: new Date(),
+        status: 'active',
+        trustScore: 100
+      });
+    } else {
+      if (user.status === 'banned') {
+        res.status(403).json({ success: false, error: 'User account inactive or banned' });
+        return;
+      }
+      user.phoneVerifiedAt = new Date();
+      if (allowlistedAdmin && user.role !== 'admin') {
+        user.role = 'admin';
+      }
+      if (name && (!user.name || user.name === 'Anonymous User')) {
+        user.name = name;
+      }
+      await user.save();
+    }
+
+    const accessToken = jwt.sign(
+      { userId: user._id, role: user.role },
+      env.jwtAccessSecret,
+      { expiresIn: env.jwtAccessExpiresIn as jwt.SignOptions['expiresIn'] }
+    );
+
+    const refreshToken = jwt.sign(
+      { userId: user._id },
+      env.jwtRefreshSecret,
+      { expiresIn: env.jwtRefreshExpiresIn as jwt.SignOptions['expiresIn'] }
+    );
+
+    res.cookie('refreshToken', refreshToken, {
+      httpOnly: true,
+      secure: env.isProduction,
+      sameSite: env.isProduction ? 'none' : 'lax',
+      maxAge: 7 * 24 * 60 * 60 * 1000
+    });
+
+    res.status(200).json({
+      success: true,
+      accessToken,
+      user: {
+        id: user._id,
+        phone: user.phone,
+        name: user.name,
+        role: user.role,
+        status: user.status
+      }
+    });
+  } catch (err) {
+    if (err instanceof OtpServiceError) {
+      respondOtpError(res, err);
+      return;
+    }
+    next(err);
+  }
 }

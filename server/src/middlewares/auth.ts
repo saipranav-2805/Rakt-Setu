@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
+import { env } from '../config/env.js';
 import { User, IUser } from '../models/User.js';
 import { UserRole } from '../types/index.js';
 
@@ -15,10 +16,9 @@ export function requireAuth(req: AuthenticatedRequest, res: Response, next: Next
   }
 
   const token = authHeader.split(' ')[1];
-  const secret = process.env.JWT_ACCESS_SECRET || 'raktsetu_default_dev_secret_32_chars_long!';
 
   try {
-    const decoded = jwt.verify(token, secret) as { userId: string; role: UserRole };
+    const decoded = jwt.verify(token, env.jwtAccessSecret) as { userId: string; role: UserRole };
     User.findById(decoded.userId)
       .then((user) => {
         if (!user || user.status === 'banned') {
@@ -28,10 +28,10 @@ export function requireAuth(req: AuthenticatedRequest, res: Response, next: Next
         req.user = user;
         next();
       })
-      .catch((err) => {
+      .catch(() => {
         res.status(500).json({ success: false, error: 'Internal auth error' });
       });
-  } catch (err: any) {
+  } catch {
     res.status(401).json({ success: false, error: 'Invalid or expired access token' });
   }
 }
@@ -43,10 +43,9 @@ export function optionalAuth(req: AuthenticatedRequest, res: Response, next: Nex
   }
 
   const token = authHeader.split(' ')[1];
-  const secret = process.env.JWT_ACCESS_SECRET || 'raktsetu_default_dev_secret_32_chars_long!';
 
   try {
-    const decoded = jwt.verify(token, secret) as { userId: string; role: UserRole };
+    const decoded = jwt.verify(token, env.jwtAccessSecret) as { userId: string; role: UserRole };
     User.findById(decoded.userId)
       .then((user) => {
         if (user && user.status !== 'banned') {

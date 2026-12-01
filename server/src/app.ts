@@ -3,20 +3,22 @@ import cors from 'cors';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import rateLimit from 'express-rate-limit';
+import { env } from './config/env.js';
 import authRoutes from './routes/authRoutes.js';
 import donorRoutes from './routes/donorRoutes.js';
 import requestRoutes from './routes/requestRoutes.js';
 import webhookRoutes from './routes/webhookRoutes.js';
 import adminRoutes from './routes/adminRoutes.js';
 import { errorHandler } from './middlewares/errorHandler.js';
+import { getPublicOtpConfig } from './services/notifications/index.js';
 
 export const app = express();
 
+app.set('trust proxy', 1);
+
 app.use(helmet());
 
-const allowedOrigins = process.env.CLIENT_ORIGIN
-  ? process.env.CLIENT_ORIGIN.split(',').map((o) => o.trim())
-  : ['http://localhost:3000', 'http://localhost:5173'];
+const allowedOrigins = env.clientOrigins;
 
 app.use(
   cors({
@@ -54,6 +56,14 @@ const authLimiter = rateLimit({
 // Health Check
 app.get('/health', (req, res) => {
   res.status(200).json({ status: 'ok', timestamp: new Date() });
+});
+
+// Public secret-free OTP & demo channel configuration
+app.get('/api/v1/config/public', (req, res) => {
+  res.status(200).json({
+    success: true,
+    ...getPublicOtpConfig()
+  });
 });
 
 // Nearby reference facilities (Section 15)

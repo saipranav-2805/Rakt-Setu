@@ -2,23 +2,23 @@ import dotenv from 'dotenv';
 dotenv.config();
 
 import mongoose from 'mongoose';
+import { env, validateEnv } from './config/env.js';
 import { app } from './app.js';
 import { resumeActiveRequests } from './services/waveService.js';
 
-const PORT = parseInt(process.env.PORT || '5000', 10);
-const MONGODB_URI = process.env.MONGO_URI || process.env.MONGODB_URI || 'mongodb://localhost:27017/raktsetu';
-
 async function bootstrap() {
   try {
-    await mongoose.connect(MONGODB_URI);
-    console.log(`[Database] Connected to MongoDB at ${MONGODB_URI}`);
+    validateEnv();
+
+    await mongoose.connect(env.mongodbUri);
+    console.log(`[Database] Connected to MongoDB at ${env.mongodbUri}`);
 
     // Resume any in-flight active requests across server restarts
     await resumeActiveRequests();
 
-    const server = app.listen(PORT, () => {
-      console.log(`[RaktSetu API] Server listening on port ${PORT}`);
-      console.log(`[Health] http://localhost:${PORT}/health`);
+    const server = app.listen(env.port, () => {
+      console.log(`[RaktSetu API] Server listening on port ${env.port}`);
+      console.log(`[Health] http://localhost:${env.port}/health`);
     });
 
     // Graceful Shutdown
