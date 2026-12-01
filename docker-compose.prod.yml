@@ -1,6 +1,7 @@
 # ==============================================================================
 # RaktSetu Production Deployment Configuration
 # Single-Host / VPS Deployment with Automated HTTPS (Caddy / Let's Encrypt)
+# Split API + Dedicated In-Process MongoDB Wave Scheduler (No Redis/BullMQ)
 # ==============================================================================
 
 services:
@@ -25,26 +26,7 @@ services:
         max-size: "20m"
         max-file: "3"
 
-  # 2. Redis 7.2 (Queue State & Rate Limiting)
-  redis:
-    image: redis:7.2-alpine
-    container_name: raktsetu-redis-prod
-    restart: unless-stopped
-    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD}"]
-    volumes:
-      - redis-data:/data
-    healthcheck:
-      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
-      interval: 10s
-      timeout: 3s
-      retries: 5
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "10m"
-        max-file: "3"
-
-  # 3. Express REST API Server
+  # 2. Express REST API Server + SSE
   server:
     build:
       context: ./server
@@ -56,22 +38,29 @@ services:
     environment:
       NODE_ENV: production
       PORT: 5000
+      RUN_WORKER_IN_API: "false"
+      CORS_ORIGIN: ${CORS_ORIGIN:-https://${DOMAIN}}
+      CORS_ORIGIN_PREVIEW_REGEX: ${CORS_ORIGIN_PREVIEW_REGEX:-}
       CLIENT_ORIGIN: https://${DOMAIN}
+      APP_BASE_URL: ${APP_BASE_URL:-https://${DOMAIN}}
+      PUBLIC_API_URL: ${PUBLIC_API_URL:-https://${DOMAIN}}
       MONGODB_URI: mongodb://mongo:27017/raktsetu?replicaSet=rs0
-      REDIS_HOST: redis
-      REDIS_PORT: 6379
-      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      OTP_HMAC_SECRET: ${OTP_HMAC_SECRET}
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET}
-      NOTIFICATION_PROVIDER: ${NOTIFICATION_PROVIDER:-mock}
-      TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID}
-      TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN}
-      TWILIO_WHATSAPP_NUMBER: ${TWILIO_WHATSAPP_NUMBER}
+      COOKIE_SAME_SITE: ${COOKIE_SAME_SITE:-none}
+      OTP_PROVIDER: ${OTP_PROVIDER:-twilio_whatsapp}
+      NOTIFY_PROVIDER: ${NOTIFY_PROVIDER:-mock}
+      ALLOW_REAL_SEND_TO_SEEDED: ${ALLOW_REAL_SEND_TO_SEEDED:-false}
+      TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:-}
+      TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:-}
+      TWILIO_WHATSAPP_FROM: ${TWILIO_WHATSAPP_FROM:-whatsapp:+14155238886}
+      TWILIO_WHATSAPP_NUMBER: ${TWILIO_WHATSAPP_NUMBER:-}
+      TWILIO_SANDBOX_JOIN_CODE: ${TWILIO_SANDBOX_JOIN_CODE:-}
+      TWILIO_OTP_CONTENT_SID: ${TWILIO_OTP_CONTENT_SID:-}
       DEMO_MODE: ${DEMO_MODE:-false}
     depends_on:
       mongo:
-        condition: service_healthy
-      redis:
         condition: service_healthy
     logging:
       driver: "json-file"
@@ -79,29 +68,33 @@ services:
         max-size: "20m"
         max-file: "5"
 
-  # 4. Dedicated Background Worker (Matching, Wave Escalation, Expiry Sweeps)
+  # 3. Dedicated Background Worker (Wave Escalation, Reconciliation & Expiry Sweeps)
   worker:
     build:
       context: ./server
       dockerfile: Dockerfile
     container_name: raktsetu-worker-prod
     restart: unless-stopped
-    command: ["node", "dist/worker.js"]
+    command: ["node", "dist/scheduler.js"]
     environment:
       NODE_ENV: production
+      CORS_ORIGIN: ${CORS_ORIGIN:-https://${DOMAIN}}
+      CLIENT_ORIGIN: https://${DOMAIN}
+      APP_BASE_URL: ${APP_BASE_URL:-https://${DOMAIN}}
       MONGODB_URI: mongodb://mongo:27017/raktsetu?replicaSet=rs0
-      REDIS_HOST: redis
-      REDIS_PORT: 6379
-      REDIS_PASSWORD: ${REDIS_PASSWORD}
-      NOTIFICATION_PROVIDER: ${NOTIFICATION_PROVIDER:-mock}
-      TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID}
-      TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN}
-      TWILIO_WHATSAPP_NUMBER: ${TWILIO_WHATSAPP_NUMBER}
+      OTP_HMAC_SECRET: ${OTP_HMAC_SECRET}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET}
+      OTP_PROVIDER: ${OTP_PROVIDER:-twilio_whatsapp}
+      NOTIFY_PROVIDER: ${NOTIFY_PROVIDER:-mock}
+      ALLOW_REAL_SEND_TO_SEEDED: ${ALLOW_REAL_SEND_TO_SEEDED:-false}
+      TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:-}
+      TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:-}
+      TWILIO_WHATSAPP_FROM: ${TWILIO_WHATSAPP_FROM:-whatsapp:+14155238886}
+      TWILIO_WHATSAPP_NUMBER: ${TWILIO_WHATSAPP_NUMBER:-}
       DEMO_MODE: ${DEMO_MODE:-false}
     depends_on:
       mongo:
-        condition: service_healthy
-      redis:
         condition: service_healthy
     logging:
       driver: "json-file"
@@ -109,7 +102,7 @@ services:
         max-size: "20m"
         max-file: "5"
 
-  # 5. React 19 Frontend Web Client
+  # 4. React 19 Frontend Web Client
   client:
     build:
       context: ./client
@@ -126,7 +119,7 @@ services:
         max-size: "10m"
         max-file: "3"
 
-  # 6. Caddy Reverse Proxy (Automatic HTTPS / Let's Encrypt TLS)
+  # 5. Caddy Reverse Proxy (Automatic HTTPS / Let's Encrypt TLS)
   caddy:
     image: caddy:2-alpine
     container_name: raktsetu-caddy-prod
@@ -146,6 +139,5 @@ services:
 
 volumes:
   mongo-data:
-  redis-data:
   caddy-data:
   caddy-config:

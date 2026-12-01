@@ -11,7 +11,7 @@ services:
     volumes:
       - mongo-data:/data/db
 
-  # Express REST API Server + Wave Escalation + SSE
+  # Express REST API Server + SSE (Worker split to dedicated scheduler container)
   server:
     build:
       context: ./server
@@ -21,12 +21,34 @@ services:
     ports:
       - "5001:5000"
     environment:
-      NODE_ENV: production
-      DEMO_MODE: "true"
+      NODE_ENV: ${NODE_ENV:-development}
+      DEMO_MODE: ${DEMO_MODE:-true}
       PORT: 5000
-      CLIENT_ORIGIN: http://localhost:3000
+      RUN_WORKER_IN_API: "false"
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3000,http://localhost:5173}
+      CLIENT_ORIGIN: ${CLIENT_ORIGIN:-http://localhost:3000}
+      APP_BASE_URL: ${APP_BASE_URL:-http://localhost:3000}
       MONGODB_URI: mongodb://mongo:27017/raktsetu
-      NOTIFICATION_PROVIDER: mock
+      OTP_PROVIDER: ${OTP_PROVIDER:-console}
+      NOTIFY_PROVIDER: ${NOTIFY_PROVIDER:-mock}
+    depends_on:
+      - mongo
+
+  # Dedicated In-Process Wave Scheduler Worker (No Redis/BullMQ required)
+  worker:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    container_name: raktsetu-worker
+    restart: always
+    command: ["node", "dist/scheduler.js"]
+    environment:
+      NODE_ENV: ${NODE_ENV:-development}
+      DEMO_MODE: ${DEMO_MODE:-true}
+      APP_BASE_URL: ${APP_BASE_URL:-http://localhost:3000}
+      MONGODB_URI: mongodb://mongo:27017/raktsetu
+      OTP_PROVIDER: ${OTP_PROVIDER:-console}
+      NOTIFY_PROVIDER: ${NOTIFY_PROVIDER:-mock}
     depends_on:
       - mongo
 

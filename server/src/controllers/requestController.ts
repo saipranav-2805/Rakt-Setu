@@ -15,6 +15,7 @@ import { appendAuditEvent } from '../services/audit/hashChain.js';
 import { getNotificationProvider } from '../services/notifications/index.js';
 import { acceptRequestForDonor } from '../services/acceptance/acceptService.js';
 import { TERMINAL_STATES } from '../constants/requestStates.js';
+import { env } from '../config/env.js';
 
 const generateRequestCodeSuffix = customAlphabet('0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ', 6);
 
@@ -51,6 +52,8 @@ export async function createEmergencyRequest(req: AuthenticatedRequest, res: Res
   const expiryHours = body.urgency === 'critical' ? 6 : 24;
   const expiresAt = new Date(Date.now() + expiryHours * 60 * 60 * 1000);
 
+  const runWorkerInApi = env.runWorkerInApi;
+
   const request = await RequestModel.create({
     code,
     requesterId: user._id,
@@ -64,6 +67,7 @@ export async function createEmergencyRequest(req: AuthenticatedRequest, res: Res
     currentWave: 0,
     radiusKm: 5,
     expiresAt,
+    ...(!runWorkerInApi ? { nextWaveAt: new Date() } : {}),
     message: `Urgent need for ${body.unitsNeeded} unit(s) of ${body.patient.bloodGroup} at ${body.hospital.name}`
   });
 
@@ -75,13 +79,15 @@ export async function createEmergencyRequest(req: AuthenticatedRequest, res: Res
     payload: { code, unitsNeeded: body.unitsNeeded, bloodGroup: body.patient.bloodGroup }
   });
 
-  // Trigger Wave 1 escalation immediately
-  triggerWave(request._id.toString(), 1).catch((err) => {
-    console.error(`[RequestController] Failed to trigger Wave 1 for ${request._id}:`, err);
-  });
+  if (runWorkerInApi) {
+    // Trigger Wave 1 escalation immediately when API hosts the in-process worker
+    triggerWave(request._id.toString(), 1).catch((err) => {
+      console.error(`[RequestController] Failed to trigger Wave 1 for ${request._id}:`, err);
+    });
 
-  // Schedule expiry sweep job at expiresAt
-  scheduleRequestExpiry(request._id.toString(), expiresAt);
+    // Schedule expiry sweep job at expiresAt
+    scheduleRequestExpiry(request._id.toString(), expiresAt);
+  }
 
   res.status(201).json({
     success: true,
@@ -286,8 +292,11 @@ export async function streamRequestUpdates(req: AuthenticatedRequest, res: Respo
 
   const targetId = targetReq ? targetReq._id.toString() : idOrCode;
   const clientId = `client_${Date.now()}_${Math.random().toString(36).substring(7)}`;
+  const lastEventId =
+    req.header('last-event-id') ||
+    (typeof req.query.lastEventId === 'string' ? req.query.lastEventId : undefined);
 
-  sseManager.addClient(clientId, targetId, res);
+  sseManager.addClient(clientId, targetId, res, lastEventId);
 }
 
 /**

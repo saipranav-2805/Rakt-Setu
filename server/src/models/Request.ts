@@ -26,6 +26,10 @@ export interface IRequest extends Document {
   currentWave: number;
   radiusKm: number;
   expiresAt: Date;
+  nextWaveAt?: Date;
+  lastWaveDispatchedAt?: Date;
+  scheduledWaveKey?: string;
+  scheduledExpiryKey?: string;
   message: string;
   riskScore: number;
   version: number;
@@ -127,6 +131,18 @@ const RequestSchema = new Schema<IRequest>(
       type: Date,
       required: true
     },
+    nextWaveAt: {
+      type: Date
+    },
+    lastWaveDispatchedAt: {
+      type: Date
+    },
+    scheduledWaveKey: {
+      type: String
+    },
+    scheduledExpiryKey: {
+      type: String
+    },
     message: {
       type: String,
       default: ''
@@ -148,5 +164,7 @@ const RequestSchema = new Schema<IRequest>(
 // Blueprint Section 9 Required Index:
 // requests.state + expiresAt for the expiry sweeps
 RequestSchema.index({ state: 1, expiresAt: 1 });
+// In-process scheduler reconciliation & backup cron sweep
+RequestSchema.index({ state: 1, nextWaveAt: 1 });
 
 export const RequestModel = mongoose.model<IRequest>('Request', RequestSchema);
