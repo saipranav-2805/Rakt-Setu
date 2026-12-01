@@ -24,6 +24,7 @@ describe('API Integration: End-to-End Request Lifecycle & Business Rules', () =>
   const donorPhone = '+919988776656';
   const secondDonorPhone = '+919988776657';
   const testPhones = [requesterPhone, donorPhone, secondDonorPhone];
+  const TEST_IP = '198.51.100.55';
 
   const dispatchedOtps = new Map<string, string>();
   const otpSpy: OtpSender = {
@@ -38,11 +39,24 @@ describe('API Integration: End-to-End Request Lifecycle & Business Rules', () =>
     await mongoose.connect(MONGODB_TEST_URI);
     setOtpSender(otpSpy);
 
-    // Clean up test users, OTP state, and requests
+    // Clean up test users, OTP state, rate-limit buckets, and requests
+    const existingUsers = await User.find({ phone: { $in: testPhones } }).select('_id');
+    const existingUserIds = existingUsers.map((u) => u._id.toString());
     await Promise.all([
       User.deleteMany({ phone: { $in: testPhones } }),
       OtpChallenge.deleteMany({ phone: { $in: testPhones } }),
-      RateLimitBucket.deleteMany({ key: { $in: testPhones.map((p) => `otp:phone:${p}`) } }),
+      RateLimitBucket.deleteMany({
+        key: {
+          $in: [
+            ...testPhones.map((p) => `otp:phone:${p}`),
+            `otp:ip:${TEST_IP}`,
+            'otp:ip:::ffff:127.0.0.1',
+            'otp:ip:127.0.0.1',
+            `req:create:ip:${TEST_IP}`,
+            ...existingUserIds.map((uid) => `req:create:user:${uid}`)
+          ]
+        }
+      }),
       RequestModel.deleteMany({ code: /^RS-TEST/ })
     ]);
   });
@@ -57,7 +71,16 @@ describe('API Integration: End-to-End Request Lifecycle & Business Rules', () =>
       User.deleteMany({ _id: { $in: userIds } }),
       Donor.deleteMany({ userId: { $in: userIds } }),
       OtpChallenge.deleteMany({ phone: { $in: testPhones } }),
-      RateLimitBucket.deleteMany({ key: { $in: testPhones.map((p) => `otp:phone:${p}`) } }),
+      RateLimitBucket.deleteMany({
+        key: {
+          $in: [
+            ...testPhones.map((p) => `otp:phone:${p}`),
+            `otp:ip:${TEST_IP}`,
+            `req:create:ip:${TEST_IP}`,
+            ...userIds.map((uid) => `req:create:user:${uid.toString()}`)
+          ]
+        }
+      }),
       RequestModel.deleteMany({ code: /^RS-TEST/ }),
       Acceptance.deleteMany({ requestId: { $in: [createdRequestId] } })
     ]);
@@ -84,6 +107,7 @@ describe('API Integration: End-to-End Request Lifecycle & Business Rules', () =>
     it('POST /api/v1/auth/otp/send initiates OTP for requester', async () => {
       const res = await request(app)
         .post('/api/v1/auth/otp/send')
+        .set('X-Forwarded-For', TEST_IP)
         .send({ phone: requesterPhone });
 
       expect(res.status).toBe(200);
@@ -123,7 +147,10 @@ describe('API Integration: End-to-End Request Lifecycle & Business Rules', () =>
     });
 
     it('POST /api/v1/auth/otp/verify creates and authenticates donor user', async () => {
-      const sendRes = await request(app).post('/api/v1/auth/otp/send').send({ phone: donorPhone });
+      const sendRes = await request(app)
+        .post('/api/v1/auth/otp/send')
+        .set('X-Forwarded-For', TEST_IP)
+        .send({ phone: donorPhone });
       expect(sendRes.status).toBe(200);
 
       const donorCode = dispatchedOtps.get(donorPhone);
