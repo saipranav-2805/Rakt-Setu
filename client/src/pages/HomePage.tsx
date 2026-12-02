@@ -167,7 +167,10 @@ export default function HomePage({ publicConfig }: HomePageProps) {
     <div className="space-y-8">
 
       {/* ── Hero ── */}
-      <div className="relative overflow-hidden bg-gradient-to-br from-blood-800 via-blood-900 to-slate-900 rounded-3xl shadow-2xl">
+      <div
+        data-tour="home-hero"
+        className="relative overflow-hidden bg-gradient-to-br from-blood-800 via-blood-900 to-slate-900 rounded-3xl shadow-2xl"
+      >
         {/* Decorative circles */}
         <div className="absolute top-0 right-0 w-72 h-72 bg-blood-700/20 rounded-full -translate-y-1/3 translate-x-1/3 blur-3xl pointer-events-none" />
         <div className="absolute bottom-0 left-0 w-56 h-56 bg-blood-500/10 rounded-full translate-y-1/2 -translate-x-1/4 blur-2xl pointer-events-none" />
@@ -244,6 +247,7 @@ export default function HomePage({ publicConfig }: HomePageProps) {
 
           {/* Live Honest Stats Grid */}
           <div
+            data-tour="home-stats"
             aria-label="Live platform statistics"
             className="w-full lg:w-[340px] flex-shrink-0 grid grid-cols-2 gap-2.5 sm:gap-3"
           >
@@ -352,7 +356,10 @@ export default function HomePage({ publicConfig }: HomePageProps) {
       </div>
 
       {/* ── Blood Group Selector ── */}
-      <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-8">
+      <div
+        data-tour="blood-group-picker"
+        className="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-8"
+      >
         <div className="flex flex-wrap items-center justify-between gap-2 mb-5">
           <div>
             <h2 className="text-lg font-black text-slate-800 flex items-center space-x-2">
@@ -403,6 +410,7 @@ export default function HomePage({ publicConfig }: HomePageProps) {
         <div className="flex flex-col sm:flex-row gap-3">
           <button
             type="button"
+            data-tour="find-blood-cta"
             onClick={handleStartRequest}
             className="flex-1 bg-blood-700 hover:bg-blood-800 text-white font-black py-4 px-5 sm:px-8 rounded-xl shadow-lg flex items-center justify-center space-x-2 text-sm"
           >

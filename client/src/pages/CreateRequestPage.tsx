@@ -154,7 +154,10 @@ export default function CreateRequestPage({ publicConfig }: CreateRequestPagePro
         <p className="text-slate-500 text-sm mt-1">Donors will be notified by wave radius across WhatsApp</p>
       </div>
 
-      <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-8">
+      <div
+        data-tour="request-form"
+        className="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-8"
+      >
         <StepIndicator step={step} />
 
         <form onSubmit={handleSubmitRequest}>

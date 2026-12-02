@@ -21,7 +21,8 @@ import {
   restoreSession,
   subscribeWakeState,
 } from './services/api';
-import { Heart, Users, ShieldAlert, Droplets, LogIn, UserCheck } from 'lucide-react';
+import { Heart, Users, ShieldAlert, Droplets, LogIn, UserCheck, Compass } from 'lucide-react';
+import { TourProvider, useSiteTour } from './tour/TourContext';
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -34,6 +35,7 @@ function ScrollToTop() {
 function Header() {
   const location = useLocation();
   const isHome = location.pathname === '/';
+  const { restart } = useSiteTour();
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(() =>
     getStoredToken() ? getStoredUser() : null
   );
@@ -81,6 +83,15 @@ function Header() {
                 <span>Home</span>
               </Link>
             )}
+            <button
+              type="button"
+              onClick={(e) => restart(e.currentTarget)}
+              aria-label="Take a tour"
+              className="flex items-center justify-center space-x-1.5 text-sm font-medium text-blood-100 hover:text-white hover:bg-white/10 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 px-2.5 sm:px-3 py-2 rounded-lg transition-all whitespace-nowrap focus-visible:outline-white"
+            >
+              <Compass className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
+              <span className="hidden sm:inline">Tour</span>
+            </button>
             <Link
               to="/register-donor"
               className="flex items-center space-x-1.5 text-xs sm:text-sm font-semibold bg-white/10 hover:bg-white/20 text-white px-2.5 sm:px-3.5 py-2 rounded-lg border border-white/15 transition-all whitespace-nowrap focus-visible:outline-white"
@@ -118,6 +129,74 @@ function Header() {
         </div>
       </div>
     </header>
+  );
+}
+
+function Footer() {
+  const { restart } = useSiteTour();
+  return (
+    <footer className="bg-slate-900 border-t border-slate-800">
+      <div className="max-w-6xl mx-auto px-4 py-8 sm:px-6">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 mb-6">
+          <div>
+            <div className="flex items-center space-x-2 mb-2">
+              <Droplets className="w-4 h-4 text-blood-500" aria-hidden="true" />
+              <span className="font-bold text-white text-sm">RaktSetu</span>
+            </div>
+            <p className="text-xs text-slate-300 leading-relaxed">
+              Inspired by the Rakt Khoj pitch. Independent implementation. Demo data is synthetic. Not a medical service; final eligibility is decided by a blood bank or doctor.
+            </p>
+          </div>
+          <div>
+            <h4 className="text-xs font-bold text-slate-200 uppercase tracking-wider mb-2">Compliance</h4>
+            <ul className="text-xs text-slate-300 space-y-1">
+              <li>DPDP Act 2023 — Data Privacy</li>
+              <li>NBTC Voluntary Donation Guidelines</li>
+              <li>Donor cooldown: 90-day (M) / 120-day (F)</li>
+              <li>
+                <Link
+                  to="/disclaimer"
+                  className="inline-block text-blood-200 hover:text-white underline underline-offset-2 font-semibold focus-visible:outline-white"
+                >
+                  Medical &amp; Legal Disclaimer
+                </Link>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  onClick={(e) => restart(e.currentTarget)}
+                  className="inline-block text-blood-200 hover:text-white underline underline-offset-2 font-semibold focus-visible:outline-white"
+                >
+                  Take a tour
+                </button>
+              </li>
+            </ul>
+          </div>
+          <div>
+            <h4 className="text-xs font-bold text-slate-200 uppercase tracking-wider mb-2">Architecture</h4>
+            <ul className="text-xs text-slate-300 space-y-1">
+              <li>MongoDB 2dsphere ($geoNear) · Atomic Updates</li>
+              <li>In-Process Wave Scheduler &amp; Boot Reconciliation</li>
+              <li>HMAC-SHA256 WhatsApp OTP + Signed Webhooks</li>
+              <li>Hash-Chained Audit Log · Server-Sent Events</li>
+            </ul>
+          </div>
+        </div>
+        <div className="border-t border-slate-800 pt-4 text-center">
+          <p className="text-xs text-slate-300 leading-relaxed max-w-2xl mx-auto">
+            <strong className="text-white">Medical Disclaimer:</strong> RaktSetu is a voluntary coordination platform.
+            We do not provide medical screening, diagnosis, or sell blood. Selling blood is illegal under Indian law.{' '}
+            <Link
+              to="/disclaimer"
+              className="text-blood-200 hover:text-white underline underline-offset-2 font-semibold focus-visible:outline-white"
+            >
+              Read Medical &amp; Legal Disclaimer
+            </Link>
+            .
+          </p>
+        </div>
+      </div>
+    </footer>
   );
 }
 
@@ -167,78 +246,28 @@ export default function App() {
   }, [loadPublicConfig]);
 
   return (
-    <div className="flex flex-col min-h-screen w-full overflow-x-hidden bg-slate-50">
-      <ServerWakeOverlay onAwake={handleServerAwake} />
-      <ScrollToTop />
-      <Header />
+    <TourProvider>
+      <div className="flex flex-col min-h-screen w-full overflow-x-hidden bg-slate-50">
+        <ServerWakeOverlay onAwake={handleServerAwake} />
+        <ScrollToTop />
+        <Header />
 
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 pt-6 pb-12 sm:px-6 sm:pt-8 sm:pb-16 min-w-0">
-        <Routes>
-          <Route path="/" element={<HomePage publicConfig={publicConfig} />} />
-          <Route path="/login" element={<LoginPage publicConfig={publicConfig} />} />
-          <Route path="/demo/:scenarioId" element={<DemoTourPage publicConfig={publicConfig} />} />
-          <Route path="/request/new" element={<CreateRequestPage publicConfig={publicConfig} />} />
-          <Route path="/r/:code" element={<LiveDashboardPage />} />
-          <Route path="/register-donor" element={<DonorOnboardingPage publicConfig={publicConfig} />} />
-          <Route path="/respond/:code" element={<DonorResponsePage />} />
-          <Route path="/admin" element={<AdminPage publicConfig={publicConfig} />} />
-          <Route path="/disclaimer" element={<DisclaimerPage />} />
-        </Routes>
-      </main>
+        <main className="flex-1 max-w-6xl w-full mx-auto px-4 pt-6 pb-12 sm:px-6 sm:pt-8 sm:pb-16 min-w-0">
+          <Routes>
+            <Route path="/" element={<HomePage publicConfig={publicConfig} />} />
+            <Route path="/login" element={<LoginPage publicConfig={publicConfig} />} />
+            <Route path="/demo/:scenarioId" element={<DemoTourPage publicConfig={publicConfig} />} />
+            <Route path="/request/new" element={<CreateRequestPage publicConfig={publicConfig} />} />
+            <Route path="/r/:code" element={<LiveDashboardPage />} />
+            <Route path="/register-donor" element={<DonorOnboardingPage publicConfig={publicConfig} />} />
+            <Route path="/respond/:code" element={<DonorResponsePage />} />
+            <Route path="/admin" element={<AdminPage publicConfig={publicConfig} />} />
+            <Route path="/disclaimer" element={<DisclaimerPage />} />
+          </Routes>
+        </main>
 
-      <footer className="bg-slate-900 border-t border-slate-800">
-        <div className="max-w-6xl mx-auto px-4 py-8 sm:px-6">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 mb-6">
-            <div>
-              <div className="flex items-center space-x-2 mb-2">
-                <Droplets className="w-4 h-4 text-blood-500" aria-hidden="true" />
-                <span className="font-bold text-white text-sm">RaktSetu</span>
-              </div>
-              <p className="text-xs text-slate-300 leading-relaxed">
-                Inspired by the Rakt Khoj pitch. Independent implementation. Demo data is synthetic. Not a medical service; final eligibility is decided by a blood bank or doctor.
-              </p>
-            </div>
-            <div>
-              <h4 className="text-xs font-bold text-slate-200 uppercase tracking-wider mb-2">Compliance</h4>
-              <ul className="text-xs text-slate-300 space-y-1">
-                <li>DPDP Act 2023 — Data Privacy</li>
-                <li>NBTC Voluntary Donation Guidelines</li>
-                <li>Donor cooldown: 90-day (M) / 120-day (F)</li>
-                <li>
-                  <Link
-                    to="/disclaimer"
-                    className="inline-block text-blood-200 hover:text-white underline underline-offset-2 font-semibold focus-visible:outline-white"
-                  >
-                    Medical &amp; Legal Disclaimer
-                  </Link>
-                </li>
-              </ul>
-            </div>
-            <div>
-              <h4 className="text-xs font-bold text-slate-200 uppercase tracking-wider mb-2">Architecture</h4>
-              <ul className="text-xs text-slate-300 space-y-1">
-                <li>MongoDB 2dsphere ($geoNear) · Atomic Updates</li>
-                <li>In-Process Wave Scheduler &amp; Boot Reconciliation</li>
-                <li>HMAC-SHA256 WhatsApp OTP + Signed Webhooks</li>
-                <li>Hash-Chained Audit Log · Server-Sent Events</li>
-              </ul>
-            </div>
-          </div>
-          <div className="border-t border-slate-800 pt-4 text-center">
-            <p className="text-xs text-slate-300 leading-relaxed max-w-2xl mx-auto">
-              <strong className="text-white">Medical Disclaimer:</strong> RaktSetu is a voluntary coordination platform.
-              We do not provide medical screening, diagnosis, or sell blood. Selling blood is illegal under Indian law.{' '}
-              <Link
-                to="/disclaimer"
-                className="text-blood-200 hover:text-white underline underline-offset-2 font-semibold focus-visible:outline-white"
-              >
-                Read Medical &amp; Legal Disclaimer
-              </Link>
-              .
-            </p>
-          </div>
-        </div>
-      </footer>
-    </div>
+        <Footer />
+      </div>
+    </TourProvider>
   );
 }

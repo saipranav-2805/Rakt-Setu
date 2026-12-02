@@ -1,0 +1,619 @@
+import { CSSProperties, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  ExternalLink,
+  Loader2,
+  Play,
+  X
+} from 'lucide-react';
+import {
+  ApiError,
+  demoAPI,
+  isServerWaking,
+  SERVER_AWAKE_EVENT,
+  setDemoSession,
+  subscribeWakeState
+} from '../services/api';
+import LiveDashboardIllustration from './LiveDashboardIllustration';
+import { SITE_TOUR_STEPS, TourPlacement } from './steps';
+import { setTourProgress } from './storage';
+import { useSiteTour } from './TourContext';
+import TourSpotlight, { SpotlightRect } from './TourSpotlight';
+import WelcomeTourCard from './WelcomeTourCard';
+
+const GITHUB_README_URL = 'https://github.com/saipranav-2805/Rakt-Setu/blob/main/README.md';
+const SPOTLIGHT_PADDING = 8;
+const VIEWPORT_MARGIN = 16;
+
+function prefersReducedMotion(): boolean {
+  if (typeof window === 'undefined' || !window.matchMedia) return false;
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+function computeDialogStyle(
+  rect: SpotlightRect | null,
+  placement: TourPlacement,
+  dialogWidth: number,
+  dialogHeight: number
+): CSSProperties {
+  if (!rect || placement === 'center') {
+    return {
+      top: '50%',
+      left: '50%',
+      transform: 'translate(-50%, -50%)'
+    };
+  }
+
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const gap = 14;
+
+  let top = rect.top + rect.height + gap;
+  let left = rect.left + rect.width / 2 - dialogWidth / 2;
+
+  if (placement === 'top') {
+    const candidateTop = rect.top - dialogHeight - gap;
+    if (candidateTop >= VIEWPORT_MARGIN) {
+      top = candidateTop;
+    } else {
+      top = Math.min(vh - dialogHeight - VIEWPORT_MARGIN, rect.top + rect.height + gap);
+    }
+  } else if (placement === 'bottom') {
+    const candidateTop = rect.top + rect.height + gap;
+    if (candidateTop + dialogHeight <= vh - VIEWPORT_MARGIN) {
+      top = candidateTop;
+    } else if (rect.top - dialogHeight - gap >= VIEWPORT_MARGIN) {
+      top = rect.top - dialogHeight - gap;
+    }
+  } else if (placement === 'left') {
+    left = rect.left - dialogWidth - gap;
+    top = rect.top + rect.height / 2 - dialogHeight / 2;
+  } else if (placement === 'right') {
+    left = rect.left + rect.width + gap;
+    top = rect.top + rect.height / 2 - dialogHeight / 2;
+  }
+
+  const clampedLeft = Math.max(
+    VIEWPORT_MARGIN,
+    Math.min(left, vw - dialogWidth - VIEWPORT_MARGIN)
+  );
+  const clampedTop = Math.max(
+    VIEWPORT_MARGIN,
+    Math.min(top, vh - dialogHeight - VIEWPORT_MARGIN)
+  );
+
+  return {
+    top: `${clampedTop}px`,
+    left: `${clampedLeft}px`
+  };
+}
+
+export default function TourRuntime() {
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const { active, stepIndex, totalSteps, next, prev, skip, finish, endTourCleanly } =
+    useSiteTour();
+
+  const [waking, setWaking] = useState<boolean>(() => isServerWaking());
+  const [isMobile, setIsMobile] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth < 768 : false
+  );
+  const [targetEl, setTargetEl] = useState<HTMLElement | null>(null);
+  const [targetRect, setTargetRect] = useState<SpotlightRect | null>(null);
+  const [dialogSize, setDialogSize] = useState<{ width: number; height: number }>({
+    width: 400,
+    height: 260
+  });
+  const [launchingDemo, setLaunchingDemo] = useState(false);
+  const [demoError, setDemoError] = useState('');
+
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const navigatingToRouteRef = useRef<string | null>(null);
+  const lastStepIndexRef = useRef<number | null>(null);
+  const settledStepRef = useRef<number | null>(null);
+
+  const step = SITE_TOUR_STEPS[stepIndex] ?? SITE_TOUR_STEPS[0];
+
+  // Track ServerWakeOverlay state so tour pauses while server is waking
+  useEffect(() => {
+    const unsub = subscribeWakeState((isWakingNow) => {
+      setWaking(isWakingNow);
+    });
+    const onAwake = () => setWaking(false);
+    window.addEventListener(SERVER_AWAKE_EVENT, onAwake);
+    return () => {
+      unsub();
+      window.removeEventListener(SERVER_AWAKE_EVENT, onAwake);
+    };
+  }, []);
+
+  // Track mobile breakpoint (< 768px)
+  useEffect(() => {
+    const onResize = () => {
+      setIsMobile(window.innerWidth < 768);
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  // Persist progress in sessionStorage whenever active step changes
+  useEffect(() => {
+    if (!active) return;
+    setTourProgress({ stepIndex, route: step.route });
+    setDemoError('');
+  }, [active, stepIndex, step.route]);
+
+  // Cross-route navigation + detect unexpected manual navigation away mid-tour
+  useEffect(() => {
+    if (!active) {
+      navigatingToRouteRef.current = null;
+      lastStepIndexRef.current = null;
+      settledStepRef.current = null;
+      return;
+    }
+
+    const stepChanged = lastStepIndexRef.current !== stepIndex;
+    lastStepIndexRef.current = stepIndex;
+
+    if (pathname === step.route) {
+      navigatingToRouteRef.current = null;
+      settledStepRef.current = stepIndex;
+      return;
+    }
+
+    if (stepChanged) {
+      settledStepRef.current = null;
+      navigatingToRouteRef.current = step.route;
+      navigate(step.route);
+      return;
+    }
+
+    // Wait if our own navigate(step.route) is still in flight
+    if (navigatingToRouteRef.current === step.route) {
+      return;
+    }
+
+    // Same step, already settled on step.route, and pathname changed -> user navigated away
+    if (settledStepRef.current === stepIndex || navigatingToRouteRef.current === null) {
+      endTourCleanly(null);
+    }
+  }, [active, stepIndex, step.route, pathname, navigate, endTourCleanly]);
+
+  // Resolve target element via MutationObserver + polling up to waitForMs ?? 4000
+  useEffect(() => {
+    if (!active || waking || pathname !== step.route) {
+      setTargetEl(null);
+      setTargetRect(null);
+      return;
+    }
+
+    const activeSelector =
+      isMobile && step.mobileSelector ? step.mobileSelector : step.selector;
+
+    if (!activeSelector) {
+      setTargetEl(null);
+      setTargetRect(null);
+      return;
+    }
+
+    let cancelled = false;
+    const timeoutMs = step.waitForMs ?? 4000;
+
+    const findElement = (): HTMLElement | null => {
+      const el = document.querySelector(activeSelector);
+      return el instanceof HTMLElement ? el : null;
+    };
+
+    const scrollTargetIntoView = (el: HTMLElement) => {
+      const behavior: ScrollBehavior = prefersReducedMotion() ? 'auto' : 'smooth';
+      if (window.innerWidth < 768) {
+        // Position target in upper viewport so it is not covered by bottom sheet
+        const rect = el.getBoundingClientRect();
+        const targetTop = Math.max(0, rect.top + window.scrollY - 84);
+        window.scrollTo({ top: targetTop, behavior });
+      } else {
+        el.scrollIntoView({ block: 'center', inline: 'nearest', behavior });
+      }
+    };
+
+    const immediate = findElement();
+    if (immediate) {
+      setTargetEl(immediate);
+      scrollTargetIntoView(immediate);
+      return;
+    }
+
+    setTargetEl(null);
+    setTargetRect(null);
+
+    let observer: MutationObserver | null = null;
+    let pollInterval: number | null = null;
+    let timeoutTimer: number | null = null;
+
+    const cleanup = () => {
+      if (observer) {
+        observer.disconnect();
+        observer = null;
+      }
+      if (pollInterval !== null) {
+        window.clearInterval(pollInterval);
+        pollInterval = null;
+      }
+      if (timeoutTimer !== null) {
+        window.clearTimeout(timeoutTimer);
+        timeoutTimer = null;
+      }
+    };
+
+    const tryResolve = () => {
+      if (cancelled) return true;
+      const el = findElement();
+      if (el) {
+        cleanup();
+        setTargetEl(el);
+        scrollTargetIntoView(el);
+        return true;
+      }
+      return false;
+    };
+
+    observer = new MutationObserver(() => {
+      tryResolve();
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+
+    pollInterval = window.setInterval(() => {
+      tryResolve();
+    }, 150);
+
+    timeoutTimer = window.setTimeout(() => {
+      if (cancelled) return;
+      cleanup();
+      if (import.meta.env.DEV) {
+        console.warn(
+          `[SiteTour] Target "${activeSelector}" not found for step "${step.id}" within ${timeoutMs}ms; skipping.`
+        );
+      }
+      if (stepIndex >= totalSteps - 1) {
+        finish();
+      } else {
+        next();
+      }
+    }, timeoutMs);
+
+    return () => {
+      cancelled = true;
+      cleanup();
+    };
+  }, [
+    active,
+    waking,
+    pathname,
+    step.id,
+    step.route,
+    step.selector,
+    step.mobileSelector,
+    step.waitForMs,
+    isMobile,
+    stepIndex,
+    totalSteps,
+    next,
+    finish
+  ]);
+
+  // Measure target element rect with ResizeObserver + scroll/resize listeners
+  const updateRect = useCallback(() => {
+    if (!targetEl || !document.contains(targetEl)) {
+      setTargetRect(null);
+      return;
+    }
+    const r = targetEl.getBoundingClientRect();
+    setTargetRect({
+      top: Math.max(0, r.top - SPOTLIGHT_PADDING),
+      left: Math.max(0, r.left - SPOTLIGHT_PADDING),
+      width: r.width + SPOTLIGHT_PADDING * 2,
+      height: r.height + SPOTLIGHT_PADDING * 2
+    });
+  }, [targetEl]);
+
+  useEffect(() => {
+    if (!targetEl) {
+      setTargetRect(null);
+      return;
+    }
+
+    updateRect();
+
+    const ro = new ResizeObserver(() => {
+      updateRect();
+    });
+    ro.observe(targetEl);
+    ro.observe(document.body);
+
+    window.addEventListener('resize', updateRect);
+    window.addEventListener('scroll', updateRect, { passive: true, capture: true });
+
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', updateRect);
+      window.removeEventListener('scroll', updateRect, { capture: true });
+    };
+  }, [targetEl, updateRect]);
+
+  // Measure dialog dimensions for desktop placement clamping
+  useLayoutEffect(() => {
+    if (!dialogRef.current) return;
+    const r = dialogRef.current.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0) {
+      setDialogSize({ width: r.width, height: r.height });
+    }
+  }, [active, stepIndex, isMobile, targetRect]);
+
+  // Move focus into dialog when opened
+  useEffect(() => {
+    if (!active || waking) return;
+    const frame = window.requestAnimationFrame(() => {
+      if (dialogRef.current && !dialogRef.current.contains(document.activeElement)) {
+        dialogRef.current.focus();
+      }
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [active, waking, stepIndex]);
+
+  // Keyboard navigation + focus trap inside dialog
+  useEffect(() => {
+    if (!active || waking) return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        skip();
+        return;
+      }
+
+      if (e.key === 'ArrowRight') {
+        if (stepIndex < totalSteps - 1) {
+          e.preventDefault();
+          next();
+        }
+        return;
+      }
+
+      if (e.key === 'ArrowLeft') {
+        if (stepIndex > 0) {
+          e.preventDefault();
+          prev();
+        }
+        return;
+      }
+
+      if (e.key === 'Enter') {
+        const activeEl = document.activeElement;
+        const isInteractive =
+          activeEl instanceof HTMLButtonElement ||
+          activeEl instanceof HTMLAnchorElement ||
+          activeEl instanceof HTMLInputElement;
+        if (!isInteractive && stepIndex < totalSteps - 1) {
+          e.preventDefault();
+          next();
+        }
+        return;
+      }
+
+      if (e.key === 'Tab' && dialogRef.current) {
+        const focusables = Array.from(
+          dialogRef.current.querySelectorAll<HTMLElement>(
+            'button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])'
+          )
+        ).filter((el) => el.offsetParent !== null);
+
+        if (focusables.length === 0) {
+          e.preventDefault();
+          dialogRef.current.focus();
+          return;
+        }
+
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+
+        if (e.shiftKey) {
+          if (
+            document.activeElement === first ||
+            document.activeElement === dialogRef.current
+          ) {
+            e.preventDefault();
+            last.focus();
+          }
+        } else if (document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [active, waking, stepIndex, totalSteps, next, prev, skip]);
+
+  const handleTryDemo = async () => {
+    setLaunchingDemo(true);
+    setDemoError('');
+    try {
+      const res = await demoAPI.createSession();
+      if (res.data?.success && res.data.scenarioId && res.data.accessToken) {
+        setDemoSession(res.data.scenarioId, res.data.accessToken);
+        finish();
+        navigate(`/demo/${res.data.scenarioId}`);
+      } else {
+        setDemoError('Interactive demo is currently unavailable.');
+      }
+    } catch (err) {
+      const apiErr = err as ApiError;
+      setDemoError(apiErr.message || 'Interactive demo is currently unavailable.');
+    } finally {
+      setLaunchingDemo(false);
+    }
+  };
+
+  const bodyText = isMobile && step.mobileBody ? step.mobileBody : step.body;
+
+  return (
+    <>
+      <WelcomeTourCard />
+
+      {active && !waking ? (
+        <>
+          <TourSpotlight rect={targetRect} />
+
+          <div
+            ref={dialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="site-tour-title"
+            aria-describedby="site-tour-body"
+            tabIndex={-1}
+            style={
+              isMobile
+                ? undefined
+                : computeDialogStyle(
+                    targetRect,
+                    step.placement,
+                    dialogSize.width,
+                    dialogSize.height
+                  )
+            }
+            className={
+              isMobile
+                ? 'fixed bottom-0 inset-x-0 z-[90] bg-white border-t border-slate-200 rounded-t-2xl shadow-2xl p-4 pb-5 max-h-[75vh] overflow-y-auto focus:outline-none'
+                : 'fixed z-[90] w-[min(420px,calc(100vw-2rem))] bg-white border border-slate-200 rounded-2xl shadow-2xl p-5 focus:outline-none'
+            }
+          >
+            {/* Header row: progress + close */}
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center rounded-full bg-blood-50 border border-blood-200 px-2.5 py-0.5 text-xs font-bold text-blood-700">
+                {stepIndex + 1} of {totalSteps}
+              </span>
+              <button
+                type="button"
+                onClick={skip}
+                aria-label="Skip tour"
+                className="min-w-[44px] min-h-[44px] -my-2 -mr-2 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+              >
+                <X className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            {/* Live region for step title & body */}
+            <div aria-live="polite" className="mt-2.5">
+              <h2
+                id="site-tour-title"
+                className="text-base sm:text-lg font-bold text-slate-900 leading-snug"
+              >
+                {step.title}
+              </h2>
+              <p
+                id="site-tour-body"
+                className="mt-1.5 text-sm text-slate-600 leading-relaxed"
+              >
+                {bodyText}
+              </p>
+            </div>
+
+            {/* Step 6 static inside-dialog illustration */}
+            {step.illustration === 'live-dashboard' ? <LiveDashboardIllustration /> : null}
+
+            {/* Step 9 inline error if demo session creation fails */}
+            {demoError ? (
+              <p role="alert" className="mt-2 text-xs font-medium text-blood-700">
+                {demoError}
+              </p>
+            ) : null}
+
+            {/* Footer controls */}
+            {step.isFinish ? (
+              <div className="mt-4 space-y-2.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void handleTryDemo()}
+                    disabled={launchingDemo}
+                    className="min-h-[44px] flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-blood-700 hover:bg-blood-800 disabled:opacity-60 text-white text-sm font-semibold shadow-sm"
+                  >
+                    {launchingDemo ? (
+                      <Loader2 className="w-4 h-4 animate-spin motion-reduce:animate-none" />
+                    ) : (
+                      <Play className="w-4 h-4" aria-hidden="true" />
+                    )}
+                    <span>{launchingDemo ? 'Starting Demo…' : 'Try Demo'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={finish}
+                    className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold"
+                  >
+                    <Check className="w-4 h-4" aria-hidden="true" />
+                    <span>Done</span>
+                  </button>
+                </div>
+
+                <div className="flex items-center justify-between pt-1 border-t border-slate-100">
+                  <button
+                    type="button"
+                    onClick={prev}
+                    className="min-h-[44px] inline-flex items-center gap-1 px-2 text-xs font-medium text-slate-500 hover:text-slate-800"
+                  >
+                    <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Back</span>
+                  </button>
+                  <a
+                    href={GITHUB_README_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="min-h-[44px] inline-flex items-center gap-1 px-2 text-xs font-medium text-blood-700 hover:text-blood-800 underline underline-offset-2"
+                  >
+                    <span>GitHub / README</span>
+                    <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                  </a>
+                </div>
+              </div>
+            ) : (
+              <div className="mt-4 flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={skip}
+                  className="min-h-[44px] px-2.5 text-xs font-medium text-slate-500 hover:text-slate-800"
+                >
+                  Skip tour
+                </button>
+
+                <div className="flex items-center gap-2">
+                  {stepIndex > 0 ? (
+                    <button
+                      type="button"
+                      onClick={prev}
+                      className="min-h-[44px] inline-flex items-center gap-1 px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-sm font-medium"
+                    >
+                      <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+                      <span>Back</span>
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    onClick={next}
+                    className="min-h-[44px] inline-flex items-center gap-1 px-4 py-2 rounded-xl bg-blood-700 hover:bg-blood-800 text-white text-sm font-semibold shadow-sm"
+                  >
+                    <span>Next</span>
+                    <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </>
+      ) : null}
+    </>
+  );
+}

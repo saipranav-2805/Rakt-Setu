@@ -11,6 +11,7 @@
 - **Live Web App (Vercel):** `https://<your-raktsetu-app>.vercel.app` *(configure after deploying `client/` to Vercel; see [DEPLOYMENT.md](DEPLOYMENT.md))*
   > **Cold-Start Note:** The backend runs on a **Render Free Web Service**, which spins down after 15 minutes of inactivity. The first request after idle takes ~30–60 seconds while the server boots, connects to MongoDB Atlas M0, and runs `reconcileActiveRequests()`. The frontend displays [`ServerWakeOverlay`](client/src/components/ServerWakeOverlay.tsx) polling `/health` with progressive backoff and restores the session automatically once ready.
 - **2-Minute Video Walkthrough:** `[Add Loom / YouTube walkthrough link here]` *(recommended flow: Home Hero -> Interactive Guided Demo Tour `/demo/:scenarioId` -> Wave 1–2 SSE live map & simulated WhatsApp drawer -> 50-way concurrency & Admin Integrity Queue)*
+- **Guided walkthrough:** Lazy-loaded, skippable 9-step site-wide product tour (`WelcomeTourCard` on `/` for first-time visitors, plus `"Take a tour"` in the header and footer) that highlights key flows across `/`, `/request/new`, `/register-donor`, and `/disclaimer` and finishes with a `"Try Demo"` handoff to `/demo/:scenarioId`.
 
 ---
 
@@ -21,6 +22,7 @@
 | View | Route | Capture Slot | What It Shows |
 | :--- | :--- | :--- | :--- |
 | **Home Hero & Live Stats** | `/` | `<!-- ![Home Hero](docs/screenshots/home-hero.png) -->` *[Capture Slot: Home Hero]* | Emergency request CTA, donor onboarding CTA, Guided Demo launch card, and live donor/wave engine metrics |
+| **Site-Wide Product Tour** | `/` (overlay) | `<!-- ![Site-Wide Product Tour](docs/screenshots/site-tour.png) -->` *[Capture Slot: Site-Wide Product Tour]* | Lazy-loaded, skippable 9-step spotlight walkthrough (`"Take a tour"` header/footer entry) with `"Try Demo"` handoff |
 | **Live Request Dashboard** | `/r/:code` | `<!-- ![Live Request Dashboard](docs/screenshots/live-dashboard.png) -->` *[Capture Slot: Live Request Dashboard]* | Real-time SSE wave status, confirmed vs. needed units, and contact reveal unlocked only after verified acceptance |
 | **Interactive Guided Demo Tour** | `/demo/:scenarioId` | `<!-- ![Guided Demo Tour](docs/screenshots/guided-demo.png) -->` *[Capture Slot: Interactive Guided Demo Tour]* | 8-step Leaflet map walkthrough, 5-factor candidate scoring breakdown, simulated WhatsApp messages, and live `AuditEvent` chain verification |
 | **Admin Integrity Queue** | `/admin` | `<!-- ![Admin Integrity Queue](docs/screenshots/admin-queue.png) -->` *[Capture Slot: Admin Integrity Queue]* | Risk-scored (`0–100`) flagged requests, moderation actions, and masked phone enforcement (`ADMIN_PHONES` RBAC) |

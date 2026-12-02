@@ -94,6 +94,14 @@ RaktSetu/
 │       ├── index.css               # Google Inter typography, animations (live-dot, heartbeat)
 │       ├── hooks/
 │       │   └── useEventSource.ts   # Resilient SSE hook with auto-reconnect & state sync
+│       ├── tour/
+│       │   ├── steps.ts            # 9-step site tour definitions & data-tour selectors
+│       │   ├── storage.ts          # localStorage/sessionStorage persistence with in-memory fallback
+│       │   ├── TourContext.tsx      # Tour state provider & React.lazy TourRuntime loader
+│       │   ├── TourRuntime.tsx     # Spotlight positioning, route navigation & keyboard controls
+│       │   ├── TourSpotlight.tsx   # Backdrop & highlighted target cutout overlay
+│       │   ├── WelcomeTourCard.tsx # First-visit dismissible tour prompt card on /
+│       │   └── LiveDashboardIllustration.tsx # Static preview card for /r/:code step
 │       └── pages/
 │           ├── HomePage.tsx            # Emergency landing, stats, 8 blood group buttons, wave guide
 │           ├── CreateRequestPage.tsx   # 3-Step Wizard: Patient Info -> Hospital -> Verify & Dispatch
@@ -249,6 +257,15 @@ graph TD
 * **Risk Metric Cards:** Total flagged requests, high-risk items ($\ge 0.8$), and requests currently under review.
 * **Moderation Risk Queue:** Displays requests exceeding risk score thresholds with details of the requester, units requested, and risk score tags.
 * **One-Click User Ban:** Revokes access for suspicious numbers and automatically cancels their active requests. Features one-click demo admin authentication.
+
+### 4.3 Site-Wide Guided Tour & `data-tour` Convention
+* **Lazy-Loaded Architecture (`client/src/tour/`):** `TourProvider` (`TourContext.tsx`) wraps the app and only loads `TourRuntime.tsx` via `React.lazy` when the user starts or resumes a tour (`"Take a tour"` in the header/footer or `WelcomeTourCard.tsx` on `/`). Progress and dismissal/completion state are persisted via `storage.ts` with in-memory fallbacks.
+* **`data-tour="..."` Selector Convention:** Tour steps in `steps.ts` anchor to UI regions using `data-tour="<step-target>"` attributes so styling/class refactors do not break the spotlight (`TourSpotlight.tsx`):
+  * `HomePage.tsx`: `home-hero`, `home-stats`, `blood-group-picker`, `find-blood-cta`
+  * `CreateRequestPage.tsx`: `request-form`
+  * `DonorOnboardingPage.tsx`: `donor-onboarding-card`
+  * `DisclaimerPage.tsx`: `disclaimer-overview`
+* **Interactive Demo Handoff:** Step 6 (`live-dashboard-preview`) renders `LiveDashboardIllustration.tsx` in-place, and the final step (`finish-try-demo`) offers a direct `"Try Demo"` handoff to `/demo/:scenarioId`.
 
 ---
 

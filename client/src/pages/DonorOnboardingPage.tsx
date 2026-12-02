@@ -173,7 +173,10 @@ export default function DonorOnboardingPage({ publicConfig }: DonorOnboardingPag
         <p className="text-slate-500 text-sm mt-1">Your details are protected under DPDP Act 2023. Zero spam.</p>
       </div>
 
-      <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-8">
+      <div
+        data-tour="donor-onboarding-card"
+        className="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-8"
+      >
         <StepIndicator step={step} />
 
         <form onSubmit={handleSubmit}>

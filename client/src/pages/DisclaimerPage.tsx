@@ -46,7 +46,10 @@ export default function DisclaimerPage() {
       </div>
 
       {/* Four Key Sections */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div
+        data-tour="disclaimer-overview"
+        className="grid grid-cols-1 md:grid-cols-2 gap-4"
+      >
         {/* 1. No Payment for Blood */}
         <section
           aria-labelledby="disclaimer-voluntary"
