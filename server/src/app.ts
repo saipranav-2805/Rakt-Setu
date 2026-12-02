@@ -14,6 +14,7 @@ import demoRoutes from './routes/demoRoutes.js';
 import { errorHandler } from './middlewares/errorHandler.js';
 import { sanitizeInput } from './middlewares/sanitize.js';
 import { getPublicOtpConfig } from './services/notifications/index.js';
+import { getPublicStats } from './services/stats/statsService.js';
 
 export const app = express();
 
@@ -87,6 +88,19 @@ app.get('/api/v1/config/public', (req, res) => {
     success: true,
     ...getPublicOtpConfig()
   });
+});
+
+// Public real-time platform statistics
+app.get('/api/v1/stats', async (_req, res, next) => {
+  try {
+    const stats = await getPublicStats();
+    res.status(200).json({
+      success: true,
+      ...stats
+    });
+  } catch (err) {
+    next(err);
+  }
 });
 
 // Nearby reference facilities (Section 15)

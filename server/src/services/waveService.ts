@@ -5,6 +5,8 @@ import { Donor } from '../models/Donor.js';
 import { findEligibleCandidates } from './matching/candidateQuery.js';
 import { rankCandidates, DonorRankingInput } from './matching/ranking.js';
 import { WAVE_SCHEDULE, getWaveDelayMs } from '../constants/waves.js';
+export { WAVE_SCHEDULE, WAVE_SCHEDULE as WAVE_CONFIG };
+export type { WaveConfig } from '../constants/waves.js';
 import { TERMINAL_STATES } from '../constants/requestStates.js';
 import { OVER_NOTIFICATION_MULTIPLIER } from '../config/ranking.js';
 import { env } from '../config/env.js';
