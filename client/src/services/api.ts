@@ -18,6 +18,36 @@ export interface PublicOtpConfig {
   demoEnabled: boolean;
 }
 
+export interface DispatchRunStats {
+  sampleCount: number;
+  medianDispatchMs: number | null;
+}
+
+export interface PublicStatsWave {
+  waveNumber: number;
+  radiusKm: number;
+  delayMinutes: number;
+}
+
+export interface PublicStatsResponse {
+  success: boolean;
+  donors: {
+    seeded: number;
+    real: number;
+    total: number;
+  };
+  dispatch: {
+    demoRuns: DispatchRunStats;
+    realRuns: DispatchRunStats;
+    allRuns: DispatchRunStats;
+  };
+  waveEngine: {
+    waveCount: number;
+    maxRadiusKm: number;
+    waves: PublicStatsWave[];
+  };
+}
+
 export interface AuthUser {
   id: string;
   phone: string;
@@ -297,6 +327,10 @@ api.interceptors.response.use(
 
 export const configAPI = {
   getPublic: () => api.get<{ success?: boolean } & PublicOtpConfig>('/config/public')
+};
+
+export const statsAPI = {
+  getPublicStats: () => api.get<PublicStatsResponse>('/stats')
 };
 
 export const authAPI = {

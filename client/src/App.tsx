@@ -8,6 +8,7 @@ import DonorResponsePage from './pages/DonorResponsePage';
 import AdminPage from './pages/AdminPage';
 import LoginPage from './pages/LoginPage';
 import DemoTourPage from './pages/DemoTourPage';
+import DisclaimerPage from './pages/DisclaimerPage';
 import ServerWakeOverlay from './components/ServerWakeOverlay';
 import {
   AUTH_CHANGED_EVENT,
@@ -181,6 +182,7 @@ export default function App() {
           <Route path="/register-donor" element={<DonorOnboardingPage publicConfig={publicConfig} />} />
           <Route path="/respond/:code" element={<DonorResponsePage />} />
           <Route path="/admin" element={<AdminPage publicConfig={publicConfig} />} />
+          <Route path="/disclaimer" element={<DisclaimerPage />} />
         </Routes>
       </main>
 
@@ -193,7 +195,7 @@ export default function App() {
                 <span className="font-bold text-white text-sm">RaktSetu</span>
               </div>
               <p className="text-xs text-slate-300 leading-relaxed">
-                Emergency blood donor matching via escalating wave notifications. Under 60-second dispatch to verified voluntary donors.
+                Inspired by the Rakt Khoj pitch. Independent implementation. Demo data is synthetic. Not a medical service; final eligibility is decided by a blood bank or doctor.
               </p>
             </div>
             <div>
@@ -202,22 +204,37 @@ export default function App() {
                 <li>DPDP Act 2023 — Data Privacy</li>
                 <li>NBTC Voluntary Donation Guidelines</li>
                 <li>Donor cooldown: 90-day (M) / 120-day (F)</li>
+                <li>
+                  <Link
+                    to="/disclaimer"
+                    className="inline-block text-blood-200 hover:text-white underline underline-offset-2 font-semibold focus-visible:outline-white"
+                  >
+                    Medical &amp; Legal Disclaimer
+                  </Link>
+                </li>
               </ul>
             </div>
             <div>
               <h4 className="text-xs font-bold text-slate-200 uppercase tracking-wider mb-2">Architecture</h4>
               <ul className="text-xs text-slate-300 space-y-1">
-                <li>MongoDB · Mongoose · $geoNear</li>
-                <li>Wave Scheduler · In-Memory Timers</li>
-                <li>Server-Sent Events · Atomic Updates</li>
+                <li>MongoDB 2dsphere ($geoNear) · Atomic Updates</li>
+                <li>In-Process Wave Scheduler &amp; Boot Reconciliation</li>
+                <li>HMAC-SHA256 WhatsApp OTP + Signed Webhooks</li>
+                <li>Hash-Chained Audit Log · Server-Sent Events</li>
               </ul>
             </div>
           </div>
           <div className="border-t border-slate-800 pt-4 text-center">
-            <p className="text-xs text-slate-400 leading-relaxed max-w-2xl mx-auto">
-              ⚠️ <strong className="text-slate-200">Medical Disclaimer:</strong> RaktSetu is a voluntary coordination platform.
-              We do not provide medical screening, diagnosis, or sell blood. Selling blood is illegal under Indian law.
-              Final eligibility is determined solely by certified medical personnel.
+            <p className="text-xs text-slate-300 leading-relaxed max-w-2xl mx-auto">
+              <strong className="text-white">Medical Disclaimer:</strong> RaktSetu is a voluntary coordination platform.
+              We do not provide medical screening, diagnosis, or sell blood. Selling blood is illegal under Indian law.{' '}
+              <Link
+                to="/disclaimer"
+                className="text-blood-200 hover:text-white underline underline-offset-2 font-semibold focus-visible:outline-white"
+              >
+                Read Medical &amp; Legal Disclaimer
+              </Link>
+              .
             </p>
           </div>
         </div>
