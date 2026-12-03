@@ -14,18 +14,10 @@ import {
   requestsAPI
 } from '../services/api';
 
-const BLOOD_GROUPS = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'] as const;
-
-const COMPATIBILITY_MAP: Record<string, string[]> = {
-  'O-': ['O-'],
-  'O+': ['O-', 'O+'],
-  'A-': ['O-', 'A-'],
-  'A+': ['O-', 'O+', 'A-', 'A+'],
-  'B-': ['O-', 'B-'],
-  'B+': ['O-', 'O+', 'B-', 'B+'],
-  'AB-': ['O-', 'A-', 'B-', 'AB-'],
-  'AB+': ['O-', 'O+', 'A-', 'A+', 'B-', 'B+', 'AB-', 'AB+'],
-};
+import {
+  ALL_BLOOD_GROUPS as BLOOD_GROUPS,
+  getCompatibleBloodGroups
+} from '../utils/bloodCompatibility';
 
 function StepIndicator({ step }: { step: number }) {
   const steps = ['Patient Info', 'Hospital', 'Verify & Dispatch'];
@@ -89,7 +81,7 @@ export default function CreateRequestPage({ publicConfig }: CreateRequestPagePro
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [error, setError] = useState<string>('');
 
-  const compatibleGroups = exactMatchOnly ? [bloodGroup] : (COMPATIBILITY_MAP[bloodGroup] || [bloodGroup]);
+  const compatibleGroups = getCompatibleBloodGroups(bloodGroup, exactMatchOnly);
 
   const messagePreview = `URGENT: ${unitsNeeded} unit(s) of ${bloodGroup} blood required immediately for a ${age}-year-old ${gender} patient at ${hospitalName || '[Hospital]'}, ${hospitalAddress || '[Address]'}. If you can donate, please click to confirm.`;
 
