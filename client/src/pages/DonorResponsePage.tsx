@@ -181,7 +181,7 @@ export default function DonorResponsePage() {
           onClick={handleAccept}
           disabled={loading || !allChecked}
           aria-describedby={!allChecked ? 'screening-warning' : undefined}
-          className="flex-1 bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-400 disabled:cursor-not-allowed text-white font-black py-4 px-5 rounded-2xl shadow-lg flex items-center justify-center space-x-2 text-sm"
+          className="flex-1 bg-emerald-600 hover:bg-emerald-700 disabled:bg-[#E5DEDC] disabled:text-[#4B5563] disabled:border disabled:border-[#CFC4C1] disabled:cursor-not-allowed text-white font-black py-4 px-5 rounded-2xl shadow-lg flex items-center justify-center space-x-2 text-sm"
         >
           {loading ? (
             <>

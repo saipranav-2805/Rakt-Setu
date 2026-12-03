@@ -1,18 +1,31 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
-
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
 
 * {
   box-sizing: border-box;
 }
 
+html {
+  scroll-behavior: smooth;
+}
+
 body {
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  background-color: #f8fafc;
+  background-color: #F8F5F4;
+  color: #1B1F2A;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: #4B5563;
+  opacity: 1;
 }
 
 .leaflet-container {
@@ -61,8 +74,8 @@ body {
 
 /* Blood group button active state */
 .blood-btn-selected {
-  background: linear-gradient(135deg, #be123c 0%, #9f1239 100%);
-  box-shadow: 0 4px 16px -4px rgba(190, 18, 60, 0.5);
+  background: linear-gradient(135deg, #8A1F3D 0%, #5E1230 100%);
+  box-shadow: 0 4px 16px -4px rgba(138, 31, 61, 0.5);
 }
 
 /* Custom scrollbar */
@@ -71,14 +84,14 @@ body {
 ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
 ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
 
-/* Focus ring */
+/* Focus ring (3px accessible contrast) */
 *:focus-visible,
 a:focus-visible,
 button:focus-visible,
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
-  outline: 2px solid #be123c;
+  outline: 3px solid #8A1F3D;
   outline-offset: 2px;
 }
 
@@ -89,6 +102,82 @@ textarea:focus-visible {
 /* Smooth transitions everywhere */
 button, a, input, select, textarea {
   transition-property: color, background-color, border-color, box-shadow, transform, opacity;
-  transition-duration: 150ms;
-  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  transition-duration: 180ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Smooth page, card, and tour animations */
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.page-enter {
+  animation: page-enter 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes tour-card-enter {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+.tour-card-enter {
+  animation: tour-card-enter 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes tour-popover-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+.tour-popover-enter {
+  animation: tour-popover-enter 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes tour-content-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.tour-content-enter {
+  animation: tour-content-enter 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .page-enter,
+  .tour-card-enter,
+  .tour-popover-enter,
+  .tour-content-enter,
+  .live-dot,
+  .heartbeat,
+  .wave-fill-anim {
+    animation: none !important;
+  }
+  .card-lift,
+  button, a, input, select, textarea {
+    transition: none !important;
+  }
 }

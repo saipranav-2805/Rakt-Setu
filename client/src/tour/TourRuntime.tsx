@@ -39,50 +39,63 @@ function computeDialogStyle(
   dialogWidth: number,
   dialogHeight: number
 ): CSSProperties {
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+
   if (!rect || placement === 'center') {
+    const centerTop = Math.max(VIEWPORT_MARGIN, Math.round((vh - dialogHeight) / 2));
+    const centerLeft = Math.max(VIEWPORT_MARGIN, Math.round((vw - dialogWidth) / 2));
     return {
-      top: '50%',
-      left: '50%',
-      transform: 'translate(-50%, -50%)'
+      top: `${centerTop}px`,
+      left: `${centerLeft}px`
     };
   }
 
-  const vw = window.innerWidth;
-  const vh = window.innerHeight;
   const gap = 14;
+  const fitsBottom = rect.top + rect.height + gap + dialogHeight <= vh - VIEWPORT_MARGIN;
+  const fitsTop = rect.top - dialogHeight - gap >= VIEWPORT_MARGIN;
+  const fitsRight = rect.left + rect.width + gap + dialogWidth <= vw - VIEWPORT_MARGIN;
+  const fitsLeft = rect.left - dialogWidth - gap >= VIEWPORT_MARGIN;
 
-  let top = rect.top + rect.height + gap;
-  let left = rect.left + rect.width / 2 - dialogWidth / 2;
+  let resolved: TourPlacement = placement;
+  if (placement === 'bottom' && !fitsBottom) {
+    resolved = fitsTop ? 'top' : fitsRight ? 'right' : fitsLeft ? 'left' : 'bottom';
+  } else if (placement === 'top' && !fitsTop) {
+    resolved = fitsBottom ? 'bottom' : fitsRight ? 'right' : fitsLeft ? 'left' : 'top';
+  } else if (placement === 'right' && !fitsRight) {
+    resolved = fitsLeft ? 'left' : fitsBottom ? 'bottom' : fitsTop ? 'top' : 'right';
+  } else if (placement === 'left' && !fitsLeft) {
+    resolved = fitsRight ? 'right' : fitsBottom ? 'bottom' : fitsTop ? 'top' : 'left';
+  }
 
-  if (placement === 'top') {
-    const candidateTop = rect.top - dialogHeight - gap;
-    if (candidateTop >= VIEWPORT_MARGIN) {
-      top = candidateTop;
-    } else {
-      top = Math.min(vh - dialogHeight - VIEWPORT_MARGIN, rect.top + rect.height + gap);
-    }
-  } else if (placement === 'bottom') {
-    const candidateTop = rect.top + rect.height + gap;
-    if (candidateTop + dialogHeight <= vh - VIEWPORT_MARGIN) {
-      top = candidateTop;
-    } else if (rect.top - dialogHeight - gap >= VIEWPORT_MARGIN) {
-      top = rect.top - dialogHeight - gap;
-    }
-  } else if (placement === 'left') {
-    left = rect.left - dialogWidth - gap;
-    top = rect.top + rect.height / 2 - dialogHeight / 2;
-  } else if (placement === 'right') {
+  let top: number;
+  let left: number;
+
+  if (resolved === 'top' && fitsTop) {
+    top = rect.top - dialogHeight - gap;
+    left = rect.left + rect.width / 2 - dialogWidth / 2;
+  } else if (resolved === 'bottom' && fitsBottom) {
+    top = rect.top + rect.height + gap;
+    left = rect.left + rect.width / 2 - dialogWidth / 2;
+  } else if (resolved === 'right' && fitsRight) {
     left = rect.left + rect.width + gap;
     top = rect.top + rect.height / 2 - dialogHeight / 2;
+  } else if (resolved === 'left' && fitsLeft) {
+    left = rect.left - dialogWidth - gap;
+    top = rect.top + rect.height / 2 - dialogHeight / 2;
+  } else {
+    // Tall/full-width target fallback: anchor neatly to bottom-right instead of covering center controls
+    top = vh - dialogHeight - VIEWPORT_MARGIN;
+    left = vw - dialogWidth - VIEWPORT_MARGIN;
   }
 
   const clampedLeft = Math.max(
     VIEWPORT_MARGIN,
-    Math.min(left, vw - dialogWidth - VIEWPORT_MARGIN)
+    Math.min(Math.round(left), vw - dialogWidth - VIEWPORT_MARGIN)
   );
   const clampedTop = Math.max(
     VIEWPORT_MARGIN,
-    Math.min(top, vh - dialogHeight - VIEWPORT_MARGIN)
+    Math.min(Math.round(top), vh - dialogHeight - VIEWPORT_MARGIN)
   );
 
   return {
@@ -103,6 +116,7 @@ export default function TourRuntime() {
   );
   const [targetEl, setTargetEl] = useState<HTMLElement | null>(null);
   const [targetRect, setTargetRect] = useState<SpotlightRect | null>(null);
+  const [isScrolling, setIsScrolling] = useState<boolean>(false);
   const [dialogSize, setDialogSize] = useState<{ width: number; height: number }>({
     width: 400,
     height: 260
@@ -322,10 +336,31 @@ export default function TourRuntime() {
   useEffect(() => {
     if (!targetEl) {
       setTargetRect(null);
+      setIsScrolling(false);
       return;
     }
 
     updateRect();
+
+    let scrollEndTimer: number | null = null;
+    let rafId: number | null = null;
+
+    const handleScroll = () => {
+      setIsScrolling(true);
+      if (scrollEndTimer !== null) {
+        window.clearTimeout(scrollEndTimer);
+      }
+      scrollEndTimer = window.setTimeout(() => {
+        setIsScrolling(false);
+      }, 120);
+
+      if (rafId === null) {
+        rafId = window.requestAnimationFrame(() => {
+          rafId = null;
+          updateRect();
+        });
+      }
+    };
 
     const ro = new ResizeObserver(() => {
       updateRect();
@@ -334,12 +369,18 @@ export default function TourRuntime() {
     ro.observe(document.body);
 
     window.addEventListener('resize', updateRect);
-    window.addEventListener('scroll', updateRect, { passive: true, capture: true });
+    window.addEventListener('scroll', handleScroll, { passive: true, capture: true });
 
     return () => {
       ro.disconnect();
       window.removeEventListener('resize', updateRect);
-      window.removeEventListener('scroll', updateRect, { capture: true });
+      window.removeEventListener('scroll', handleScroll, { capture: true });
+      if (scrollEndTimer !== null) {
+        window.clearTimeout(scrollEndTimer);
+      }
+      if (rafId !== null) {
+        window.cancelAnimationFrame(rafId);
+      }
     };
   }, [targetEl, updateRect]);
 
@@ -466,7 +507,7 @@ export default function TourRuntime() {
 
       {active && !waking ? (
         <>
-          <TourSpotlight rect={targetRect} />
+          <TourSpotlight rect={targetRect} isScrolling={isScrolling} />
 
           <div
             ref={dialogRef}
@@ -487,12 +528,17 @@ export default function TourRuntime() {
             }
             className={
               isMobile
-                ? 'fixed bottom-0 inset-x-0 z-[90] bg-white border-t border-slate-200 rounded-t-2xl shadow-2xl p-4 pb-5 max-h-[75vh] overflow-y-auto focus:outline-none'
-                : 'fixed z-[90] w-[min(420px,calc(100vw-2rem))] bg-white border border-slate-200 rounded-2xl shadow-2xl p-5 focus:outline-none'
+                ? 'tour-popover-enter fixed bottom-0 inset-x-0 z-[90] bg-white border-t border-slate-200 rounded-t-2xl shadow-2xl p-4 pb-5 max-h-[75vh] overflow-y-auto focus:outline-none'
+                : `tour-popover-enter fixed z-[90] w-[min(420px,calc(100vw-2rem))] bg-white border border-slate-200 rounded-2xl shadow-2xl p-5 focus:outline-none motion-reduce:transition-none ${
+                    isScrolling
+                      ? 'transition-none'
+                      : 'transition-[top,left] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]'
+                  }`
             }
           >
-            {/* Header row: progress + close */}
-            <div className="flex items-center justify-between gap-2">
+            <div key={step.id} className="tour-content-enter">
+              {/* Header row: progress + close */}
+              <div className="flex items-center justify-between gap-2">
               <span className="inline-flex items-center rounded-full bg-blood-50 border border-blood-200 px-2.5 py-0.5 text-xs font-bold text-blood-700">
                 {stepIndex + 1} of {totalSteps}
               </span>
@@ -500,7 +546,7 @@ export default function TourRuntime() {
                 type="button"
                 onClick={skip}
                 aria-label="Skip tour"
-                className="min-w-[44px] min-h-[44px] -my-2 -mr-2 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+                className="min-w-[44px] min-h-[44px] -my-2 -mr-2 inline-flex items-center justify-center rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100"
               >
                 <X className="w-4 h-4" aria-hidden="true" />
               </button>
@@ -611,6 +657,7 @@ export default function TourRuntime() {
                 </div>
               </div>
             )}
+            </div>
           </div>
         </>
       ) : null}

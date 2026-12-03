@@ -539,7 +539,7 @@ export default function OtpVerification({
             type="button"
             onClick={handleSendOtp}
             disabled={disabled || sending || cooldown > 0 || lockSeconds > 0}
-            className="bg-slate-800 hover:bg-slate-900 disabled:bg-slate-400 disabled:cursor-not-allowed text-white font-bold px-4 sm:px-5 py-3 rounded-xl text-sm whitespace-nowrap flex items-center justify-center space-x-2 transition-colors"
+            className="bg-slate-800 hover:bg-slate-900 disabled:bg-[#E5DEDC] disabled:text-[#4B5563] disabled:border disabled:border-[#CFC4C1] disabled:cursor-not-allowed text-white font-bold px-4 sm:px-5 py-3 rounded-xl text-sm whitespace-nowrap flex items-center justify-center space-x-2 transition-colors"
           >
             {sending ? (
               <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
@@ -601,7 +601,7 @@ export default function OtpVerification({
               type="button"
               onClick={handleVerify}
               disabled={disabled || verifying || code.length !== 6 || lockSeconds > 0}
-              className="flex-1 sm:flex-none bg-blood-700 hover:bg-blood-800 disabled:bg-slate-400 disabled:cursor-not-allowed text-white font-black px-5 sm:px-6 py-3 rounded-xl text-sm flex items-center justify-center space-x-2 shadow-sm transition-colors"
+              className="flex-1 sm:flex-none bg-[#A32640] hover:bg-[#8A1F3D] disabled:bg-[#E5DEDC] disabled:text-[#4B5563] disabled:border disabled:border-[#CFC4C1] disabled:cursor-not-allowed text-white font-black px-5 sm:px-6 py-3 rounded-xl text-sm flex items-center justify-center space-x-2 shadow-sm transition-colors"
             >
               {verifying ? (
                 <>

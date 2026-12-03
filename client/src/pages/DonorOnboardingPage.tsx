@@ -288,7 +288,7 @@ export default function DonorOnboardingPage({ publicConfig }: DonorOnboardingPag
                 type="button"
                 onClick={handleContinueToProfile}
                 disabled={!otpVerified || name.trim().length < 2}
-                className="w-full bg-blood-700 hover:bg-blood-800 disabled:bg-slate-400 disabled:cursor-not-allowed text-white font-black py-4 rounded-xl flex items-center justify-center space-x-2 shadow-lg transition-colors text-sm"
+                className="w-full bg-[#A32640] hover:bg-[#8A1F3D] disabled:bg-[#E5DEDC] disabled:text-[#4B5563] disabled:border disabled:border-[#CFC4C1] disabled:cursor-not-allowed text-white font-black py-4 rounded-xl flex items-center justify-center space-x-2 shadow-lg transition-colors text-sm"
               >
                 <span>Continue to Profile Details</span>
                 <ChevronRight className="w-5 h-5" aria-hidden="true" />

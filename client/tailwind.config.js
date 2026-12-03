@@ -3,7 +3,27 @@ export default {
   content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
   theme: {
     extend: {
+      fontFamily: {
+        sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'Helvetica', 'Arial', 'sans-serif']
+      },
       colors: {
+        crimson: {
+          DEFAULT: '#8A1F3D',
+          dark: '#5E1230',
+          action: '#A32640'
+        },
+        ink: {
+          DEFAULT: '#1B1F2A',
+          muted: '#4B5563'
+        },
+        canvas: '#F8F5F4',
+        surface: '#FFFFFF',
+        'border-soft': '#E5DEDC',
+        'border-input': '#CFC4C1',
+        demo: {
+          DEFAULT: '#F2B53C',
+          ink: '#2B1A00'
+        },
         blood: {
           50: '#fff1f2',
           100: '#ffe4e6',

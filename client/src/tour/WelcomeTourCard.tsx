@@ -19,7 +19,7 @@ import {
   setTourStatus
 } from './storage';
 
-const WELCOME_DELAY_MS = 1500;
+const WELCOME_DELAY_MS = 900;
 
 function isDemoModeActive(pathname: string): boolean {
   if (pathname.startsWith('/demo')) return true;
@@ -146,7 +146,7 @@ export default function WelcomeTourCard() {
     <aside
       role="region"
       aria-label="Site tour invitation"
-      className="fixed z-[70] bottom-0 inset-x-0 sm:bottom-6 sm:right-6 sm:left-auto sm:w-[380px] bg-white border border-blood-200 shadow-2xl rounded-t-2xl sm:rounded-2xl p-4 sm:p-5 transition-opacity duration-200 motion-reduce:transition-none"
+      className="tour-card-enter fixed z-[70] bottom-0 inset-x-0 sm:bottom-6 sm:right-6 sm:left-auto sm:w-[390px] bg-white border border-blood-200 shadow-2xl rounded-t-2xl sm:rounded-2xl p-4 sm:p-5"
     >
       <div className="flex items-start gap-3">
         <div className="w-10 h-10 rounded-xl bg-blood-50 border border-blood-200 flex items-center justify-center shrink-0">
@@ -154,14 +154,20 @@ export default function WelcomeTourCard() {
         </div>
         <div className="flex-1 min-w-0">
           <div className="flex items-start justify-between gap-2">
-            <h2 className="text-base font-bold text-slate-900 leading-snug">
-              New to RaktSetu?
-            </h2>
+            <div>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 text-[11px] font-bold text-amber-900 mb-1">
+                <span className="w-1.5 h-1.5 rounded-full bg-amber-500 live-dot" aria-hidden="true" />
+                Need help? Try this
+              </span>
+              <h2 className="text-base font-bold text-slate-900 leading-snug">
+                New to RaktSetu?
+              </h2>
+            </div>
             <button
               type="button"
               onClick={handleMaybeLater}
               aria-label="Close tour prompt"
-              className="min-w-[44px] min-h-[44px] -mt-2 -mr-2 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+              className="min-w-[44px] min-h-[44px] -mt-2 -mr-2 inline-flex items-center justify-center rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100"
             >
               <X className="w-4 h-4" aria-hidden="true" />
             </button>
