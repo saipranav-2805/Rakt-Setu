@@ -128,7 +128,7 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
 
     const timer = window.setTimeout(() => {
       setRuntimeNeeded(true);
-    }, 1200);
+    }, 500);
 
     return () => {
       window.clearTimeout(timer);
