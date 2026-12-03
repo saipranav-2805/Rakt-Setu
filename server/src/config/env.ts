@@ -1,36 +1,17 @@
 import crypto from 'crypto';
 
-export type OtpProviderName = 'twilio_whatsapp' | 'meta_cloud' | 'console' | 'demo';
+export type OtpProviderName = 'console' | 'demo';
 
-export type NotifyProviderName =
-  | 'mock'
-  | 'twilio_whatsapp'
-  | 'twilio'
-  | 'whatsapp_cloud'
-  | 'meta_cloud'
-  | 'sms';
+export type NotifyProviderName = 'mock';
 
 export type CookieSameSite = 'none' | 'lax' | 'strict';
 
 const VALID_COOKIE_SAME_SITE: readonly CookieSameSite[] = ['none', 'lax', 'strict'];
 
-const VALID_OTP_PROVIDERS: readonly OtpProviderName[] = [
-  'twilio_whatsapp',
-  'meta_cloud',
-  'console',
-  'demo'
-];
+const VALID_OTP_PROVIDERS: readonly OtpProviderName[] = ['console', 'demo'];
 
-const VALID_NOTIFY_PROVIDERS: readonly NotifyProviderName[] = [
-  'mock',
-  'twilio_whatsapp',
-  'twilio',
-  'whatsapp_cloud',
-  'meta_cloud',
-  'sms'
-];
+const VALID_NOTIFY_PROVIDERS: readonly NotifyProviderName[] = ['mock'];
 
-const DEFAULT_TWILIO_WHATSAPP_FROM = 'whatsapp:+14155238886';
 const DEFAULT_OTP_TTL_SECONDS = 300;
 
 /**
@@ -67,10 +48,10 @@ function resolveSecret(
   return raw.length > 0 ? raw : ephemeralFallback;
 }
 
-export function resolveOtpProvider(nodeEnv = getNodeEnv()): OtpProviderName {
+export function resolveOtpProvider(): OtpProviderName {
   const raw = process.env.OTP_PROVIDER?.trim().toLowerCase();
   if (!raw) {
-    return isProdEnv(nodeEnv) ? 'twilio_whatsapp' : 'console';
+    return 'console';
   }
   if (!VALID_OTP_PROVIDERS.includes(raw as OtpProviderName)) {
     throw new Error(
@@ -169,18 +150,6 @@ export interface ValidatedEnv {
   readonly notifyProvider: NotifyProviderName;
   readonly allowRealSendToSeeded: boolean;
   readonly publicApiUrl: string;
-  readonly twilioAccountSid: string;
-  readonly twilioAuthToken: string;
-  readonly twilioWhatsappFrom: string;
-  readonly twilioSandboxJoinCode: string;
-  readonly twilioOtpContentSid: string;
-  readonly twilioSmsNumber: string;
-  readonly whatsappCloudApiUrl: string;
-  readonly whatsappPhoneNumberId: string;
-  readonly whatsappAccessToken: string;
-  readonly whatsappOtpTemplateName: string;
-  readonly whatsappWebhookVerifyToken: string;
-  readonly whatsappAppSecret: string;
   readonly demoEnabled: boolean;
   readonly demoMode: boolean;
   readonly demoWaveSeconds: number;
@@ -276,46 +245,6 @@ export const env: ValidatedEnv = {
   get publicApiUrl(): string {
     return process.env.PUBLIC_API_URL?.trim() || '';
   },
-  get twilioAccountSid(): string {
-    return process.env.TWILIO_ACCOUNT_SID?.trim() || '';
-  },
-  get twilioAuthToken(): string {
-    return process.env.TWILIO_AUTH_TOKEN?.trim() || '';
-  },
-  get twilioWhatsappFrom(): string {
-    return (
-      process.env.TWILIO_WHATSAPP_FROM?.trim() ||
-      process.env.TWILIO_WHATSAPP_NUMBER?.trim() ||
-      DEFAULT_TWILIO_WHATSAPP_FROM
-    );
-  },
-  get twilioSandboxJoinCode(): string {
-    return process.env.TWILIO_SANDBOX_JOIN_CODE?.trim() || '';
-  },
-  get twilioOtpContentSid(): string {
-    return process.env.TWILIO_OTP_CONTENT_SID?.trim() || '';
-  },
-  get twilioSmsNumber(): string {
-    return process.env.TWILIO_SMS_NUMBER?.trim() || '';
-  },
-  get whatsappCloudApiUrl(): string {
-    return process.env.WHATSAPP_CLOUD_API_URL?.trim() || 'https://graph.facebook.com/v20.0';
-  },
-  get whatsappPhoneNumberId(): string {
-    return process.env.WHATSAPP_PHONE_NUMBER_ID?.trim() || '';
-  },
-  get whatsappAccessToken(): string {
-    return process.env.WHATSAPP_ACCESS_TOKEN?.trim() || '';
-  },
-  get whatsappOtpTemplateName(): string {
-    return process.env.WHATSAPP_OTP_TEMPLATE_NAME?.trim() || 'otp_verification';
-  },
-  get whatsappWebhookVerifyToken(): string {
-    return process.env.WHATSAPP_WEBHOOK_VERIFY_TOKEN?.trim() || '';
-  },
-  get whatsappAppSecret(): string {
-    return process.env.WHATSAPP_APP_SECRET?.trim() || '';
-  },
   get demoEnabled(): boolean {
     return (
       process.env.DEMO_ENABLED?.trim().toLowerCase() === 'true' ||
@@ -352,7 +281,7 @@ export function getEnv(): ValidatedEnv {
  */
 export function validateEnv(): ValidatedEnv {
   const nodeEnv = getNodeEnv();
-  const provider = resolveOtpProvider(nodeEnv);
+  resolveOtpProvider();
   resolveOtpTtlSeconds();
   resolveNotifyProvider();
   resolveCookieSameSite(nodeEnv);
@@ -360,10 +289,6 @@ export function validateEnv(): ValidatedEnv {
 
   if (isProdEnv(nodeEnv)) {
     const errors: string[] = [];
-
-    if (provider === 'console') {
-      errors.push('OTP_PROVIDER="console" is forbidden when NODE_ENV=production');
-    }
 
     for (const key of ['OTP_HMAC_SECRET', 'JWT_ACCESS_SECRET', 'JWT_REFRESH_SECRET'] as const) {
       const value = process.env[key]?.trim() || '';
@@ -386,10 +311,5 @@ export function validateEnv(): ValidatedEnv {
 
 export const OTP_TTL_SECONDS = resolveOtpTtlSeconds();
 export const OTP_PROVIDER = resolveOtpProvider();
-export const TWILIO_WHATSAPP_FROM =
-  process.env.TWILIO_WHATSAPP_FROM?.trim() ||
-  process.env.TWILIO_WHATSAPP_NUMBER?.trim() ||
-  DEFAULT_TWILIO_WHATSAPP_FROM;
-export const TWILIO_SANDBOX_JOIN_CODE = process.env.TWILIO_SANDBOX_JOIN_CODE?.trim() || '';
 export const DEMO_ENABLED = env.demoEnabled;
 export const DEMO_MODE = env.demoEnabled;

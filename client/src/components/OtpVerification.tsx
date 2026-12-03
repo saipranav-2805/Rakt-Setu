@@ -1,13 +1,9 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import {
   AlertTriangle,
-  Check,
   CheckCircle2,
   Clock,
-  Copy,
-  ExternalLink,
   Lock,
-  MessageCircle,
   RefreshCw,
   ShieldCheck,
   Smartphone,
@@ -44,7 +40,6 @@ export interface OtpVerificationProps {
 }
 
 type ErrorKind =
-  | 'sandbox'
   | 'cooldown'
   | 'rate_limit'
   | 'locked'
@@ -91,7 +86,6 @@ export default function OtpVerification({
   const [cooldown, setCooldown] = useState(0);
   const [lockSeconds, setLockSeconds] = useState(0);
   const [alert, setAlert] = useState<OtpAlertState | null>(null);
-  const [copiedJoin, setCopiedJoin] = useState(false);
 
   const inputRefs = useRef<Array<HTMLInputElement | null>>([]);
   const phoneInputId = useId();
@@ -133,17 +127,6 @@ export default function OtpVerification({
   }, [lockSeconds]);
 
   const code = digits.join('');
-  const isTwilioSandbox = config?.otpChannel === 'twilio_whatsapp';
-  const sandboxHint = config?.sandboxJoinHint;
-  const joinCode = sandboxHint?.joinCode || '';
-  const sandboxNumber = sandboxHint?.number || '+1 415 523 8886';
-  const whatsappUrl =
-    sandboxHint?.whatsappUrl ||
-    (joinCode
-      ? `https://wa.me/${sandboxNumber.replace(/\D/g, '')}?text=${encodeURIComponent(
-          `join ${joinCode}`
-        )}`
-      : `https://wa.me/${sandboxNumber.replace(/\D/g, '')}`);
 
   const handlePhoneInput = (nextPhone: string) => {
     onPhoneChange(nextPhone);
@@ -158,29 +141,8 @@ export default function OtpVerification({
     }
   };
 
-  const handleCopyJoinCommand = async () => {
-    if (!joinCode) return;
-    try {
-      await navigator.clipboard.writeText(`join ${joinCode}`);
-      setCopiedJoin(true);
-      window.setTimeout(() => setCopiedJoin(false), 2000);
-    } catch {
-      // Clipboard may be unavailable in restricted contexts
-    }
-  };
-
   const applyApiError = (err: ApiError) => {
     const codeStr = err.code;
-    if (codeStr === 'SANDBOX_NOT_JOINED' || codeStr === 'SESSION_EXPIRED') {
-      setAlert({
-        kind: 'sandbox',
-        message:
-          err.message ||
-          'WhatsApp sandbox session is not active. Send the join message on WhatsApp first, then try again.',
-      });
-      return;
-    }
-
     if (codeStr === 'OTP_LOCKED') {
       if (typeof err.retryAfterSeconds === 'number' && err.retryAfterSeconds > 0) {
         setLockSeconds(err.retryAfterSeconds);
@@ -425,88 +387,16 @@ export default function OtpVerification({
     );
   }
 
-  const sandboxHighlighted = alert?.kind === 'sandbox';
   const sendLabel = sending
     ? 'Sending...'
     : cooldown > 0
     ? `Resend in ${cooldown}s`
     : otpSent
     ? 'Resend code'
-    : isTwilioSandbox
-    ? "I've joined, send code"
     : 'Send verification code';
 
   return (
     <div className="space-y-4">
-      {/* Twilio WhatsApp Sandbox onboarding card */}
-      {isTwilioSandbox && (
-        <div
-          className={`rounded-2xl border p-3.5 sm:p-4 transition-all ${
-            sandboxHighlighted
-              ? 'bg-amber-50 border-amber-400 ring-2 ring-amber-300 shadow-sm'
-              : 'bg-emerald-50/70 border-emerald-200'
-          }`}
-        >
-          <div className="flex items-start gap-3">
-            <div className="w-9 h-9 bg-[#25D366] rounded-xl flex items-center justify-center flex-shrink-0 text-white shadow-sm">
-              <MessageCircle className="w-5 h-5" aria-hidden="true" />
-            </div>
-            <div className="flex-1 min-w-0 space-y-2.5">
-              <div>
-                <div className="text-xs font-black uppercase tracking-wide text-emerald-900">
-                  WhatsApp Sandbox Activation
-                </div>
-                <p className="text-xs text-slate-700 leading-relaxed mt-1 break-words">
-                  To receive your code on WhatsApp, first message{' '}
-                  <code className="bg-white border border-emerald-300 text-emerald-900 font-bold px-1.5 py-0.5 rounded">
-                    join {joinCode || '<code>'}
-                  </code>{' '}
-                  to <strong className="text-slate-900">{sandboxNumber}</strong> (sandbox). This is
-                  a free development channel.
-                </p>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <a
-                  href={whatsappUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={`inline-flex items-center space-x-1.5 font-bold text-xs px-3.5 py-2 rounded-xl shadow-sm transition-colors ${
-                    sandboxHighlighted
-                      ? 'bg-[#1db954] hover:bg-[#17a34a] text-white ring-2 ring-amber-400'
-                      : 'bg-[#25D366] hover:bg-[#1db954] text-white'
-                  }`}
-                >
-                  <MessageCircle className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Open WhatsApp Sandbox</span>
-                  <ExternalLink className="w-3 h-3" aria-hidden="true" />
-                </a>
-
-                {joinCode && (
-                  <button
-                    type="button"
-                    onClick={handleCopyJoinCommand}
-                    className="inline-flex items-center space-x-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 font-semibold text-xs px-3 py-2 rounded-xl"
-                  >
-                    {copiedJoin ? (
-                      <>
-                        <Check className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
-                        <span>Copied!</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span>Copy "join {joinCode}"</span>
-                      </>
-                    )}
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* Channel helper note for console/demo */}
       {config?.otpChannel === 'console' && (
         <div className="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs text-slate-600 flex items-center space-x-2">
@@ -690,19 +580,6 @@ export default function OtpVerification({
               </div>
             )}
 
-            {alert.kind === 'sandbox' && (
-              <div className="pt-1">
-                <a
-                  href={whatsappUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center space-x-1 font-bold text-emerald-800 underline underline-offset-2 hover:text-emerald-950"
-                >
-                  <span>Join WhatsApp Sandbox now</span>
-                  <ExternalLink className="w-3 h-3" />
-                </a>
-              </div>
-            )}
           </div>
         </div>
       )}

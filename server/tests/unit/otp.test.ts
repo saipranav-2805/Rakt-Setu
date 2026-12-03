@@ -114,7 +114,7 @@ describe('Unit: Cryptographic OTP Generation & HMAC Verification', () => {
     expect(verifyOtpHash(phone, 'login', code, 'short', secret)).toBe(false);
   });
 
-  it('defaults OTP_TTL_SECONDS to 300 and blocks ConsoleOtpProvider / weak env in production', () => {
+  it('defaults OTP_TTL_SECONDS to 300 and allows console OTP in production when configured', () => {
     expect(OTP_TTL_SECONDS).toBe(300);
     expect(env.otpTtlSeconds).toBe(300);
 
@@ -123,8 +123,8 @@ describe('Unit: Cryptographic OTP Generation & HMAC Verification', () => {
     try {
       process.env.NODE_ENV = 'production';
       process.env.OTP_PROVIDER = 'console';
-      expect(() => new ConsoleOtpProvider()).toThrow(OtpDeliveryError);
-      expect(() => validateEnv()).toThrow(/console/i);
+      expect(() => new ConsoleOtpProvider()).not.toThrow();
+      expect(() => validateEnv()).toThrow(/OTP_HMAC_SECRET/i);
     } finally {
       process.env.NODE_ENV = prevNodeEnv;
       if (prevProvider === undefined) {

@@ -5,12 +5,7 @@ import {
   SendNotificationOptions
 } from './NotificationProvider.js';
 import { MockProvider } from './MockProvider.js';
-import { TwilioProvider } from './TwilioProvider.js';
-import { WhatsAppCloudProvider } from './WhatsAppCloudProvider.js';
-import { SmsProvider } from './SmsProvider.js';
 import { OtpSender } from './OtpSender.js';
-import { TwilioOtpProvider, formatTwilioSandboxDisplay } from './twilio.provider.js';
-import { MetaCloudOtpProvider } from './metaCloud.provider.js';
 import { ConsoleOtpProvider } from './console.provider.js';
 import { DemoOtpProvider } from './demo.provider.js';
 
@@ -20,13 +15,8 @@ export type {
   SendNotificationOptions
 } from './NotificationProvider.js';
 export { MockProvider } from './MockProvider.js';
-export { TwilioProvider } from './TwilioProvider.js';
-export { WhatsAppCloudProvider } from './WhatsAppCloudProvider.js';
-export { SmsProvider } from './SmsProvider.js';
 export { OtpSender, OtpDeliveryError } from './OtpSender.js';
 export type { OtpDeliveryErrorCode, OtpPurpose, OtpSendContext, OtpSendResult } from './OtpSender.js';
-export { TwilioOtpProvider } from './twilio.provider.js';
-export { MetaCloudOtpProvider } from './metaCloud.provider.js';
 export { ConsoleOtpProvider } from './console.provider.js';
 export { DemoOtpProvider } from './demo.provider.js';
 
@@ -63,27 +53,12 @@ export interface ResolvedDonorProvider {
   reason?: string;
 }
 
-function createNotificationProvider(providerName: NotifyProviderName): INotificationProvider {
-  switch (providerName) {
-    case 'twilio_whatsapp':
-    case 'twilio':
-      return new TwilioProvider();
-    case 'whatsapp_cloud':
-    case 'meta_cloud':
-      return new WhatsAppCloudProvider();
-    case 'sms':
-      return new SmsProvider();
-    case 'mock':
-    default:
-      return new MockProvider();
-  }
+function createNotificationProvider(_providerName: NotifyProviderName): INotificationProvider {
+  return new MockProvider();
 }
 
 function inferProviderName(provider: INotificationProvider): string {
   if (provider instanceof MockProvider) return 'mock';
-  if (provider instanceof TwilioProvider) return 'twilio_whatsapp';
-  if (provider instanceof WhatsAppCloudProvider) return 'whatsapp_cloud';
-  if (provider instanceof SmsProvider) return 'sms';
 
   const named = provider as INotificationProvider & { name?: unknown; providerName?: unknown };
   if (typeof named.name === 'string' && named.name.trim()) return named.name.trim();
@@ -257,10 +232,6 @@ export async function sendAlertWithProvider(
 
 function createOtpSender(providerName: OtpProviderName): OtpSender {
   switch (providerName) {
-    case 'twilio_whatsapp':
-      return new TwilioOtpProvider();
-    case 'meta_cloud':
-      return new MetaCloudOtpProvider();
     case 'demo':
       return new DemoOtpProvider();
     case 'console':
@@ -291,19 +262,13 @@ export function setOtpSender(sender: OtpSender | null): void {
   }
 }
 
-export interface SandboxJoinHint {
-  number: string;
-  joinCode: string;
-  whatsappUrl: string;
-}
-
 export interface PublicOtpConfig {
   otpChannel: OtpProviderName;
-  sandboxJoinHint: SandboxJoinHint | null;
+  sandboxJoinHint: null;
   demoEnabled: boolean;
 }
 
-const VALID_CHANNELS = new Set<string>(['twilio_whatsapp', 'meta_cloud', 'console', 'demo']);
+const VALID_CHANNELS = new Set<string>(['console', 'demo']);
 
 /**
  * Public, secret-free OTP channel configuration exposed to the client via
@@ -315,26 +280,9 @@ export function getPublicOtpConfig(): PublicOtpConfig {
       ? (customOtpSender.name as OtpProviderName)
       : env.otpProvider;
 
-  let sandboxJoinHint: SandboxJoinHint | null = null;
-  if (otpChannel === 'twilio_whatsapp') {
-    const rawNumber = env.twilioWhatsappFrom.replace(/^whatsapp:/i, '').trim() || '+14155238886';
-    const displayNumber = formatTwilioSandboxDisplay(rawNumber);
-    const digits = rawNumber.replace(/\D/g, '') || '14155238886';
-    const joinCode = env.twilioSandboxJoinCode;
-    const whatsappUrl = joinCode
-      ? `https://wa.me/${digits}?text=${encodeURIComponent(`join ${joinCode}`)}`
-      : `https://wa.me/${digits}`;
-
-    sandboxJoinHint = {
-      number: displayNumber,
-      joinCode,
-      whatsappUrl
-    };
-  }
-
   return {
     otpChannel,
-    sandboxJoinHint,
+    sandboxJoinHint: null,
     demoEnabled: env.demoMode
   };
 }

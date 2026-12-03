@@ -4,17 +4,11 @@ import axios, { AxiosResponse, InternalAxiosRequestConfig } from 'axios';
 export const API_ORIGIN = import.meta.env.VITE_API_URL?.replace(/\/$/, '') || '';
 export const API_BASE = API_ORIGIN ? `${API_ORIGIN}/api/v1` : '/api/v1';
 
-export type OtpChannel = 'twilio_whatsapp' | 'meta_cloud' | 'console' | 'demo';
-
-export interface SandboxJoinHint {
-  number: string;
-  joinCode: string;
-  whatsappUrl: string;
-}
+export type OtpChannel = 'console' | 'demo';
 
 export interface PublicOtpConfig {
   otpChannel: OtpChannel;
-  sandboxJoinHint: SandboxJoinHint | null;
+  sandboxJoinHint: null;
   demoEnabled: boolean;
 }
 

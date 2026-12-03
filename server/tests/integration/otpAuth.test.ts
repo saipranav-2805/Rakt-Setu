@@ -91,40 +91,27 @@ describe('API Integration: Real OTP Auth & Public Config', () => {
       expect(serialized).not.toMatch(/SECRET|TOKEN|AUTH_TOKEN|HMAC|PASSWORD|ACCOUNT_SID/i);
     });
 
-    it('exposes sandboxJoinHint for twilio_whatsapp without leaking credentials', async () => {
+    it('exposes demo/console otpChannel with null sandboxJoinHint without leaking secrets', async () => {
       const prevProvider = process.env.OTP_PROVIDER;
-      const prevSid = process.env.TWILIO_ACCOUNT_SID;
-      const prevToken = process.env.TWILIO_AUTH_TOKEN;
-      const prevJoinCode = process.env.TWILIO_SANDBOX_JOIN_CODE;
+      const prevHmac = process.env.OTP_HMAC_SECRET;
 
       try {
-        process.env.OTP_PROVIDER = 'twilio_whatsapp';
-        process.env.TWILIO_ACCOUNT_SID = 'AC_test_secret_sid_1234567890';
-        process.env.TWILIO_AUTH_TOKEN = 'twilio_super_secret_auth_token';
-        process.env.TWILIO_SANDBOX_JOIN_CODE = 'silver-tiger';
+        process.env.OTP_PROVIDER = 'demo';
+        process.env.OTP_HMAC_SECRET = 'super_secret_hmac_key_at_least_32_characters';
         setOtpSender(null);
 
         const res = await request(app).get('/api/v1/config/public');
         expect(res.status).toBe(200);
-        expect(res.body.otpChannel).toBe('twilio_whatsapp');
-        expect(res.body.sandboxJoinHint).toEqual({
-          number: '+1 415 523 8886',
-          joinCode: 'silver-tiger',
-          whatsappUrl: 'https://wa.me/14155238886?text=join%20silver-tiger'
-        });
+        expect(res.body.otpChannel).toBe('demo');
+        expect(res.body.sandboxJoinHint).toBeNull();
 
         const serialized = JSON.stringify(res.body);
-        expect(serialized).not.toContain('AC_test_secret_sid_1234567890');
-        expect(serialized).not.toContain('twilio_super_secret_auth_token');
+        expect(serialized).not.toContain('super_secret_hmac_key_at_least_32_characters');
       } finally {
         if (prevProvider === undefined) delete process.env.OTP_PROVIDER;
         else process.env.OTP_PROVIDER = prevProvider;
-        if (prevSid === undefined) delete process.env.TWILIO_ACCOUNT_SID;
-        else process.env.TWILIO_ACCOUNT_SID = prevSid;
-        if (prevToken === undefined) delete process.env.TWILIO_AUTH_TOKEN;
-        else process.env.TWILIO_AUTH_TOKEN = prevToken;
-        if (prevJoinCode === undefined) delete process.env.TWILIO_SANDBOX_JOIN_CODE;
-        else process.env.TWILIO_SANDBOX_JOIN_CODE = prevJoinCode;
+        if (prevHmac === undefined) delete process.env.OTP_HMAC_SECRET;
+        else process.env.OTP_HMAC_SECRET = prevHmac;
       }
     });
   });
@@ -272,7 +259,7 @@ describe('API Integration: Real OTP Auth & Public Config', () => {
       expect(blocked.body.retryAfterSeconds).toBeGreaterThan(0);
     });
 
-    it('surfaces Twilio SANDBOX_NOT_JOINED cleanly without leaking user existence', async () => {
+    it('surfaces provider OtpDeliveryError cleanly without leaking user existence', async () => {
       await User.create({
         phone: existingSandboxPhone,
         name: 'Existing User',
@@ -280,17 +267,17 @@ describe('API Integration: Real OTP Auth & Public Config', () => {
         status: 'active'
       });
 
-      const sandboxErrorSender: OtpSender = {
-        name: 'twilio_whatsapp',
+      const failingSender: OtpSender = {
+        name: 'console',
         async send() {
           throw new OtpDeliveryError(
-            'SANDBOX_NOT_JOINED',
-            'Send join silver-tiger to +1 415 523 8886 first',
-            400
+            'DELIVERY_FAILED',
+            'OTP delivery service temporarily unavailable',
+            502
           );
         }
       };
-      setOtpSender(sandboxErrorSender);
+      setOtpSender(failingSender);
 
       const existingRes = await request(app)
         .post('/api/v1/auth/otp/send')
@@ -302,12 +289,12 @@ describe('API Integration: Real OTP Auth & Public Config', () => {
         .set('X-Forwarded-For', TEST_IP_GENERAL)
         .send({ phone: unknownSandboxPhone, purpose: 'login' });
 
-      expect(existingRes.status).toBe(400);
-      expect(unknownRes.status).toBe(400);
+      expect(existingRes.status).toBe(502);
+      expect(unknownRes.status).toBe(502);
       expect(existingRes.body).toEqual({
         success: false,
-        error: 'Send join silver-tiger to +1 415 523 8886 first',
-        code: 'SANDBOX_NOT_JOINED'
+        error: 'OTP delivery service temporarily unavailable',
+        code: 'DELIVERY_FAILED'
       });
       expect(unknownRes.body).toEqual(existingRes.body);
     });
