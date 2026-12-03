@@ -335,6 +335,7 @@ export const authAPI = {
       maskedPhone?: string;
       cooldownSeconds?: number;
       expiresInSeconds?: number;
+      demoOtp?: string;
     }>('/auth/otp/send', { phone, purpose }),
   verifyOtp: (payload: {
     phone: string;

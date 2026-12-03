@@ -81,6 +81,7 @@ export default function OtpVerification({
   const [digits, setDigits] = useState<string[]>(['', '', '', '', '', '']);
   const [otpSent, setOtpSent] = useState(false);
   const [maskedPhone, setMaskedPhone] = useState<string>('');
+  const [demoOtpHint, setDemoOtpHint] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [verifying, setVerifying] = useState(false);
   const [cooldown, setCooldown] = useState(0);
@@ -133,6 +134,7 @@ export default function OtpVerification({
     if (otpSent) {
       setOtpSent(false);
       setMaskedPhone('');
+      setDemoOtpHint(null);
       setDigits(['', '', '', '', '', '']);
     }
     setAlert(null);
@@ -221,6 +223,7 @@ export default function OtpVerification({
       if (res.data.success) {
         setOtpSent(true);
         setMaskedPhone(res.data.maskedPhone || trimmed);
+        setDemoOtpHint(res.data.demoOtp || null);
         setCooldown(res.data.cooldownSeconds ?? 30);
         setDigits(['', '', '', '', '', '']);
         window.setTimeout(() => {
@@ -398,10 +401,14 @@ export default function OtpVerification({
   return (
     <div className="space-y-4">
       {/* Channel helper note for console/demo */}
-      {config?.otpChannel === 'console' && (
-        <div className="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs text-slate-600 flex items-center space-x-2">
-          <Smartphone className="w-4 h-4 text-slate-600 flex-shrink-0" aria-hidden="true" />
-          <span>Development channel: verification codes are logged to the server console.</span>
+      {(config?.otpChannel === 'console' || config?.otpChannel === 'demo' || config?.demoEnabled) && (
+        <div className="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs text-slate-700 flex items-center space-x-2">
+          <Smartphone className="w-4 h-4 text-slate-700 flex-shrink-0" aria-hidden="true" />
+          <span>
+            {config?.demoEnabled || config?.otpChannel === 'demo'
+              ? 'Demo verification mode: your 6-digit OTP code appears right on screen after clicking Send.'
+              : 'Development channel: verification codes are logged to the server console.'}
+          </span>
         </div>
       )}
 
@@ -461,6 +468,34 @@ export default function OtpVerification({
               </span>
             )}
           </div>
+
+          {demoOtpHint && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="bg-amber-50 border border-amber-300 rounded-xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2"
+            >
+              <div className="text-xs text-[#2B1A00]">
+                <span className="font-bold">Demo Mode OTP:</span>{' '}
+                <code className="font-mono font-black text-sm tracking-widest bg-white border border-amber-300 px-2 py-0.5 rounded-md">
+                  {demoOtpHint}
+                </code>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const chars = demoOtpHint.replace(/\D/g, '').slice(0, 6).split('');
+                  if (chars.length === 6) {
+                    setDigits(chars);
+                    inputRefs.current[5]?.focus();
+                  }
+                }}
+                className="min-h-[44px] px-3.5 py-2 rounded-lg bg-[#F2B53C] hover:bg-[#e5a82e] text-[#2B1A00] font-bold text-xs shadow-sm"
+              >
+                Fill code
+              </button>
+            </div>
+          )}
 
           <div className="flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2">
             {digits.map((digit, index) => (

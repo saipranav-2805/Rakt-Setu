@@ -62,6 +62,7 @@ export interface SendOtpResult {
   cooldownSeconds: number;
   expiresInSeconds: number;
   providerMessageId?: string;
+  demoOtp?: string;
 }
 
 export interface VerifyOtpResult {
@@ -231,12 +232,17 @@ export async function sendOtpChallenge(
     }
   });
 
+  const exposeDemoOtp =
+    (env.demoEnabled || env.otpProvider === 'demo') &&
+    (sender.name === 'console' || sender.name === 'demo');
+
   return {
     phoneE164,
     maskedPhone,
     cooldownSeconds: OTP_RESEND_COOLDOWN_SECONDS,
     expiresInSeconds: ttlSeconds,
-    providerMessageId: deliveryResult.providerMessageId
+    providerMessageId: deliveryResult.providerMessageId,
+    ...(exposeDemoOtp ? { demoOtp: code } : {})
   };
 }
 

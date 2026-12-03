@@ -207,6 +207,7 @@ describe('API Integration: Real OTP Auth & Public Config', () => {
         .send({ phone: legacyDemoPhone, purpose: 'login' });
       expect(sendRes.status).toBe(200);
       expect(dispatchedOtps.get(legacyDemoPhone)?.code).toBe('739104');
+      expect(sendRes.body.demoOtp).toBeUndefined();
 
       const verifyRes = await request(app)
         .post('/api/v1/auth/otp/verify')
@@ -297,6 +298,30 @@ describe('API Integration: Real OTP Auth & Public Config', () => {
         code: 'DELIVERY_FAILED'
       });
       expect(unknownRes.body).toEqual(existingRes.body);
+    });
+
+    it('exposes demoOtp on /auth/otp/send when DEMO_ENABLED=true and console/demo sender is active', async () => {
+      const prevDemo = process.env.DEMO_ENABLED;
+      const demoPhone = '+919822100009';
+      try {
+        process.env.DEMO_ENABLED = 'true';
+        const res = await request(app)
+          .post('/api/v1/auth/otp/send')
+          .set('X-Forwarded-For', TEST_IP_GENERAL)
+          .send({ phone: demoPhone, purpose: 'login' });
+
+        expect(res.status).toBe(200);
+        expect(res.body.success).toBe(true);
+        expect(res.body.demoOtp).toMatch(/^\d{6}$/);
+        expect(res.body.demoOtp).toBe(dispatchedOtps.get(demoPhone)?.code);
+      } finally {
+        await Promise.all([
+          OtpChallenge.deleteMany({ phone: demoPhone }),
+          RateLimitBucket.deleteMany({ key: `otp:phone:${demoPhone}` })
+        ]);
+        if (prevDemo === undefined) delete process.env.DEMO_ENABLED;
+        else process.env.DEMO_ENABLED = prevDemo;
+      }
     });
   });
 });

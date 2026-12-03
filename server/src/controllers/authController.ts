@@ -140,7 +140,8 @@ export async function sendOtp(req: Request, res: Response, next: NextFunction): 
       message: 'Verification code dispatched successfully',
       maskedPhone: result.maskedPhone,
       cooldownSeconds: result.cooldownSeconds,
-      expiresInSeconds: result.expiresInSeconds
+      expiresInSeconds: result.expiresInSeconds,
+      ...(result.demoOtp ? { demoOtp: result.demoOtp } : {})
     });
   } catch (err) {
     if (err instanceof OtpServiceError) {

@@ -48,9 +48,21 @@ function resolveSecret(
   return raw.length > 0 ? raw : ephemeralFallback;
 }
 
+const LEGACY_REMOVED_OTP_PROVIDERS = new Set(['twilio_whatsapp', 'meta_cloud']);
+const LEGACY_REMOVED_NOTIFY_PROVIDERS = new Set([
+  'twilio_whatsapp',
+  'twilio',
+  'whatsapp_cloud',
+  'meta_cloud',
+  'sms'
+]);
+
 export function resolveOtpProvider(): OtpProviderName {
   const raw = process.env.OTP_PROVIDER?.trim().toLowerCase();
   if (!raw) {
+    return 'console';
+  }
+  if (LEGACY_REMOVED_OTP_PROVIDERS.has(raw)) {
     return 'console';
   }
   if (!VALID_OTP_PROVIDERS.includes(raw as OtpProviderName)) {
@@ -68,6 +80,9 @@ export function resolveNotifyProvider(): NotifyProviderName {
     ''
   ).toLowerCase();
   if (!raw) {
+    return 'mock';
+  }
+  if (LEGACY_REMOVED_NOTIFY_PROVIDERS.has(raw)) {
     return 'mock';
   }
   if (!VALID_NOTIFY_PROVIDERS.includes(raw as NotifyProviderName)) {
