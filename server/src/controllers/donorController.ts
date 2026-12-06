@@ -23,7 +23,7 @@ export const registerDonorSchema = z.object({
   lastDonationAt: z.string().datetime().optional(),
   consent: z.object({
     contact: z.literal(true, { errorMap: () => ({ message: 'Consent to contact is required' }) }),
-    whatsapp: z.literal(true, { errorMap: () => ({ message: 'WhatsApp messaging consent is required' }) }),
+    whatsapp: z.literal(true, { errorMap: () => ({ message: 'Notification consent is required' }) }),
     version: z.string().trim().min(1, 'Consent version is required')
   })
 });

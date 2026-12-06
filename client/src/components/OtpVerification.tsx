@@ -72,7 +72,7 @@ export default function OtpVerification({
   verified = false,
   onResetVerification,
   verifyButtonLabel = 'Verify Code',
-  phoneLabel = 'WhatsApp Mobile Number',
+  phoneLabel = 'Mobile Number',
   disabled = false,
 }: OtpVerificationProps) {
   const [internalConfig, setInternalConfig] = useState<PublicOtpConfig | null>(null);
@@ -366,7 +366,7 @@ export default function OtpVerification({
             <CheckCircle2 className="w-5 h-5 text-white" aria-hidden="true" />
           </div>
           <div className="min-w-0">
-            <div className="text-sm font-black text-emerald-900">WhatsApp Number Verified</div>
+            <div className="text-sm font-black text-emerald-900">Mobile Number Verified</div>
             <div className="text-xs text-emerald-800 font-medium break-all">
               {maskedPhone || phone}
             </div>

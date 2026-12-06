@@ -82,7 +82,7 @@ export default function LoginPage({ publicConfig }: LoginPageProps) {
           Sign in to RaktSetu
         </h1>
         <p className="text-sm text-slate-500">
-          Verify your mobile number via WhatsApp OTP to manage requests or donor status
+          Verify your mobile number with a one-time code to manage requests or donor status
         </p>
       </div>
 

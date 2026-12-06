@@ -143,7 +143,7 @@ export default function CreateRequestPage({ publicConfig }: CreateRequestPagePro
           <span>Emergency Blood Request</span>
         </div>
         <h1 className="text-2xl sm:text-3xl font-black text-slate-800 tracking-tight">Raise an Emergency Request</h1>
-        <p className="text-slate-500 text-sm mt-1">Donors will be notified by wave radius across WhatsApp</p>
+        <p className="text-slate-500 text-sm mt-1">Donors are alerted in waves by distance (simulated in this demo)</p>
       </div>
 
       <div
@@ -344,7 +344,7 @@ export default function CreateRequestPage({ publicConfig }: CreateRequestPagePro
               <div className="bg-amber-50 border border-amber-200 rounded-xl p-4">
                 <div className="flex items-center space-x-2 mb-2">
                   <AlertTriangle className="w-4 h-4 text-amber-700" aria-hidden="true" />
-                  <span className="text-xs font-bold text-amber-900 uppercase tracking-wide">WhatsApp Message Preview</span>
+                  <span className="text-xs font-bold text-amber-900 uppercase tracking-wide">Alert Message Preview</span>
                 </div>
                 <p className="text-xs text-amber-950 font-mono bg-white/80 p-3 rounded-lg border border-amber-100 leading-relaxed break-words">
                   "{messagePreview}"
@@ -417,7 +417,7 @@ export default function CreateRequestPage({ publicConfig }: CreateRequestPagePro
                   clearAuthSession();
                   setOtpVerified(false);
                 }}
-                phoneLabel="Your Mobile Number (WhatsApp)"
+                phoneLabel="Your Mobile Number"
                 verifyButtonLabel="Verify Number"
               />
 

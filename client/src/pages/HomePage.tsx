@@ -201,7 +201,7 @@ export default function HomePage({ publicConfig }: HomePageProps) {
               Find nearby blood donors, fast.
             </h1>
             <p className="hidden sm:block text-base lg:text-[20px] leading-relaxed text-white/95 max-w-xl">
-              Pick the patient&apos;s blood group. We alert eligible, verified donors on WhatsApp, starting close to the hospital and widening until the request is filled.
+              Pick the patient&apos;s blood group. We alert eligible, verified donors, starting close to the hospital and widening until the request is filled.
             </p>
 
             {/* 3-step numbered list: compact single line on very small phones, 3 rows on sm+ */}
@@ -441,7 +441,7 @@ export default function HomePage({ publicConfig }: HomePageProps) {
                   Registered real donors
                 </div>
                 <p className="text-sm sm:text-[15px] text-[#4B5563] leading-snug">
-                  Verified with a WhatsApp code
+                  Verified with a one-time code
                 </p>
               </div>
             </div>

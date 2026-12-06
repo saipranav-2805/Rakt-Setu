@@ -209,7 +209,7 @@ function Footer({ extraBottomPadding }: { extraBottomPadding: boolean }) {
             <ul className="text-sm text-slate-200 space-y-1.5">
               <li>MongoDB 2dsphere ($geoNear) · Atomic Updates</li>
               <li>In-Process Wave Scheduler &amp; Boot Reconciliation</li>
-              <li>HMAC-SHA256 WhatsApp OTP + Signed Webhooks</li>
+              <li>HMAC-SHA256 OTP · TTL Rate Limiting</li>
               <li>Hash-Chained Audit Log · Server-Sent Events</li>
             </ul>
           </div>
