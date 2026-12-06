@@ -27,7 +27,7 @@ export type NotificationResponse = 'ACCEPTED' | 'DECLINED' | null;
 
 export type AcceptanceStatus = 'ACCEPTED' | 'WAITLISTED' | 'WITHDRAWN' | 'DONATED' | 'NO_SHOW';
 
-export type NotificationChannel = 'whatsapp' | 'sms';
+export type NotificationChannel = 'whatsapp' | 'sms' | 'email';
 
 export interface GeoPoint {
   type: 'Point';

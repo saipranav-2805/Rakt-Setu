@@ -44,6 +44,7 @@ function serializeUser(user: IUser) {
   return {
     id: user._id,
     phone: user.phone,
+    ...(user.email ? { email: user.email } : {}),
     name: user.name,
     role: user.role,
     status: user.status
@@ -99,7 +100,8 @@ const normalizedPhoneSchema = z
 
 export const sendOtpSchema = z.object({
   phone: normalizedPhoneSchema,
-  purpose: z.enum(['login', 'register']).optional().default('login')
+  purpose: z.enum(['login', 'register']).optional().default('login'),
+  email: z.string().trim().toLowerCase().email().max(254).optional()
 });
 
 export const verifyOtpSchema = z.object({
@@ -124,14 +126,15 @@ function respondOtpError(res: Response, err: OtpServiceError): void {
 }
 
 export async function sendOtp(req: Request, res: Response, next: NextFunction): Promise<void> {
-  const { phone, purpose } = req.body as z.infer<typeof sendOtpSchema>;
+  const { phone, purpose, email } = req.body as z.infer<typeof sendOtpSchema>;
 
   try {
-    const result = await sendOtpChallenge(phone, purpose);
+    const result = await sendOtpChallenge(phone, purpose, email);
     res.status(200).json({
       success: true,
       message: 'Verification code dispatched successfully',
       maskedPhone: result.maskedPhone,
+      ...(result.maskedEmail ? { maskedEmail: result.maskedEmail } : {}),
       cooldownSeconds: result.cooldownSeconds,
       expiresInSeconds: result.expiresInSeconds,
       ...(result.demoOtp ? { demoOtp: result.demoOtp } : {})
@@ -155,6 +158,7 @@ export async function verifyOtp(req: Request, res: Response, next: NextFunction)
     if (!user) {
       user = await User.create({
         phone: verified.phoneE164,
+        ...(verified.email ? { email: verified.email } : {}),
         name: name || 'Anonymous User',
         role: role || 'requester',
         phoneVerifiedAt: new Date(),
@@ -171,6 +175,9 @@ export async function verifyOtp(req: Request, res: Response, next: NextFunction)
         return;
       }
       user.phoneVerifiedAt = new Date();
+      if (verified.email && !user.email) {
+        user.email = verified.email;
+      }
       if (name && (!user.name || user.name === 'Anonymous User')) {
         user.name = name;
       }

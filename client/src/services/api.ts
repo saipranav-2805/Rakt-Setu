@@ -4,7 +4,7 @@ import axios, { AxiosResponse, InternalAxiosRequestConfig } from 'axios';
 export const API_ORIGIN = import.meta.env.VITE_API_URL?.replace(/\/$/, '') || '';
 export const API_BASE = API_ORIGIN ? `${API_ORIGIN}/api/v1` : '/api/v1';
 
-export type OtpChannel = 'console' | 'demo';
+export type OtpChannel = 'console' | 'demo' | 'email';
 
 export interface PublicOtpConfig {
   otpChannel: OtpChannel;
@@ -328,15 +328,16 @@ export const statsAPI = {
 };
 
 export const authAPI = {
-  sendOtp: (phone: string, purpose: 'login' | 'register' = 'login') =>
+  sendOtp: (phone: string, purpose: 'login' | 'register' = 'login', email?: string) =>
     api.post<{
       success: boolean;
       message: string;
       maskedPhone?: string;
+      maskedEmail?: string;
       cooldownSeconds?: number;
       expiresInSeconds?: number;
       demoOtp?: string;
-    }>('/auth/otp/send', { phone, purpose }),
+    }>('/auth/otp/send', { phone, purpose, ...(email ? { email } : {}) }),
   verifyOtp: (payload: {
     phone: string;
     code: string;

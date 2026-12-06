@@ -5,6 +5,7 @@ export type OtpPurpose = 'login' | 'register';
 export interface IOtpChallenge extends Document {
   phone: string;
   purpose: OtpPurpose;
+  email?: string;
   codeHash: string | null;
   attempts: number;
   lockedUntil: Date | null;
@@ -27,6 +28,11 @@ const OtpChallengeSchema = new Schema<IOtpChallenge>(
       type: String,
       enum: ['login', 'register'],
       required: true
+    },
+    email: {
+      type: String,
+      trim: true,
+      lowercase: true
     },
     codeHash: {
       type: String,

@@ -4,11 +4,14 @@ export type OtpDeliveryErrorCode =
   | 'SANDBOX_NOT_JOINED'
   | 'SESSION_EXPIRED'
   | 'PROVIDER_UNCONFIGURED'
+  | 'EMAIL_REQUIRED'
   | 'DELIVERY_FAILED';
 
 export interface OtpSendContext {
   purpose: OtpPurpose;
   isDemoSession?: boolean;
+  /** Destination address for the email channel; other channels ignore it. */
+  email?: string;
 }
 
 export interface OtpSendResult {

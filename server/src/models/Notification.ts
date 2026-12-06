@@ -38,7 +38,7 @@ const NotificationSchema = new Schema<INotification>(
     },
     channel: {
       type: String,
-      enum: ['whatsapp', 'sms'],
+      enum: ['whatsapp', 'sms', 'email'],
       default: 'whatsapp'
     },
     providerMessageId: {

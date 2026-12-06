@@ -3,6 +3,7 @@ import { UserRole, UserStatus } from '../types/index.js';
 
 export interface IUser extends Document {
   phone: string;
+  email?: string;
   role: UserRole;
   name: string;
   phoneVerifiedAt?: Date;
@@ -23,6 +24,13 @@ const UserSchema = new Schema<IUser>(
       unique: true,
       index: true,
       trim: true
+    },
+    email: {
+      type: String,
+      trim: true,
+      lowercase: true,
+      unique: true,
+      sparse: true
     },
     role: {
       type: String,

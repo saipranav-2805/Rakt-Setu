@@ -8,6 +8,7 @@ import { MockProvider } from './MockProvider.js';
 import { OtpSender } from './OtpSender.js';
 import { ConsoleOtpProvider } from './console.provider.js';
 import { DemoOtpProvider } from './demo.provider.js';
+import { EmailOtpProvider } from './email.provider.js';
 
 export type {
   INotificationProvider,
@@ -233,6 +234,8 @@ function createOtpSender(providerName: OtpProviderName): OtpSender {
   switch (providerName) {
     case 'demo':
       return new DemoOtpProvider();
+    case 'email':
+      return new EmailOtpProvider();
     case 'console':
     default:
       return new ConsoleOtpProvider();
@@ -267,7 +270,7 @@ export interface PublicOtpConfig {
   demoEnabled: boolean;
 }
 
-const VALID_CHANNELS = new Set<string>(['console', 'demo']);
+const VALID_CHANNELS = new Set<string>(['console', 'demo', 'email']);
 
 /**
  * Public, secret-free OTP channel configuration exposed to the client via

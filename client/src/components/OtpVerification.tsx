@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   Clock,
   Lock,
+  Mail,
   RefreshCw,
   ShieldCheck,
   Smartphone,
@@ -81,6 +82,9 @@ export default function OtpVerification({
   const [digits, setDigits] = useState<string[]>(['', '', '', '', '', '']);
   const [otpSent, setOtpSent] = useState(false);
   const [maskedPhone, setMaskedPhone] = useState<string>('');
+  const [email, setEmail] = useState('');
+  const emailInputId = useId();
+  const usesEmail = config?.otpChannel === 'email';
   const [demoOtpHint, setDemoOtpHint] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [verifying, setVerifying] = useState(false);
@@ -219,10 +223,10 @@ export default function OtpVerification({
     setAlert(null);
 
     try {
-      const res = await authAPI.sendOtp(trimmed, purpose);
+      const res = await authAPI.sendOtp(trimmed, purpose, usesEmail ? email.trim() || undefined : undefined);
       if (res.data.success) {
         setOtpSent(true);
-        setMaskedPhone(res.data.maskedPhone || trimmed);
+        setMaskedPhone(res.data.maskedEmail || res.data.maskedPhone || trimmed);
         setDemoOtpHint(res.data.demoOtp || null);
         setCooldown(res.data.cooldownSeconds ?? 30);
         setDigits(['', '', '', '', '', '']);
@@ -366,7 +370,7 @@ export default function OtpVerification({
             <CheckCircle2 className="w-5 h-5 text-white" aria-hidden="true" />
           </div>
           <div className="min-w-0">
-            <div className="text-sm font-black text-emerald-900">Mobile Number Verified</div>
+            <div className="text-sm font-black text-emerald-900">{usesEmail ? 'Email Verified' : 'Mobile Number Verified'}</div>
             <div className="text-xs text-emerald-800 font-medium break-all">
               {maskedPhone || phone}
             </div>
@@ -412,6 +416,16 @@ export default function OtpVerification({
         </div>
       )}
 
+      {usesEmail && (
+        <div className="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs text-slate-700 flex items-start space-x-2">
+          <Mail className="w-4 h-4 text-slate-700 flex-shrink-0 mt-0.5" aria-hidden="true" />
+          <span>
+            Your 6-digit code is sent by email. Returning users get it at the address on their account; new users enter an
+            email below. Your phone number is kept as a contact number and is not verified by SMS.
+          </span>
+        </div>
+      )}
+
       {/* Phone input + Send CTA */}
       <div>
         <label
@@ -449,6 +463,30 @@ export default function OtpVerification({
           </button>
         </div>
       </div>
+
+      {usesEmail && (
+        <div>
+          <label
+            htmlFor={emailInputId}
+            className="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1.5"
+          >
+            Email (new accounts only)
+          </label>
+          <input
+            id={emailInputId}
+            type="email"
+            autoComplete="email"
+            value={email}
+            onChange={(e) => {
+              setEmail(e.target.value);
+              setAlert(null);
+            }}
+            placeholder="you@example.com"
+            disabled={disabled || sending || verifying}
+            className="w-full border border-slate-300 rounded-xl px-4 py-3 text-sm font-medium text-slate-800 focus:ring-2 focus:ring-blood-600 bg-white disabled:bg-slate-100"
+          />
+        </div>
+      )}
 
       {/* 6-box OTP entry */}
       {otpSent && (

@@ -19,6 +19,7 @@ import { acceptRequestForDonor } from '../services/acceptance/acceptService.js';
 import { verifyRespondToken } from '../services/acceptance/respondToken.js';
 import { TERMINAL_STATES } from '../constants/requestStates.js';
 import { env } from '../config/env.js';
+import { emailRequesterUpdate } from '../services/email/notify.js';
 import { logger } from '../utils/logger.js';
 
 const generateRequestCodeSuffix = customAlphabet('0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ', 6);
@@ -146,6 +147,15 @@ export async function createEmergencyRequest(
       type: 'REQUEST_CREATED',
       payload: { code, unitsNeeded: body.unitsNeeded, bloodGroup: body.patient.bloodGroup }
     });
+
+    if ((user as { email?: string }).email) {
+      void emailRequesterUpdate({
+        to: (user as { email?: string }).email as string,
+        requestCode: code,
+        headline: 'Your blood request is live',
+        detail: `We are alerting nearby ${body.patient.bloodGroup}-compatible donors for ${body.unitsNeeded} unit(s) at ${body.hospital.name}.`
+      });
+    }
 
     if (runWorkerInApi) {
       // Trigger Wave 1 escalation immediately when API hosts the in-process worker
