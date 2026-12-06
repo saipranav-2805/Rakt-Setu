@@ -4,9 +4,14 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'Helvetica', 'Arial', 'sans-serif']
+        display: ['"Bricolage Grotesque"', 'Instrument Sans', 'system-ui', 'sans-serif'],
+        sans: ['"Instrument Sans"', 'Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'Helvetica', 'Arial', 'sans-serif']
       },
       colors: {
+        night: { DEFAULT: '#0D1B2A', 2: '#14263A', line: '#27405C' },
+        plasma: { DEFAULT: '#F4C15D', deep: '#8A5A00' },
+        haem: { DEFAULT: '#E0243C', deep: '#B01428' },
+        saline: '#F4F7F9',
         crimson: {
           DEFAULT: '#8A1F3D',
           dark: '#5E1230',

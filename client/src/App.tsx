@@ -69,7 +69,7 @@ function Header() {
   };
 
   return (
-    <header className="bg-[#8A1F3D] border-b border-[#5E1230] text-white sticky top-0 z-50 shadow-md">
+    <header className="bg-night border-b border-night-line text-white sticky top-0 z-50">
       <div className="max-w-[1160px] mx-auto px-4">
         <div className="flex items-center justify-between h-[60px] md:h-[72px] gap-2">
           {/* Logo */}
@@ -131,7 +131,7 @@ function Header() {
 
             <Link
               to="/register-donor"
-              className="hidden md:inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl text-base font-bold border-2 border-white/85 text-white hover:bg-white hover:text-[#8A1F3D] whitespace-nowrap focus-visible:outline-white"
+              className="hidden md:inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl text-base font-bold border-2 border-white/85 text-white hover:bg-white hover:text-night whitespace-nowrap focus-visible:outline-white"
             >
               <Users className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
               <span>Become a donor</span>
@@ -155,7 +155,7 @@ function Footer({ extraBottomPadding }: { extraBottomPadding: boolean }) {
   const { restart } = useSiteTour();
   return (
     <footer
-      className={`bg-[#1B1F2A] border-t border-slate-800 ${
+      className={`bg-night border-t border-night-line ${
         extraBottomPadding ? 'pb-[calc(112px+env(safe-area-inset-bottom))] md:pb-0' : ''
       }`}
     >
@@ -173,7 +173,7 @@ function Footer({ extraBottomPadding }: { extraBottomPadding: boolean }) {
           <div>
             <h4 className="text-xs font-bold text-slate-200 uppercase tracking-wider mb-2">Compliance &amp; Links</h4>
             <ul className="text-sm text-slate-200 space-y-1">
-              <li>DPDP Act 2023 — Data Privacy</li>
+              <li>Delete-my-data supported (DPDP Act 2023 principles)</li>
               <li>NBTC Voluntary Donation Guidelines</li>
               <li>Donor cooldown: 90-day (M) / 120-day (F)</li>
               <li>
