@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,500..800&family=Instrument+Sans:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500..700&family=Instrument+Sans:wght@400;500;600;700&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -183,16 +183,16 @@ button, a, input, select, textarea {
 }
 
 
-/* Headline face: Bricolage Grotesque, condensed width for large sizes */
+/* Headline face: Fraunces at display optical size */
 .font-display {
-  font-variation-settings: 'wdth' 85, 'opsz' 96;
-  letter-spacing: -0.02em;
+  font-variation-settings: 'opsz' 144;
+  letter-spacing: -0.025em;
 }
 
 /* Hero radar: one looping sequence. Rings open outward, donors turn amber when their ring is
    reached, then two of them turn red as they accept. 16s cycle, then it resets. */
 .radar-ring { opacity: 0; }
-.radar-dot { fill: #3A5170; }
+.radar-dot { fill: #6A3040; }
 .radar-ring-1 { animation: ring-1 16s infinite; }
 .radar-ring-2 { animation: ring-2 16s infinite; }
 .radar-ring-3 { animation: ring-3 16s infinite; }
@@ -207,19 +207,19 @@ button, a, input, select, textarea {
 @keyframes ring-2 { 0%, 25% { opacity: 0; } 30%, 92% { opacity: 1; } 98%, 100% { opacity: 0; } }
 @keyframes ring-3 { 0%, 47% { opacity: 0; } 52%, 92% { opacity: 1; } 98%, 100% { opacity: 0; } }
 @keyframes ring-4 { 0%, 66% { opacity: 0; } 71%, 92% { opacity: 1; } 98%, 100% { opacity: 0; } }
-@keyframes dot-1 { 0%, 8% { fill: #3A5170; } 12%, 92% { fill: #F4C15D; } 98%, 100% { fill: #3A5170; } }
-@keyframes dot-2 { 0%, 30% { fill: #3A5170; } 34%, 92% { fill: #F4C15D; } 98%, 100% { fill: #3A5170; } }
-@keyframes dot-3 { 0%, 52% { fill: #3A5170; } 56%, 92% { fill: #F4C15D; } 98%, 100% { fill: #3A5170; } }
-@keyframes dot-4 { 0%, 71% { fill: #3A5170; } 75%, 92% { fill: #F4C15D; } 98%, 100% { fill: #3A5170; } }
+@keyframes dot-1 { 0%, 8% { fill: #6A3040; } 12%, 92% { fill: #F4C15D; } 98%, 100% { fill: #6A3040; } }
+@keyframes dot-2 { 0%, 30% { fill: #6A3040; } 34%, 92% { fill: #F4C15D; } 98%, 100% { fill: #6A3040; } }
+@keyframes dot-3 { 0%, 52% { fill: #6A3040; } 56%, 92% { fill: #F4C15D; } 98%, 100% { fill: #6A3040; } }
+@keyframes dot-4 { 0%, 71% { fill: #6A3040; } 75%, 92% { fill: #F4C15D; } 98%, 100% { fill: #6A3040; } }
 @keyframes dot-yes {
-  0%, 30% { fill: #3A5170; }
+  0%, 30% { fill: #6A3040; }
   34%, 44% { fill: #F4C15D; }
-  50%, 92% { fill: #E0243C; }
-  98%, 100% { fill: #3A5170; }
+  50%, 92% { fill: #FF3B4E; }
+  98%, 100% { fill: #6A3040; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .radar-ring { opacity: 1; animation: none !important; }
   .radar-dot { animation: none !important; fill: #F4C15D; }
-  .radar-dot-yes { animation: none !important; fill: #E0243C; }
+  .radar-dot-yes { animation: none !important; fill: #FF3B4E; }
 }

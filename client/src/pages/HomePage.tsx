@@ -15,6 +15,7 @@ import {
   statsAPI,
   subscribeWakeState
 } from '../services/api';
+import BloodDrop from '../components/BloodDrop';
 import { useSiteTour } from '../tour/TourContext';
 import {
   ALL_BLOOD_GROUPS,
@@ -57,7 +58,7 @@ function WaveRadar() {
       {RING_RADII.map((r, i) => (
         <g key={r} className={`radar-ring radar-ring-${i + 1}`}>
           <circle cx={c} cy={c} r={r} fill="rgba(224,36,60,0.05)" stroke="#E0243C" strokeOpacity="0.55" strokeWidth="1.5" strokeDasharray={i === 0 ? undefined : '3 6'} />
-          <text x={c} y={c - r - 7} textAnchor="middle" fill="#9DB2C8" fontSize="14" fontWeight="600">
+          <text x={c} y={c - r - 7} textAnchor="middle" fill="#D7B3AC" fontSize="14" fontWeight="600">
             {[5, 15, 30, 50][i]} km
           </text>
         </g>
@@ -195,24 +196,22 @@ export default function HomePage({ publicConfig }: HomePageProps) {
 
 
   return (
-    <div>
+    <div className="relative left-1/2 w-screen -translate-x-1/2 -mt-4 sm:-mt-8 -mb-12 sm:-mb-16 bg-night text-blush">
+      <div className="max-w-[1160px] mx-auto px-4 sm:px-6 pb-20 sm:pb-28">
       {/* Hero */}
-      <section
-        data-tour="home-hero"
-        className="relative left-1/2 w-screen -translate-x-1/2 -mt-4 sm:-mt-8 bg-night text-white"
-      >
-        <div className="max-w-[1160px] mx-auto px-4 sm:px-6 py-10 sm:py-16 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-center">
+      <section data-tour="home-hero" className="text-blush">
+        <div className="py-10 sm:py-16 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-center">
           <div className="lg:col-span-7">
-            <h1 className="font-display font-bold text-[44px] sm:text-[64px] lg:text-[84px] leading-[0.95]">
-              Blood donors, alerted in widening circles
+            <h1 className="font-display font-semibold text-[44px] sm:text-[64px] lg:text-[84px] leading-[0.95]">
+              A bridge of blood, built in minutes
             </h1>
-            <p className="mt-5 text-lg text-slate-300 max-w-[52ch] leading-relaxed">
-              Pick the patient&apos;s blood group. Donors within {firstWaveRadiusKm} km of the hospital are alerted first. If
+            <p className="mt-5 text-lg text-blush-muted max-w-[52ch] leading-relaxed">
+              Pick the patient&apos;s blood group. Eligible donors within {firstWaveRadiusKm} km of the hospital are alerted first. If
               nobody accepts, the circle grows to {waves[1]?.radiusKm ?? 15}, {waves[2]?.radiusKm ?? 30} and then {maxRadiusKm} km.
             </p>
 
             <div className="mt-8 max-w-[520px]">
-              <p id="picker-label" className="text-sm font-semibold text-slate-200 mb-2">
+              <p id="picker-label" className="text-sm font-semibold text-blush-muted mb-2">
                 Patient&apos;s blood group
               </p>
               <div
@@ -234,10 +233,10 @@ export default function HomePage({ publicConfig }: HomePageProps) {
                       aria-pressed={isSelected}
                       aria-label={`Blood group ${group}`}
                       onClick={() => handleSelectGroup(group)}
-                      className={`h-14 rounded-lg font-display font-bold text-xl border-2 ${
+                      className={`h-14 rounded-lg font-display font-semibold text-xl border-2 ${
                         isSelected
-                          ? 'bg-haem border-haem text-white'
-                          : 'bg-night-2 border-night-line text-white hover:border-slate-400'
+                          ? 'bg-haem border-haem text-night'
+                          : 'bg-night-2 border-night-line text-blush hover:border-blush-muted'
                       }`}
                     >
                       {group}
@@ -250,14 +249,14 @@ export default function HomePage({ publicConfig }: HomePageProps) {
                 <div
                   id="blood-group-error"
                   role="alert"
-                  className="mt-3 flex items-center gap-2 rounded-lg bg-haem/15 border border-haem/60 px-3.5 py-2.5 text-sm font-semibold text-rose-100"
+                  className="mt-3 flex items-center gap-2 rounded-lg bg-haem/15 border border-haem/60 px-3.5 py-2.5 text-sm font-semibold text-blush"
                 >
                   <AlertCircle className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
                   <span>Choose a blood group first</span>
                 </div>
               )}
 
-              <p id="blood-group-compatibility" aria-live="polite" className="mt-3 text-sm text-slate-300 min-h-[20px]">
+              <p id="blood-group-compatibility" aria-live="polite" className="mt-3 text-sm text-blush-muted min-h-[20px]">
                 {selectedGroup
                   ? `Donors with ${compatibleGroups.join(', ')} can also give to this patient.`
                   : 'Compatible donor groups are included automatically.'}
@@ -268,13 +267,13 @@ export default function HomePage({ publicConfig }: HomePageProps) {
                   type="button"
                   data-tour="find-blood-cta"
                   onClick={handleStartRequest}
-                  className="h-[52px] px-7 rounded-lg bg-haem hover:bg-haem-deep text-white font-bold text-base"
+                  className="h-[52px] px-7 rounded-lg bg-haem hover:bg-haem-deep text-night font-bold text-base"
                 >
                   Start emergency request
                 </button>
                 <Link
                   to="/register-donor"
-                  className="min-h-[44px] inline-flex items-center text-base font-semibold text-slate-100 underline underline-offset-4 decoration-slate-500 hover:decoration-white"
+                  className="min-h-[44px] inline-flex items-center text-base font-semibold text-blush underline underline-offset-4 decoration-blush-muted hover:decoration-blush"
                 >
                   Register as a donor
                 </Link>
@@ -283,50 +282,55 @@ export default function HomePage({ publicConfig }: HomePageProps) {
           </div>
 
           <div className="lg:col-span-5">
-            <WaveRadar />
-            <p className="mt-3 text-center text-sm text-slate-400">
-              Simulated donors. Ring sizes are not drawn to scale.
+            <BloodDrop className="h-[300px] sm:h-[420px] lg:h-[500px] cursor-crosshair" />
+            <p className="mt-2 text-center text-sm text-blush-muted">
+              Move across the drop, or tap it.
             </p>
-            <ul className="mt-2 flex flex-wrap justify-center gap-x-5 gap-y-1 text-sm text-slate-300">
-              <li className="flex items-center gap-2"><span aria-hidden="true" className="w-2.5 h-2.5 rounded-full bg-[#3A5170]" />Not alerted yet</li>
-              <li className="flex items-center gap-2"><span aria-hidden="true" className="w-2.5 h-2.5 rounded-full bg-plasma" />Alerted</li>
-              <li className="flex items-center gap-2"><span aria-hidden="true" className="w-2.5 h-2.5 rounded-full bg-haem" />Accepted</li>
-            </ul>
           </div>
         </div>
       </section>
 
       {/* Escalation timeline */}
-      <section id="how-it-works" className="pt-14 sm:pt-20">
-        <h2 className="font-display font-bold text-3xl sm:text-5xl leading-tight max-w-[22ch]">
-          If nobody answers, the search widens on a timer
-        </h2>
-        <ol className="mt-10 grid grid-cols-2 sm:grid-cols-4 gap-y-8 border-l-2 sm:border-l-0 sm:border-t-2 border-night/15">
-          {waves.map(({ waveNumber, radiusKm, delayMinutes }) => (
-            <li key={waveNumber} className="relative pl-5 sm:pl-0 sm:pt-6">
-              <span
-                aria-hidden="true"
-                className="absolute -left-[7px] top-1 sm:left-0 sm:-top-[7px] w-3 h-3 rounded-full bg-haem"
-              />
-              <p className="font-display font-bold text-4xl sm:text-5xl text-night">{radiusKm} km</p>
-              <p className="mt-1 text-base text-slate-600">
-                {delayMinutes === 0 ? 'Alerted immediately' : `Alerted after ${delayMinutes} minutes`}
+      <section id="how-it-works" className="pt-16 sm:pt-24 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+            <div className="lg:col-span-5 lg:order-2">
+              <WaveRadar />
+              <p className="mt-3 text-center text-sm text-blush-muted">
+                Simulated donors. Ring sizes are not drawn to scale.
               </p>
-            </li>
-          ))}
-        </ol>
-        <p className="mt-6 text-base text-slate-600 max-w-[62ch] leading-relaxed">
-          These timings are for critical requests. Urgent requests wait longer between waves: 0, 20, 40 and 70 minutes.
-          Each wave alerts only donors who are eligible and have not been alerted for this request already.
-        </p>
+              <ul className="mt-2 flex flex-wrap justify-center gap-x-5 gap-y-1 text-sm text-blush-muted">
+                <li className="flex items-center gap-2"><span aria-hidden="true" className="w-2.5 h-2.5 rounded-full bg-[#6A3040]" />Not alerted yet</li>
+                <li className="flex items-center gap-2"><span aria-hidden="true" className="w-2.5 h-2.5 rounded-full bg-plasma" />Alerted</li>
+                <li className="flex items-center gap-2"><span aria-hidden="true" className="w-2.5 h-2.5 rounded-full bg-haem" />Accepted</li>
+              </ul>
+            </div>
+        <div className="lg:col-span-7 lg:order-1">
+          <h2 className="font-display font-semibold text-3xl sm:text-5xl leading-tight max-w-[20ch]">
+            If nobody answers, the circle widens on a timer
+          </h2>
+          <ol className="mt-10 grid grid-cols-2 gap-y-8 border-l-2 border-night-line">
+            {waves.map(({ waveNumber, radiusKm, delayMinutes }) => (
+              <li key={waveNumber} className="relative pl-6">
+                <span aria-hidden="true" className="absolute -left-[7px] top-3 w-3 h-3 rounded-full bg-haem" />
+                <p className="font-display font-semibold text-4xl sm:text-5xl text-blush">{radiusKm} km</p>
+                <p className="mt-1 text-base text-blush-muted">
+                  {delayMinutes === 0 ? 'Alerted immediately' : `Alerted after ${delayMinutes} minutes`}
+                </p>
+              </li>
+            ))}
+          </ol>
+          <p className="mt-6 text-base text-blush-muted max-w-[60ch] leading-relaxed">
+            These timings are for critical requests. Urgent requests wait longer between waves: 0, 20, 40 and 70 minutes.
+            Each wave alerts only donors who are eligible and have not been alerted for this request already.
+          </p>
+        </div>
       </section>
 
       {/* Demo */}
       {showDemoButton && (
-        <section className="mt-16 sm:mt-24 rounded-2xl bg-night text-white px-5 py-8 sm:px-10 sm:py-12 grid grid-cols-1 lg:grid-cols-12 gap-8">
+        <section className="mt-16 sm:mt-24 rounded-2xl bg-night-2 text-blush px-5 py-8 sm:px-10 sm:py-12 grid grid-cols-1 lg:grid-cols-12 gap-8">
           <div className="lg:col-span-5">
-            <h2 className="font-display font-bold text-3xl sm:text-4xl leading-tight">Run a request without an account</h2>
-            <p className="mt-4 text-slate-300 leading-relaxed max-w-[44ch]">
+            <h2 className="font-display font-semibold text-3xl sm:text-4xl leading-tight">Run a request without an account</h2>
+            <p className="mt-4 text-blush-muted leading-relaxed max-w-[44ch]">
               The demo sends a simulated request through the real server: matching, waves, donors replying at the same
               moment, and the audit log. The donors are generated, and nobody is contacted.
             </p>
@@ -347,16 +351,16 @@ export default function HomePage({ publicConfig }: HomePageProps) {
               <button
                 type="button"
                 onClick={(e) => restart(e.currentTarget)}
-                className="h-[52px] px-5 rounded-lg border-2 border-night-line hover:border-slate-400 text-white font-semibold text-base inline-flex items-center gap-2"
+                className="h-[52px] px-5 rounded-lg border-2 border-night-line hover:border-blush-muted text-blush font-semibold text-base inline-flex items-center gap-2"
               >
                 <Compass className="w-4 h-4" aria-hidden="true" />
                 <span>Take the site tour</span>
               </button>
             </div>
             {demoError && (
-              <div role="alert" className="mt-4 rounded-lg bg-haem/15 border border-haem/60 px-4 py-3 text-sm text-rose-100 flex flex-wrap items-center justify-between gap-2">
+              <div role="alert" className="mt-4 rounded-lg bg-haem/15 border border-haem/60 px-4 py-3 text-sm text-blush flex flex-wrap items-center justify-between gap-2">
                 <span>{demoError}</span>
-                <button type="button" onClick={handleTryDemo} disabled={launchingDemo} className="min-h-[40px] px-3 rounded-md bg-haem text-white text-sm font-bold">
+                <button type="button" onClick={handleTryDemo} disabled={launchingDemo} className="min-h-[40px] px-3 rounded-md bg-haem text-night text-sm font-bold">
                   Try again
                 </button>
               </div>
@@ -364,7 +368,7 @@ export default function HomePage({ publicConfig }: HomePageProps) {
           </div>
 
           <fieldset className="lg:col-span-7">
-            <legend className="text-sm font-semibold text-slate-200 mb-3">Scenario</legend>
+            <legend className="text-sm font-semibold text-blush-muted mb-3">Scenario</legend>
             <div className="divide-y divide-night-line border-y border-night-line">
               {DEMO_SCENARIO_OPTIONS.map((option) => {
                 const selected = demoScenario === option.key;
@@ -372,7 +376,7 @@ export default function HomePage({ publicConfig }: HomePageProps) {
                   <label
                     key={option.key}
                     className={`flex cursor-pointer gap-4 px-4 py-4 border-l-4 ${
-                      selected ? 'border-plasma bg-night-2' : 'border-transparent hover:bg-night-2/60'
+                      selected ? 'border-plasma bg-night' : 'border-transparent hover:bg-night/60'
                     }`}
                   >
                     <input
@@ -384,8 +388,8 @@ export default function HomePage({ publicConfig }: HomePageProps) {
                       className="sr-only"
                     />
                     <span>
-                      <span className="block text-lg font-display font-bold">{option.title}</span>
-                      <span className="block mt-0.5 text-sm text-slate-300">{option.summary}</span>
+                      <span className="block text-lg font-display font-semibold">{option.title}</span>
+                      <span className="block mt-0.5 text-sm text-blush-muted">{option.summary}</span>
                     </span>
                   </label>
                 );
@@ -397,34 +401,34 @@ export default function HomePage({ publicConfig }: HomePageProps) {
 
       {/* Numbers */}
       <section data-tour="home-stats" className="mt-16 sm:mt-24">
-        <h2 className="font-display font-bold text-3xl sm:text-4xl">Where the system stands</h2>
+        <h2 className="font-display font-semibold text-3xl sm:text-4xl">Where the system stands</h2>
         {statsLoading ? (
-          <p role="status" className="mt-6 text-slate-600">Loading numbers…</p>
+          <p role="status" className="mt-6 text-blush-muted">Loading numbers…</p>
         ) : statsError || !stats ? (
-          <p role="status" className="mt-6 text-slate-600">Numbers are unavailable right now. Try again in a moment.</p>
+          <p role="status" className="mt-6 text-blush-muted">Numbers are unavailable right now. Try again in a moment.</p>
         ) : (
-          <dl className="mt-6 grid grid-cols-2 lg:grid-cols-4 gap-x-8 gap-y-8 border-t-2 border-night/15 pt-6">
+          <dl className="mt-6 grid grid-cols-2 lg:grid-cols-4 gap-x-8 gap-y-8 border-t-2 border-night-line pt-6">
             <div>
-              <dt className="text-sm text-slate-600">Demo donors (synthetic)</dt>
-              <dd className="mt-1 font-display font-bold text-4xl">{stats.donors.seeded.toLocaleString()}</dd>
+              <dt className="text-sm text-blush-muted">Demo donors (synthetic)</dt>
+              <dd className="mt-1 font-display font-semibold text-4xl">{stats.donors.seeded.toLocaleString()}</dd>
             </div>
             <div>
-              <dt className="text-sm text-slate-600">Registered real donors</dt>
-              <dd className="mt-1 font-display font-bold text-4xl">{stats.donors.real.toLocaleString()}</dd>
+              <dt className="text-sm text-blush-muted">Registered real donors</dt>
+              <dd className="mt-1 font-display font-semibold text-4xl">{stats.donors.real.toLocaleString()}</dd>
             </div>
             <div>
-              <dt className="text-sm text-slate-600">Waves, {firstWaveRadiusKm} km out to {maxRadiusKm} km</dt>
-              <dd className="mt-1 font-display font-bold text-4xl">{waveCount}</dd>
+              <dt className="text-sm text-blush-muted">Waves, {firstWaveRadiusKm} km out to {maxRadiusKm} km</dt>
+              <dd className="mt-1 font-display font-semibold text-4xl">{waveCount}</dd>
             </div>
             <div>
-              <dt className="text-sm text-slate-600">First wave dispatched ({dispatchNote.toLowerCase()})</dt>
-              <dd className="mt-1 font-display font-bold text-4xl">{dispatchValue}</dd>
+              <dt className="text-sm text-blush-muted">First wave dispatched ({dispatchNote.toLowerCase()})</dt>
+              <dd className="mt-1 font-display font-semibold text-4xl">{dispatchValue}</dd>
             </div>
           </dl>
         )}
-        <p className="mt-6 text-base text-slate-600">
+        <p className="mt-6 text-base text-blush-muted">
           Want proof the numbers are real?{' '}
-          <Link to="/live-data" className="font-semibold text-night underline underline-offset-4 decoration-haem">
+          <Link to="/live-data" className="font-semibold text-blush underline underline-offset-4 decoration-haem">
             Watch the database update live
           </Link>
           .
@@ -432,25 +436,26 @@ export default function HomePage({ publicConfig }: HomePageProps) {
       </section>
 
       {/* Guarantees */}
-      <section className="mt-16 sm:mt-24 grid grid-cols-1 md:grid-cols-3 gap-8 md:gap-0 md:divide-x divide-night/15">
+      <section className="mt-16 sm:mt-24 grid grid-cols-1 md:grid-cols-3 gap-8 md:gap-0 md:divide-x divide-night-line">
         {[
           ['Contact details stay hidden', 'A donor’s phone number is masked until they accept. Nobody gets a broadcast message.'],
           ['One slot, one donor', 'When fifty donors reply at once for two units, exactly two are confirmed and the rest wait in order.'],
           ['History can’t be quietly edited', 'Every state change is hash-chained to the one before it, so a changed record breaks the chain.']
         ].map(([title, text]) => (
           <div key={title} className="md:px-8 first:md:pl-0 last:md:pr-0">
-            <h3 className="font-display font-bold text-xl">{title}</h3>
-            <p className="mt-2 text-base text-slate-600 leading-relaxed max-w-[40ch]">{text}</p>
+            <h3 className="font-display font-semibold text-xl">{title}</h3>
+            <p className="mt-2 text-base text-blush-muted leading-relaxed max-w-[40ch]">{text}</p>
           </div>
         ))}
       </section>
 
+      </div>
       {!tourActive && !waking && (
         <div className="md:hidden fixed bottom-0 inset-x-0 z-[60] bg-night border-t border-night-line px-4 pt-3 pb-[calc(10px+env(safe-area-inset-bottom))]">
           <button
             type="button"
             onClick={handleStartRequest}
-            className="w-full h-[52px] rounded-lg bg-haem text-white font-bold text-base"
+            className="w-full h-[52px] rounded-lg bg-haem text-night font-bold text-base"
           >
             Start emergency request
           </button>
