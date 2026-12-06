@@ -45,8 +45,17 @@ async function postJson(url: string, headers: Record<string, string>, body: unkn
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(10_000)
   });
-  const payload = await res.json().catch(() => ({}));
+  const payload: any = await res.json().catch(() => ({}));
   if (!res.ok) {
+    // Log the provider's own reason (e.g. Brevo's "unrecognised IP address" or "sender not valid")
+    // so a failed send can be diagnosed from the server log. Never logs the API key or recipient.
+    const reason = typeof payload?.message === 'string' ? payload.message : '';
+    logger.error('[email] provider rejected message', {
+      host: new URL(url).host,
+      status: res.status,
+      code: payload?.code,
+      reason: reason.slice(0, 300)
+    });
     throw new EmailDeliveryError(`Email provider rejected the message (HTTP ${res.status})`, 502);
   }
   return payload;

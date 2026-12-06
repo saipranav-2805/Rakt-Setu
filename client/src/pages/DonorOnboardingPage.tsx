@@ -170,7 +170,7 @@ export default function DonorOnboardingPage({ publicConfig }: DonorOnboardingPag
           <span>Become a Voluntary Donor</span>
         </div>
         <h1 className="text-2xl sm:text-3xl font-black text-slate-800 tracking-tight">Join the RaktSetu Network</h1>
-        <p className="text-slate-500 text-sm mt-1">Your details are protected under DPDP Act 2023. Zero spam.</p>
+        <p className="text-slate-500 text-sm mt-1">Your number stays hidden until you accept a request. No marketing messages.</p>
       </div>
 
       <div
@@ -189,7 +189,7 @@ export default function DonorOnboardingPage({ publicConfig }: DonorOnboardingPag
                 <span>Your Identity</span>
               </h2>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
                 <div>
                   <label htmlFor="donor-full-name" className="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">
                     Full Name
@@ -203,19 +203,6 @@ export default function DonorOnboardingPage({ publicConfig }: DonorOnboardingPag
                     className="w-full border border-slate-300 rounded-xl px-4 py-3 text-sm font-medium text-slate-800 focus:ring-2 focus:ring-blood-600 bg-white"
                     placeholder="Your full name"
                   />
-                </div>
-                <div>
-                  <label htmlFor="donor-blood-group-select" className="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">
-                    Blood Group
-                  </label>
-                  <select
-                    id="donor-blood-group-select"
-                    value={bloodGroup}
-                    onChange={(e) => setBloodGroup(e.target.value)}
-                    className="w-full border border-slate-300 rounded-xl px-4 py-3 text-sm font-bold text-slate-800 focus:ring-2 focus:ring-blood-600 bg-white"
-                  >
-                    {BLOOD_GROUPS.map((bg) => <option key={bg} value={bg}>{bg}</option>)}
-                  </select>
                 </div>
               </div>
 
