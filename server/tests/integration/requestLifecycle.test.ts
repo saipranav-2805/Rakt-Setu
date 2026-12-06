@@ -335,6 +335,8 @@ describe('API Integration: End-to-End Request Lifecycle & Business Rules', () =>
     });
 
     it('rejects a logged-in donor who was never notified for this request (403)', async () => {
+      // Matching at creation time may already have alerted this donor; remove that to test the guard.
+      await NotificationModel.deleteMany({ requestId: createdRequestId, donorId });
       const res = await request(app)
         .post(`/api/v1/requests/${createdRequestId}/accept`)
         .set('Authorization', `Bearer ${donorToken}`)
@@ -364,13 +366,11 @@ describe('API Integration: End-to-End Request Lifecycle & Business Rules', () =>
     });
 
     it('records donor acceptance and advances request to FULFILLED', async () => {
-      await NotificationModel.create({
-        requestId: createdRequestId,
-        donorId,
-        wave: 1,
-        channel: 'whatsapp',
-        status: 'SENT'
-      });
+      await NotificationModel.updateOne(
+        { requestId: createdRequestId, donorId: donorId },
+        { $setOnInsert: { wave: 1, channel: 'whatsapp', status: 'SENT' } },
+        { upsert: true }
+      );
       const res = await request(app)
         .post(`/api/v1/requests/${createdRequestId}/accept`)
         .set('Authorization', `Bearer ${donorToken}`)
@@ -407,13 +407,11 @@ describe('API Integration: End-to-End Request Lifecycle & Business Rules', () =>
         consent: { contact: true, whatsapp: true, version: '1.0' }
       });
 
-      await NotificationModel.create({
-        requestId: createdRequestId,
-        donorId: secondDonor._id,
-        wave: 1,
-        channel: 'whatsapp',
-        status: 'SENT'
-      });
+      await NotificationModel.updateOne(
+        { requestId: createdRequestId, donorId: secondDonor._id },
+        { $setOnInsert: { wave: 1, channel: 'whatsapp', status: 'SENT' } },
+        { upsert: true }
+      );
       const respondToken = signRespondToken({
         requestId: createdRequestId,
         donorId: secondDonor._id.toString()
@@ -480,13 +478,11 @@ describe('API Integration: End-to-End Request Lifecycle & Business Rules', () =>
       expect(cancelRes.body.success).toBe(true);
       expect(cancelRes.body.request.state).toBe('CANCELLED');
 
-      await NotificationModel.create({
-        requestId: cancelRequestId,
-        donorId,
-        wave: 1,
-        channel: 'whatsapp',
-        status: 'SENT'
-      });
+      await NotificationModel.updateOne(
+        { requestId: cancelRequestId, donorId: donorId },
+        { $setOnInsert: { wave: 1, channel: 'whatsapp', status: 'SENT' } },
+        { upsert: true }
+      );
 
       // Attempt to accept on cancelled request
       const acceptRes = await request(app)
