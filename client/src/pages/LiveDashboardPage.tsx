@@ -487,7 +487,7 @@ export default function LiveDashboardPage() {
               <div>
                 <p className="text-sm font-bold text-slate-700">Dispatching Waves & Scanning nearby donors...</p>
                 <p className="text-xs text-slate-600 mt-1">
-                  WhatsApp alerts dispatched to voluntary donors within {request.radiusKm || 5} km.
+                  Simulated alerts dispatched to voluntary donors within {request.radiusKm || 5} km.
                 </p>
               </div>
               <div className="flex items-center justify-center space-x-2 text-xs text-slate-600">

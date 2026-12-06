@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Routes, Route, Link, useLocation, useNavigate } from 'react-router-dom';
+import LiveDataPage from './pages/LiveDataPage';
 import HomePage from './pages/HomePage';
 import CreateRequestPage from './pages/CreateRequestPage';
 import LiveDashboardPage from './pages/LiveDashboardPage';
 import DonorOnboardingPage from './pages/DonorOnboardingPage';
 import DonorResponsePage from './pages/DonorResponsePage';
-import AdminPage from './pages/AdminPage';
 import LoginPage from './pages/LoginPage';
 import DemoTourPage from './pages/DemoTourPage';
 import DisclaimerPage from './pages/DisclaimerPage';
@@ -21,7 +21,7 @@ import {
   restoreSession,
   subscribeWakeState,
 } from './services/api';
-import { Heart, Users, ShieldAlert, Droplets, LogIn, UserCheck, Compass } from 'lucide-react';
+import { Heart, Users, Database, Droplets, LogIn, UserCheck, Compass } from 'lucide-react';
 import { TourProvider, useSiteTour } from './tour/TourContext';
 
 function ScrollToTop() {
@@ -137,16 +137,13 @@ function Header() {
               <span>Become a donor</span>
             </Link>
 
-            {currentUser?.role === 'admin' && (
-              <Link
-                to="/admin"
-                aria-label="Admin"
-                className="hidden md:inline-flex items-center gap-1 min-h-[44px] px-2.5 py-2 rounded-lg text-sm font-medium text-white/85 hover:text-white hover:bg-white/10 whitespace-nowrap focus-visible:outline-white"
-              >
-                <ShieldAlert className="w-4 h-4" aria-hidden="true" />
-                <span>Admin</span>
-              </Link>
-            )}
+            <Link
+              to="/live-data"
+              className="hidden md:inline-flex items-center gap-1 min-h-[44px] px-2.5 py-2 rounded-lg text-sm font-medium text-white/85 hover:text-white hover:bg-white/10 whitespace-nowrap focus-visible:outline-white"
+            >
+              <Database className="w-4 h-4" aria-hidden="true" />
+              <span>Live data</span>
+            </Link>
           </nav>
         </div>
       </div>
@@ -196,10 +193,10 @@ function Footer({ extraBottomPadding }: { extraBottomPadding: boolean }) {
                   Take a tour
                 </button>
                 <Link
-                  to="/admin"
+                  to="/live-data"
                   className="inline-flex items-center min-h-[44px] text-slate-300 hover:text-white underline underline-offset-2 text-xs font-medium focus-visible:outline-white"
                 >
-                  Admin
+                  Live data
                 </Link>
               </li>
             </ul>
@@ -209,7 +206,7 @@ function Footer({ extraBottomPadding }: { extraBottomPadding: boolean }) {
             <ul className="text-sm text-slate-200 space-y-1.5">
               <li>MongoDB 2dsphere ($geoNear) · Atomic Updates</li>
               <li>In-Process Wave Scheduler &amp; Boot Reconciliation</li>
-              <li>HMAC-SHA256 WhatsApp OTP + Signed Webhooks</li>
+              <li>HMAC-SHA256 OTP · TTL Rate Limiting</li>
               <li>Hash-Chained Audit Log · Server-Sent Events</li>
             </ul>
           </div>
@@ -295,7 +292,7 @@ export default function App() {
               <Route path="/r/:code" element={<LiveDashboardPage />} />
               <Route path="/register-donor" element={<DonorOnboardingPage publicConfig={publicConfig} />} />
               <Route path="/respond/:code" element={<DonorResponsePage />} />
-              <Route path="/admin" element={<AdminPage publicConfig={publicConfig} />} />
+              <Route path="/live-data" element={<LiveDataPage />} />
               <Route path="/disclaimer" element={<DisclaimerPage />} />
             </Routes>
           </div>

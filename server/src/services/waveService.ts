@@ -1,3 +1,5 @@
+import { signRespondToken } from './acceptance/respondToken.js';
+import { emailDonorAlert } from './email/notify.js';
 import cron, { ScheduledTask } from 'node-cron';
 import { RequestModel } from '../models/Request.js';
 import { NotificationModel } from '../models/Notification.js';
@@ -386,7 +388,7 @@ export async function triggerWave(requestId: string, waveNumber: number): Promis
               hospitalName: request.hospital.name,
               distanceKm: candidateMatch.distanceKm,
               requestCode: request.code,
-              requestLink: `${appBaseUrl}/respond/${request.code}?donor=${candidateMatch.donor._id}`,
+              requestLink: `${appBaseUrl}/respond/${request.code}?t=${signRespondToken({ requestId: request._id.toString(), donorId: candidateMatch.donor._id.toString() })}`,
               urgency: request.urgency
             };
 
@@ -395,7 +397,31 @@ export async function triggerWave(requestId: string, waveNumber: number): Promis
                 ? await getMockNotificationProvider().sendBloodRequestAlert(alertPayload)
                 : await sendAlertToDonor(targetDonor, alertPayload);
 
-            if (result.success) {
+            // Real (non-demo, non-seeded) donors who gave an email also get the alert by email,
+            // which is the one channel that works for real on a zero-cost deployment.
+            const donorEmail = (donorUser as { email?: string } | undefined)?.email;
+            const emailResult =
+              request.isDemo !== true && targetDonor.isSeeded !== true && donorEmail
+                ? await emailDonorAlert({
+                    to: donorEmail,
+                    donorName: donorUser?.name,
+                    bloodGroup: request.patient.bloodGroup,
+                    hospitalName: request.hospital.name,
+                    distanceKm: candidateMatch.distanceKm,
+                    requestCode: request.code,
+                    requestLink: alertPayload.requestLink,
+                    urgency: request.urgency
+                  })
+                : null;
+
+            if (emailResult?.success) {
+              notif.status = 'SENT';
+              notif.channel = 'email';
+              notif.sentAt = new Date();
+              if (emailResult.providerMessageId) {
+                notif.providerMessageId = emailResult.providerMessageId;
+              }
+            } else if (result.success) {
               notif.status = 'SENT';
               notif.sentAt = new Date();
               if (result.providerMessageId) {

@@ -44,6 +44,7 @@ function serializeUser(user: IUser) {
   return {
     id: user._id,
     phone: user.phone,
+    ...(user.email ? { email: user.email } : {}),
     name: user.name,
     role: user.role,
     status: user.status
@@ -99,7 +100,8 @@ const normalizedPhoneSchema = z
 
 export const sendOtpSchema = z.object({
   phone: normalizedPhoneSchema,
-  purpose: z.enum(['login', 'register']).optional().default('login')
+  purpose: z.enum(['login', 'register']).optional().default('login'),
+  email: z.string().trim().toLowerCase().email().max(254).optional()
 });
 
 export const verifyOtpSchema = z.object({
@@ -113,13 +115,6 @@ export const verifyOtpSchema = z.object({
   role: z.enum(['requester', 'donor']).optional()
 });
 
-function isAdminPhoneAllowlisted(phoneE164: string): boolean {
-  return env.adminPhones.some((raw) => {
-    const normalized = normalizePhoneE164(raw);
-    return normalized === phoneE164 || raw.trim() === phoneE164;
-  });
-}
-
 function respondOtpError(res: Response, err: OtpServiceError): void {
   res.status(err.statusCode).json({
     success: false,
@@ -131,14 +126,15 @@ function respondOtpError(res: Response, err: OtpServiceError): void {
 }
 
 export async function sendOtp(req: Request, res: Response, next: NextFunction): Promise<void> {
-  const { phone, purpose } = req.body as z.infer<typeof sendOtpSchema>;
+  const { phone, purpose, email } = req.body as z.infer<typeof sendOtpSchema>;
 
   try {
-    const result = await sendOtpChallenge(phone, purpose);
+    const result = await sendOtpChallenge(phone, purpose, email);
     res.status(200).json({
       success: true,
       message: 'Verification code dispatched successfully',
       maskedPhone: result.maskedPhone,
+      ...(result.maskedEmail ? { maskedEmail: result.maskedEmail } : {}),
       cooldownSeconds: result.cooldownSeconds,
       expiresInSeconds: result.expiresInSeconds,
       ...(result.demoOtp ? { demoOtp: result.demoOtp } : {})
@@ -157,14 +153,14 @@ export async function verifyOtp(req: Request, res: Response, next: NextFunction)
 
   try {
     const verified = await verifyOtpChallenge(phone, code, purpose);
-    const allowlistedAdmin = isAdminPhoneAllowlisted(verified.phoneE164);
 
     let user = await User.findOne({ phone: verified.phoneE164 }).exec();
     if (!user) {
       user = await User.create({
         phone: verified.phoneE164,
+        ...(verified.email ? { email: verified.email } : {}),
         name: name || 'Anonymous User',
-        role: allowlistedAdmin ? 'admin' : role || 'requester',
+        role: role || 'requester',
         phoneVerifiedAt: new Date(),
         status: 'active',
         trustScore: 100
@@ -179,8 +175,8 @@ export async function verifyOtp(req: Request, res: Response, next: NextFunction)
         return;
       }
       user.phoneVerifiedAt = new Date();
-      if (allowlistedAdmin && user.role !== 'admin') {
-        user.role = 'admin';
+      if (verified.email && !user.email) {
+        user.email = verified.email;
       }
       if (name && (!user.name || user.name === 'Anonymous User')) {
         user.name = name;

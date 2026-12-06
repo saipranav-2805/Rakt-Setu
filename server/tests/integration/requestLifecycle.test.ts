@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import request from 'supertest';
 import mongoose from 'mongoose';
 import { app } from '../../src/app.js';
@@ -6,6 +6,9 @@ import { User } from '../../src/models/User.js';
 import { Donor } from '../../src/models/Donor.js';
 import { RequestModel } from '../../src/models/Request.js';
 import { Acceptance } from '../../src/models/Acceptance.js';
+import { clearFacilitiesCache } from '../../src/services/facilities/overpass.js';
+import { NotificationModel } from '../../src/models/Notification.js';
+import { signRespondToken } from '../../src/services/acceptance/respondToken.js';
 import { OtpChallenge } from '../../src/models/OtpChallenge.js';
 import { RateLimitBucket } from '../../src/models/RateLimitBucket.js';
 import { OtpSender, setOtpSender } from '../../src/services/notifications/index.js';
@@ -82,7 +85,8 @@ describe('API Integration: End-to-End Request Lifecycle & Business Rules', () =>
         }
       }),
       RequestModel.deleteMany({ code: /^RS-TEST/ }),
-      Acceptance.deleteMany({ requestId: { $in: [createdRequestId] } })
+      Acceptance.deleteMany({ requestId: { $in: [createdRequestId] } }),
+      NotificationModel.deleteMany({ requestId: { $in: [createdRequestId] } })
     ]);
     await mongoose.disconnect();
   });
@@ -94,12 +98,43 @@ describe('API Integration: End-to-End Request Lifecycle & Business Rules', () =>
       expect(res.body.status).toBe('ok');
     });
 
-    it('GET /api/v1/facilities/nearby returns list of facilities', async () => {
+    it('GET /api/v1/facilities/nearby requires coordinates', async () => {
       const res = await request(app).get('/api/v1/facilities/nearby');
+      expect(res.status).toBe(400);
+      expect(res.body.code).toBe('VALIDATION_ERROR');
+    });
+
+    it('GET /api/v1/facilities/nearby returns OpenStreetMap hospitals sorted by distance', async () => {
+      clearFacilitiesCache();
+      const fetchStub = vi.fn(async () => ({
+        ok: true,
+        json: async () => ({
+          elements: [
+            { type: 'node', id: 2, lat: 17.45, lon: 78.4, tags: { name: 'Far Hospital', amenity: 'hospital' } },
+            { type: 'node', id: 1, lat: 17.4325, lon: 78.4112, tags: { name: 'Near Hospital', amenity: 'hospital' } },
+            { type: 'node', id: 3, lat: 17.43, lon: 78.41, tags: { amenity: 'hospital' } }
+          ]
+        })
+      }));
+      vi.stubGlobal('fetch', fetchStub);
+      try {
+        const res = await request(app).get('/api/v1/facilities/nearby?lat=17.432&lng=78.411');
+        expect(res.status).toBe(200);
+        expect(res.body.source).toBe('OpenStreetMap');
+        expect(res.body.facilities.map((f: any) => f.name)).toEqual(['Near Hospital', 'Far Hospital']);
+      } finally {
+        vi.unstubAllGlobals();
+        clearFacilitiesCache();
+      }
+    });
+
+    it('GET /api/v1/live/overview exposes counts and recent records without personal data', async () => {
+      const res = await request(app).get('/api/v1/live/overview');
       expect(res.status).toBe(200);
-      expect(res.body.success).toBe(true);
-      expect(Array.isArray(res.body.facilities)).toBe(true);
-      expect(res.body.facilities.length).toBeGreaterThan(0);
+      expect(res.body.collections.map((c: any) => c.name)).toContain('requests');
+      const serialized = JSON.stringify(res.body);
+      expect(serialized).not.toContain(donorPhone);
+      expect(serialized).not.toContain(requesterPhone);
     });
   });
 
@@ -293,11 +328,53 @@ describe('API Integration: End-to-End Request Lifecycle & Business Rules', () =>
   });
 
   describe('5. Concurrency & Donor Acceptance', () => {
-    it('records donor acceptance and advances request to FULFILLED', async () => {
+    it('rejects an accept with no login and no respond token (401)', async () => {
+      const res = await request(app).post(`/api/v1/requests/${createdRequestId}/accept`).send({});
+      expect(res.status).toBe(401);
+      expect(res.body.code).toBe('AUTH_REQUIRED');
+    });
+
+    it('rejects a logged-in donor who was never notified for this request (403)', async () => {
+      // Matching at creation time may already have alerted this donor; remove that to test the guard.
+      await NotificationModel.deleteMany({ requestId: createdRequestId, donorId });
       const res = await request(app)
         .post(`/api/v1/requests/${createdRequestId}/accept`)
         .set('Authorization', `Bearer ${donorToken}`)
-        .send({ donorId });
+        .send({});
+      expect(res.status).toBe(403);
+      expect(res.body.code).toBe('NOT_NOTIFIED');
+      const reqDoc = await RequestModel.findById(createdRequestId);
+      expect(reqDoc?.unitsConfirmed).toBe(0);
+    });
+
+    it('rejects a forged token and a token issued for a different request (403)', async () => {
+      const forged = await request(app)
+        .post(`/api/v1/requests/${createdRequestId}/accept?t=${'x'.repeat(40)}`)
+        .send({});
+      expect(forged.status).toBe(403);
+      expect(forged.body.code).toBe('INVALID_RESPOND_TOKEN');
+
+      const otherReqToken = signRespondToken({
+        requestId: new mongoose.Types.ObjectId().toString(),
+        donorId
+      });
+      const wrongRequest = await request(app)
+        .post(`/api/v1/requests/${createdRequestId}/accept?t=${otherReqToken}`)
+        .send({});
+      expect(wrongRequest.status).toBe(403);
+      expect(wrongRequest.body.code).toBe('INVALID_RESPOND_TOKEN');
+    });
+
+    it('records donor acceptance and advances request to FULFILLED', async () => {
+      await NotificationModel.updateOne(
+        { requestId: createdRequestId, donorId: donorId },
+        { $setOnInsert: { wave: 1, channel: 'whatsapp', status: 'SENT' } },
+        { upsert: true }
+      );
+      const res = await request(app)
+        .post(`/api/v1/requests/${createdRequestId}/accept`)
+        .set('Authorization', `Bearer ${donorToken}`)
+        .send({});
 
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
@@ -330,10 +407,20 @@ describe('API Integration: End-to-End Request Lifecycle & Business Rules', () =>
         consent: { contact: true, whatsapp: true, version: '1.0' }
       });
 
-      // Simulate second donor attempting to accept the already-fulfilled 1-unit request
+      await NotificationModel.updateOne(
+        { requestId: createdRequestId, donorId: secondDonor._id },
+        { $setOnInsert: { wave: 1, channel: 'whatsapp', status: 'SENT' } },
+        { upsert: true }
+      );
+      const respondToken = signRespondToken({
+        requestId: createdRequestId,
+        donorId: secondDonor._id.toString()
+      });
+
+      // Second donor answers through the signed link from their notification
       const res = await request(app)
-        .post(`/api/v1/requests/${createdRequestId}/accept`)
-        .send({ donorId: secondDonor._id });
+        .post(`/api/v1/requests/${createdRequestId}/accept?t=${respondToken}`)
+        .send({});
 
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
@@ -391,11 +478,17 @@ describe('API Integration: End-to-End Request Lifecycle & Business Rules', () =>
       expect(cancelRes.body.success).toBe(true);
       expect(cancelRes.body.request.state).toBe('CANCELLED');
 
+      await NotificationModel.updateOne(
+        { requestId: cancelRequestId, donorId: donorId },
+        { $setOnInsert: { wave: 1, channel: 'whatsapp', status: 'SENT' } },
+        { upsert: true }
+      );
+
       // Attempt to accept on cancelled request
       const acceptRes = await request(app)
         .post(`/api/v1/requests/${cancelRequestId}/accept`)
         .set('Authorization', `Bearer ${donorToken}`)
-        .send({ donorId });
+        .send({});
 
       // Cannot accept cancelled request; returned waitlisted / not incremented
       expect(acceptRes.body.status).toBe('WAITLISTED');

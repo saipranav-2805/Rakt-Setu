@@ -17,7 +17,7 @@ export interface NotificationResult {
 }
 
 /**
- * Common Notification Provider Interface (Blueprint Section 16)
+ * Common Notification Provider Interface
  */
 export interface INotificationProvider {
   sendBloodRequestAlert(options: SendNotificationOptions): Promise<NotificationResult>;

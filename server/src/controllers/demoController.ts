@@ -65,7 +65,8 @@ export async function startScenario(
   try {
     const request = await startDemoScenario({
       scenarioId,
-      userId: String(req.user!._id)
+      userId: String(req.user!._id),
+      scenarioKey: req.body?.scenario
     });
 
     res.status(201).json({

@@ -131,7 +131,6 @@ describe('Site Tour', () => {
     it.each([
       '/r/RS-123456',
       '/respond/RS-123456',
-      '/admin',
       '/login',
       '/demo/abc'
     ])('never shows on %s', async (route) => {

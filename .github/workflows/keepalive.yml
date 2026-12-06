@@ -1,0 +1,19 @@
+name: Keep API awake
+
+# Render's free tier sleeps after 15 minutes without traffic, which also pauses the in-process
+# wave scheduler. A ping every 10 minutes keeps open requests escalating and the demo responsive.
+# Set the repository variable API_URL (Settings -> Secrets and variables -> Actions -> Variables),
+# for example https://your-service.onrender.com. Without it this workflow does nothing.
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    if: ${{ vars.API_URL != '' }}
+    steps:
+      - name: Ping /health
+        run: curl --fail --silent --show-error --max-time 60 "${{ vars.API_URL }}/health"

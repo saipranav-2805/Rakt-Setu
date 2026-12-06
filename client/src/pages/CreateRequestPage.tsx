@@ -7,8 +7,10 @@ import {
 import OtpVerification from '../components/OtpVerification';
 import {
   ApiError,
+  NearbyFacility,
   PublicOtpConfig,
   clearAuthSession,
+  facilitiesAPI,
   getStoredToken,
   getStoredUser,
   requestsAPI
@@ -74,6 +76,12 @@ export default function CreateRequestPage({ publicConfig }: CreateRequestPagePro
   const [exactMatchOnly, setExactMatchOnly] = useState<boolean>(false);
   const [hospitalName, setHospitalName] = useState<string>('Apollo Hospital');
   const [hospitalAddress, setHospitalAddress] = useState<string>('Jubilee Hills, Hyderabad');
+  // [lng, lat]. Defaults to central Hyderabad until a hospital is picked from the nearby list.
+  const [hospitalCoords, setHospitalCoords] = useState<[number, number]>([78.4867, 17.385]);
+  const [coordsFromPick, setCoordsFromPick] = useState(false);
+  const [nearby, setNearby] = useState<NearbyFacility[]>([]);
+  const [nearbyLoading, setNearbyLoading] = useState(false);
+  const [nearbyError, setNearbyError] = useState('');
 
   // Verification state
   const [phone, setPhone] = useState<string>(storedUser?.phone || '');
@@ -84,6 +92,46 @@ export default function CreateRequestPage({ publicConfig }: CreateRequestPagePro
   const compatibleGroups = getCompatibleBloodGroups(bloodGroup, exactMatchOnly);
 
   const messagePreview = `URGENT: ${unitsNeeded} unit(s) of ${bloodGroup} blood required immediately for a ${age}-year-old ${gender} patient at ${hospitalName || '[Hospital]'}, ${hospitalAddress || '[Address]'}. If you can donate, please click to confirm.`;
+
+  const searchNearby = async (useDeviceLocation: boolean) => {
+    setNearbyLoading(true);
+    setNearbyError('');
+    try {
+      let lat = 17.385;
+      let lng = 78.4867;
+      if (useDeviceLocation) {
+        const position = await new Promise<GeolocationPosition>((resolve, reject) => {
+          if (!navigator.geolocation) {
+            reject(new Error('This browser cannot share a location.'));
+            return;
+          }
+          navigator.geolocation.getCurrentPosition(resolve, () => reject(new Error('Location permission was not given.')), {
+            timeout: 8000
+          });
+        });
+        lat = position.coords.latitude;
+        lng = position.coords.longitude;
+      }
+      const res = await facilitiesAPI.nearby(lat, lng, 10);
+      setNearby(res.data.facilities);
+      if (res.data.facilities.length === 0) setNearbyError('No hospitals found within 10 km. Enter one by hand.');
+    } catch (err) {
+      setNearbyError(
+        err instanceof Error && !(err as ApiError).status
+          ? err.message
+          : 'Hospital lookup is unavailable right now. Enter the hospital by hand.'
+      );
+    } finally {
+      setNearbyLoading(false);
+    }
+  };
+
+  const pickFacility = (facility: NearbyFacility) => {
+    setHospitalName(facility.name);
+    setHospitalAddress(facility.address);
+    setHospitalCoords([facility.lng, facility.lat]);
+    setCoordsFromPick(true);
+  };
 
   const handleSubmitRequest = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -103,7 +151,7 @@ export default function CreateRequestPage({ publicConfig }: CreateRequestPagePro
         hospital: {
           name: hospitalName,
           address: hospitalAddress,
-          location: { type: 'Point', coordinates: [78.4867, 17.385] },
+          location: { type: 'Point', coordinates: hospitalCoords },
         },
         urgency,
         exactMatchOnly,
@@ -143,7 +191,7 @@ export default function CreateRequestPage({ publicConfig }: CreateRequestPagePro
           <span>Emergency Blood Request</span>
         </div>
         <h1 className="text-2xl sm:text-3xl font-black text-slate-800 tracking-tight">Raise an Emergency Request</h1>
-        <p className="text-slate-500 text-sm mt-1">Donors will be notified by wave radius across WhatsApp</p>
+        <p className="text-slate-500 text-sm mt-1">Donors are alerted in waves by distance (simulated in this demo)</p>
       </div>
 
       <div
@@ -306,6 +354,59 @@ export default function CreateRequestPage({ publicConfig }: CreateRequestPagePro
                 <span>Hospital & Location</span>
               </h2>
 
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-bold text-slate-700 uppercase tracking-wide mr-auto">
+                    Find a hospital (OpenStreetMap)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => void searchNearby(true)}
+                    disabled={nearbyLoading}
+                    className="min-h-[40px] px-3 rounded-lg bg-slate-800 text-white text-xs font-bold disabled:opacity-60"
+                  >
+                    Near my location
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void searchNearby(false)}
+                    disabled={nearbyLoading}
+                    className="min-h-[40px] px-3 rounded-lg border border-slate-300 bg-white text-slate-800 text-xs font-bold disabled:opacity-60"
+                  >
+                    Near central Hyderabad
+                  </button>
+                </div>
+                {nearbyLoading && <p className="text-xs text-slate-600">Looking up hospitals…</p>}
+                {nearbyError && (
+                  <p role="alert" className="text-xs font-semibold text-amber-800">
+                    {nearbyError}
+                  </p>
+                )}
+                {nearby.length > 0 && (
+                  <ul className="max-h-52 overflow-y-auto divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
+                    {nearby.map((f) => (
+                      <li key={f.id}>
+                        <button
+                          type="button"
+                          onClick={() => pickFacility(f)}
+                          className="w-full text-left px-3 py-2.5 hover:bg-rose-50 focus-visible:bg-rose-50"
+                        >
+                          <span className="block text-sm font-bold text-slate-800">{f.name}</span>
+                          <span className="block text-xs text-slate-600">
+                            {f.distanceKm} km · {f.type === 'blood_bank' ? 'Blood bank' : 'Hospital'} · {f.address}
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <p className="text-xs text-slate-600">
+                  {coordsFromPick
+                    ? 'Donors will be matched around the hospital you picked.'
+                    : 'Until you pick a hospital here, donors are matched around central Hyderabad.'}
+                </p>
+              </div>
+
               <div>
                 <label htmlFor="req-hospital-name" className="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">
                   Hospital Name
@@ -344,7 +445,7 @@ export default function CreateRequestPage({ publicConfig }: CreateRequestPagePro
               <div className="bg-amber-50 border border-amber-200 rounded-xl p-4">
                 <div className="flex items-center space-x-2 mb-2">
                   <AlertTriangle className="w-4 h-4 text-amber-700" aria-hidden="true" />
-                  <span className="text-xs font-bold text-amber-900 uppercase tracking-wide">WhatsApp Message Preview</span>
+                  <span className="text-xs font-bold text-amber-900 uppercase tracking-wide">Alert Message Preview</span>
                 </div>
                 <p className="text-xs text-amber-950 font-mono bg-white/80 p-3 rounded-lg border border-amber-100 leading-relaxed break-words">
                   "{messagePreview}"
@@ -417,7 +518,7 @@ export default function CreateRequestPage({ publicConfig }: CreateRequestPagePro
                   clearAuthSession();
                   setOtpVerified(false);
                 }}
-                phoneLabel="Your Mobile Number (WhatsApp)"
+                phoneLabel="Your Mobile Number"
                 verifyButtonLabel="Verify Number"
               />
 

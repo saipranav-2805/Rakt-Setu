@@ -10,7 +10,6 @@ import { RateLimitBucket } from '../../src/models/RateLimitBucket.js';
 import { RequestModel } from '../../src/models/Request.js';
 import { User } from '../../src/models/User.js';
 import { cancelRequestTimers } from '../../src/services/waveService.js';
-import { maskPhone } from '../../src/utils/phone.js';
 
 describe('API Integration: Phase 6 Security Hardening, Validation & Rate Limiting', () => {
   const MONGODB_TEST_URI =
@@ -18,14 +17,10 @@ describe('API Integration: Phase 6 Security Hardening, Validation & Rate Limitin
   const TEST_IP = '198.51.100.166';
 
   const requesterPhone = '+919866100001';
-  const adminPhone = '+919866100002';
-  const targetBanPhone = '+919866100003';
-  const testPhones = [requesterPhone, adminPhone, targetBanPhone];
+  const testPhones = [requesterPhone];
 
   let requesterId = '';
   let requesterToken = '';
-  let adminToken = '';
-  let targetBanUserId = '';
   let existingRequestId = '';
   const existingRequestCode = 'RS-SEC001';
   const createdRequestIds: string[] = [];
@@ -49,7 +44,7 @@ describe('API Integration: Phase 6 Security Hardening, Validation & Rate Limitin
     exactMatchOnly: false
   };
 
-  function signAccessToken(userId: string, role: 'requester' | 'donor' | 'admin'): string {
+  function signAccessToken(userId: string, role: 'requester' | 'donor'): string {
     return jwt.sign({ userId, role }, env.jwtAccessSecret, { expiresIn: '15m' });
   }
 
@@ -91,22 +86,10 @@ describe('API Integration: Phase 6 Security Hardening, Validation & Rate Limitin
     await mongoose.connect(MONGODB_TEST_URI);
     await cleanupTestData();
 
-    const [requester, admin, target] = await User.create([
+    const [requester] = await User.create([
       {
         phone: requesterPhone,
         name: 'Security Test Requester',
-        role: 'requester',
-        status: 'active'
-      },
-      {
-        phone: adminPhone,
-        name: 'Security Test Admin',
-        role: 'admin',
-        status: 'active'
-      },
-      {
-        phone: targetBanPhone,
-        name: 'Target Abuse User',
         role: 'requester',
         status: 'active'
       }
@@ -114,8 +97,6 @@ describe('API Integration: Phase 6 Security Hardening, Validation & Rate Limitin
 
     requesterId = requester._id.toString();
     requesterToken = signAccessToken(requesterId, 'requester');
-    adminToken = signAccessToken(admin._id.toString(), 'admin');
-    targetBanUserId = target._id.toString();
 
     const existingReq = await RequestModel.create({
       code: existingRequestCode,
@@ -177,7 +158,7 @@ describe('API Integration: Phase 6 Security Hardening, Validation & Rate Limitin
       expect(res.body.code).toBe('VALIDATION_ERROR');
     });
 
-    it('rejects $-operator query parameters (?code[$ne]=1 and ?includeDemo[$gt]=a) with 400 VALIDATION_ERROR', async () => {
+    it('rejects $-operator query parameters (?code[$ne]=1) with 400 VALIDATION_ERROR', async () => {
       const publicReqRes = await request(app)
         .get(`/api/v1/requests/${existingRequestCode}?code[$ne]=1`)
         .set('X-Forwarded-For', TEST_IP);
@@ -186,14 +167,6 @@ describe('API Integration: Phase 6 Security Hardening, Validation & Rate Limitin
       expect(publicReqRes.body.success).toBe(false);
       expect(publicReqRes.body.code).toBe('VALIDATION_ERROR');
 
-      const adminReqRes = await request(app)
-        .get('/api/v1/admin/requests?includeDemo[$gt]=a')
-        .set('Authorization', `Bearer ${adminToken}`)
-        .set('X-Forwarded-For', TEST_IP);
-
-      expect(adminReqRes.status).toBe(400);
-      expect(adminReqRes.body.success).toBe(false);
-      expect(adminReqRes.body.code).toBe('VALIDATION_ERROR');
     });
   });
 
@@ -248,31 +221,6 @@ describe('API Integration: Phase 6 Security Hardening, Validation & Rate Limitin
       expect(badBodyRes.body.issues.length).toBeGreaterThan(0);
     });
 
-    it('returns 400 VALIDATION_ERROR with issues for invalid ObjectId or malformed body on POST /api/v1/admin/users/:id/ban', async () => {
-      const invalidIdRes = await request(app)
-        .post('/api/v1/admin/users/not-an-object-id/ban')
-        .set('Authorization', `Bearer ${adminToken}`)
-        .set('X-Forwarded-For', TEST_IP)
-        .send({ reason: 'Spam behavior' });
-
-      expect(invalidIdRes.status).toBe(400);
-      expect(invalidIdRes.body.success).toBe(false);
-      expect(invalidIdRes.body.code).toBe('VALIDATION_ERROR');
-      expect(Array.isArray(invalidIdRes.body.issues)).toBe(true);
-      expect(invalidIdRes.body.issues.length).toBeGreaterThan(0);
-
-      const badBodyRes = await request(app)
-        .post(`/api/v1/admin/users/${targetBanUserId}/ban`)
-        .set('Authorization', `Bearer ${adminToken}`)
-        .set('X-Forwarded-For', TEST_IP)
-        .send({ reason: 'x', unknownField: true });
-
-      expect(badBodyRes.status).toBe(400);
-      expect(badBodyRes.body.success).toBe(false);
-      expect(badBodyRes.body.code).toBe('VALIDATION_ERROR');
-      expect(Array.isArray(badBodyRes.body.issues)).toBe(true);
-      expect(badBodyRes.body.issues.length).toBeGreaterThan(0);
-    });
   });
 
   describe('3. Request Creation Rate Limiter', () => {
@@ -330,26 +278,6 @@ describe('API Integration: Phase 6 Security Hardening, Validation & Rate Limitin
         code: 'INVALID_JSON',
         error: expect.any(String)
       });
-    });
-  });
-
-  describe('5. No Raw Phone / PII Leak in Admin Ban Response', () => {
-    it('masks the banned user phone in POST /api/v1/admin/users/:id/ban response message', async () => {
-      const res = await request(app)
-        .post(`/api/v1/admin/users/${targetBanUserId}/ban`)
-        .set('Authorization', `Bearer ${adminToken}`)
-        .set('X-Forwarded-For', TEST_IP)
-        .send({ reason: 'Repeated fraudulent emergency requests' });
-
-      expect(res.status).toBe(200);
-      expect(res.body.success).toBe(true);
-      expect(res.body.message).toContain('•••••');
-      expect(res.body.message).toBe(`User ${maskPhone(targetBanPhone)} has been banned.`);
-      expect(res.body.message).not.toContain(targetBanPhone);
-      expect(res.body.message).not.toContain(targetBanPhone.replace('+91', ''));
-
-      const updatedTarget = await User.findById(targetBanUserId).lean();
-      expect(updatedTarget?.status).toBe('banned');
     });
   });
 });

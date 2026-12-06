@@ -1,0 +1,195 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Database, Link2, Radio } from 'lucide-react';
+import { LiveOverview, liveAPI } from '../services/api';
+
+const POLL_MS = 3000;
+
+function timeAgo(iso: string, now: number): string {
+  const seconds = Math.max(0, Math.round((now - new Date(iso).getTime()) / 1000));
+  if (seconds < 60) return `${seconds}s ago`;
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 60) return `${minutes}m ago`;
+  return `${Math.round(minutes / 60)}h ago`;
+}
+
+export default function LiveDataPage() {
+  const [data, setData] = useState<LiveOverview | null>(null);
+  const [error, setError] = useState('');
+  const [deltas, setDeltas] = useState<Record<string, number>>({});
+  const [now, setNow] = useState(() => Date.now());
+  const previousCounts = useRef<Record<string, number>>({});
+  const seenAudit = useRef<Set<string>>(new Set());
+  const [freshAudit, setFreshAudit] = useState<Set<string>>(new Set());
+
+  const load = useCallback(async () => {
+    try {
+      const res = await liveAPI.overview();
+      const next = res.data;
+      const changes: Record<string, number> = {};
+      next.collections.forEach((c) => {
+        const before = previousCounts.current[c.name];
+        if (before !== undefined && c.count !== before) changes[c.name] = c.count - before;
+        previousCounts.current[c.name] = c.count;
+      });
+      const fresh = new Set<string>();
+      next.recentAudit.forEach((a) => {
+        if (seenAudit.current.size > 0 && !seenAudit.current.has(a.hash)) fresh.add(a.hash);
+        seenAudit.current.add(a.hash);
+      });
+      if (Object.keys(changes).length) {
+        setDeltas(changes);
+        window.setTimeout(() => setDeltas({}), 2500);
+      }
+      if (fresh.size) {
+        setFreshAudit(fresh);
+        window.setTimeout(() => setFreshAudit(new Set()), 2500);
+      }
+      setData(next);
+      setNow(Date.now());
+      setError('');
+    } catch {
+      setError('Could not reach the server. It may be waking up; retrying.');
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+    const timer = window.setInterval(() => {
+      if (!document.hidden) void load();
+    }, POLL_MS);
+    return () => window.clearInterval(timer);
+  }, [load]);
+
+  return (
+    <div className="space-y-8">
+      <header className="space-y-2">
+        <p className="inline-flex items-center gap-2 text-sm font-bold text-[#8A1F3D]">
+          <Radio className="w-4 h-4 animate-pulse" aria-hidden="true" /> Updates every {POLL_MS / 1000} seconds
+        </p>
+        <h1 className="text-3xl font-extrabold text-[#1B1F2A]">What the database holds right now</h1>
+        <p className="text-base text-[#4B5563] max-w-3xl">
+          This page reads MongoDB directly. Open the{' '}
+          <Link to="/" className="underline font-semibold text-[#8A1F3D]">
+            live demo
+          </Link>{' '}
+          in another tab, start a scenario, and watch the counts climb and new audit rows appear. Phone numbers,
+          emails and names are never shown here.
+        </p>
+      </header>
+
+      {error && (
+        <div role="alert" className="rounded-xl bg-amber-50 border border-amber-300 px-4 py-3 text-sm font-semibold text-amber-900">
+          {error}
+        </div>
+      )}
+
+      <section aria-label="Collection counts" className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+        {(data?.collections ?? []).map((c) => (
+          <div key={c.name} className="bg-white rounded-2xl border border-[#E5DEDC] p-4 shadow-sm">
+            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-[#4B5563]">
+              <Database className="w-3.5 h-3.5" aria-hidden="true" />
+              {c.name}
+            </div>
+            <div className="mt-2 flex items-baseline gap-2">
+              <span className="text-3xl font-black text-[#1B1F2A] tabular-nums">{c.count}</span>
+              {deltas[c.name] ? (
+                <span className="text-sm font-bold text-emerald-700 animate-pulse">
+                  {deltas[c.name] > 0 ? `+${deltas[c.name]}` : deltas[c.name]}
+                </span>
+              ) : null}
+            </div>
+            {c.demoCount !== undefined && (
+              <div className="text-xs text-[#4B5563] mt-1">{c.demoCount} from demo runs</div>
+            )}
+          </div>
+        ))}
+      </section>
+
+      <section aria-labelledby="recent-requests" className="space-y-3">
+        <h2 id="recent-requests" className="text-xl font-extrabold text-[#1B1F2A]">
+          Latest requests
+        </h2>
+        <div className="overflow-x-auto bg-white rounded-2xl border border-[#E5DEDC] shadow-sm">
+          <table className="w-full text-sm text-left">
+            <thead className="bg-[#F8F5F4] text-xs uppercase tracking-wide text-[#4B5563]">
+              <tr>
+                <th scope="col" className="px-4 py-3">Code</th>
+                <th scope="col" className="px-4 py-3">Blood</th>
+                <th scope="col" className="px-4 py-3">State</th>
+                <th scope="col" className="px-4 py-3">Units</th>
+                <th scope="col" className="px-4 py-3">Wave</th>
+                <th scope="col" className="px-4 py-3">Hospital</th>
+                <th scope="col" className="px-4 py-3">Created</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(data?.recentRequests ?? []).map((r) => (
+                <tr key={r.code} className="border-t border-[#F0EBE9]">
+                  <td className="px-4 py-3 font-mono font-bold">
+                    {r.isDemo ? (
+                      r.code
+                    ) : (
+                      <Link to={`/r/${r.code}`} className="underline text-[#8A1F3D]">
+                        {r.code}
+                      </Link>
+                    )}
+                    {r.isDemo && (
+                      <span className="ml-2 rounded-full bg-amber-100 text-amber-900 text-[10px] font-bold px-2 py-0.5">
+                        demo
+                      </span>
+                    )}
+                  </td>
+                  <td className="px-4 py-3 font-bold">{r.bloodGroup}</td>
+                  <td className="px-4 py-3">{r.state}</td>
+                  <td className="px-4 py-3 tabular-nums">
+                    {r.unitsConfirmed} / {r.unitsNeeded}
+                  </td>
+                  <td className="px-4 py-3 tabular-nums">{r.wave}</td>
+                  <td className="px-4 py-3 max-w-[260px] truncate">{r.hospital}</td>
+                  <td className="px-4 py-3 whitespace-nowrap text-[#4B5563]">{timeAgo(r.createdAt, now)}</td>
+                </tr>
+              ))}
+              {data && data.recentRequests.length === 0 && (
+                <tr>
+                  <td colSpan={7} className="px-4 py-6 text-center text-[#4B5563]">
+                    No requests yet. Start the demo to create one.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section aria-labelledby="audit-chain" className="space-y-3">
+        <h2 id="audit-chain" className="text-xl font-extrabold text-[#1B1F2A]">
+          Audit chain
+        </h2>
+        <p className="text-sm text-[#4B5563] max-w-3xl">
+          Every event stores the hash of the one before it. Change any past row and every hash after it stops
+          matching.
+        </p>
+        <ol className="space-y-2">
+          {(data?.recentAudit ?? []).map((a) => (
+            <li
+              key={a.hash}
+              className={`rounded-xl border px-4 py-3 bg-white flex flex-wrap items-center gap-x-4 gap-y-1 transition-colors ${
+                freshAudit.has(a.hash) ? 'border-emerald-400 bg-emerald-50' : 'border-[#E5DEDC]'
+              }`}
+            >
+              <span className="font-bold text-[#1B1F2A] min-w-[170px]">{a.type}</span>
+              <span className="text-xs text-[#4B5563]">{a.requestCode ?? 'system'}</span>
+              <span className="ml-auto inline-flex items-center gap-2 font-mono text-xs text-[#4B5563]">
+                <span>{a.prevHash}</span>
+                <Link2 className="w-3.5 h-3.5" aria-hidden="true" />
+                <span className="font-bold text-[#1B1F2A]">{a.hash}</span>
+              </span>
+              <span className="text-xs text-[#4B5563] w-full sm:w-auto">{timeAgo(a.createdAt, now)}</span>
+            </li>
+          ))}
+        </ol>
+      </section>
+    </div>
+  );
+}

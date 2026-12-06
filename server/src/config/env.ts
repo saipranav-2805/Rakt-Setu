@@ -1,6 +1,8 @@
 import crypto from 'crypto';
 
-export type OtpProviderName = 'console' | 'demo';
+export type OtpProviderName = 'console' | 'demo' | 'email';
+
+export type EmailProviderName = 'console' | 'brevo' | 'resend';
 
 export type NotifyProviderName = 'mock';
 
@@ -8,7 +10,9 @@ export type CookieSameSite = 'none' | 'lax' | 'strict';
 
 const VALID_COOKIE_SAME_SITE: readonly CookieSameSite[] = ['none', 'lax', 'strict'];
 
-const VALID_OTP_PROVIDERS: readonly OtpProviderName[] = ['console', 'demo'];
+const VALID_OTP_PROVIDERS: readonly OtpProviderName[] = ['console', 'demo', 'email'];
+
+const VALID_EMAIL_PROVIDERS: readonly EmailProviderName[] = ['console', 'brevo', 'resend'];
 
 const VALID_NOTIFY_PROVIDERS: readonly NotifyProviderName[] = ['mock'];
 
@@ -71,6 +75,17 @@ export function resolveOtpProvider(): OtpProviderName {
     );
   }
   return raw as OtpProviderName;
+}
+
+export function resolveEmailProvider(): EmailProviderName {
+  const raw = process.env.EMAIL_PROVIDER?.trim().toLowerCase();
+  if (!raw) return 'console';
+  if (!VALID_EMAIL_PROVIDERS.includes(raw as EmailProviderName)) {
+    throw new Error(
+      `Invalid configuration: EMAIL_PROVIDER="${raw}" must be one of ${VALID_EMAIL_PROVIDERS.join(', ')}`
+    );
+  }
+  return raw as EmailProviderName;
 }
 
 export function resolveNotifyProvider(): NotifyProviderName {
@@ -163,14 +178,15 @@ export interface ValidatedEnv {
   readonly otpTtlSeconds: number;
   readonly otpProvider: OtpProviderName;
   readonly notifyProvider: NotifyProviderName;
+  readonly emailProvider: EmailProviderName;
+  readonly emailFrom: string;
+  readonly emailFromName: string;
   readonly allowRealSendToSeeded: boolean;
-  readonly publicApiUrl: string;
   readonly demoEnabled: boolean;
   readonly demoMode: boolean;
   readonly demoWaveSeconds: number;
   readonly demoMaxConcurrentScenarios: number;
   readonly fastForwardWaveSeconds: number;
-  readonly adminPhones: string[];
 }
 
 /**
@@ -251,14 +267,20 @@ export const env: ValidatedEnv = {
   get otpProvider(): OtpProviderName {
     return resolveOtpProvider();
   },
+  get emailProvider(): EmailProviderName {
+    return resolveEmailProvider();
+  },
+  get emailFrom(): string {
+    return process.env.EMAIL_FROM?.trim() || 'no-reply@example.com';
+  },
+  get emailFromName(): string {
+    return process.env.EMAIL_FROM_NAME?.trim() || 'RaktSetu';
+  },
   get notifyProvider(): NotifyProviderName {
     return resolveNotifyProvider();
   },
   get allowRealSendToSeeded(): boolean {
     return process.env.ALLOW_REAL_SEND_TO_SEEDED?.trim().toLowerCase() === 'true';
-  },
-  get publicApiUrl(): string {
-    return process.env.PUBLIC_API_URL?.trim() || '';
   },
   get demoEnabled(): boolean {
     return (
@@ -280,9 +302,6 @@ export const env: ValidatedEnv = {
   get fastForwardWaveSeconds(): number {
     return env.demoWaveSeconds;
   },
-  get adminPhones(): string[] {
-    return parseCommaList(process.env.ADMIN_PHONES);
-  }
 };
 
 export function getEnv(): ValidatedEnv {
@@ -299,6 +318,7 @@ export function validateEnv(): ValidatedEnv {
   resolveOtpProvider();
   resolveOtpTtlSeconds();
   resolveNotifyProvider();
+  resolveEmailProvider();
   resolveCookieSameSite(nodeEnv);
   resolveCorsPreviewRegex();
 
@@ -314,6 +334,22 @@ export function validateEnv(): ValidatedEnv {
 
     if (!process.env.CORS_ORIGIN?.trim() && !process.env.CLIENT_ORIGIN?.trim()) {
       errors.push('CORS_ORIGIN (or CLIENT_ORIGIN) is required in production');
+    }
+
+    if (resolveOtpProvider() === 'email') {
+      const provider = resolveEmailProvider();
+      if (provider === 'console') {
+        errors.push('OTP_PROVIDER=email requires EMAIL_PROVIDER=brevo or resend in production');
+      }
+      if (provider === 'brevo' && !process.env.BREVO_API_KEY?.trim()) {
+        errors.push('BREVO_API_KEY is required when EMAIL_PROVIDER=brevo');
+      }
+      if (provider === 'resend' && !process.env.RESEND_API_KEY?.trim()) {
+        errors.push('RESEND_API_KEY is required when EMAIL_PROVIDER=resend');
+      }
+      if (!process.env.EMAIL_FROM?.trim()) {
+        errors.push('EMAIL_FROM is required when OTP_PROVIDER=email');
+      }
     }
 
     if (errors.length > 0) {

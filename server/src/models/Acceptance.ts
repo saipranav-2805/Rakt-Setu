@@ -63,7 +63,7 @@ const AcceptanceSchema = new Schema<IAcceptance>(
   }
 );
 
-// Blueprint Section 9 Required Index:
+// Required index:
 // Unique compound index on (requestId, donorId) prevents duplicates
 AcceptanceSchema.index({ requestId: 1, donorId: 1 }, { unique: true });
 AcceptanceSchema.index({ demoExpiresAt: 1 }, { expireAfterSeconds: 0 });

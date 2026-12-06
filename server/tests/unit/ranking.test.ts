@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { calculateDonorScore, rankCandidates, DonorRankingInput } from '../../src/services/matching/ranking.js';
 
-describe('Donor Multi-Factor Ranking Engine (Blueprint Section 12.2)', () => {
+describe('Donor Multi-Factor Ranking Engine', () => {
   const refDate = new Date('2026-11-21T12:00:00.000Z');
 
   it('accurately computes proximity, response, exact match, recency, and fatigue', () => {

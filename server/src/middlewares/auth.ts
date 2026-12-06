@@ -17,7 +17,7 @@ export interface AuthenticatedRequest extends Request {
 }
 
 export const DEMO_FORBIDDEN_MESSAGE =
-  'Demo sessions cannot access production accounts or admin routes';
+  'Demo sessions cannot access production accounts or routes';
 
 interface JwtAccessPayload {
   userId: string;
@@ -101,18 +101,4 @@ export function requireRealUser(req: AuthenticatedRequest, res: Response, next: 
     return;
   }
   next();
-}
-
-export function requireRole(...roles: UserRole[]) {
-  return (req: AuthenticatedRequest, res: Response, next: NextFunction): void => {
-    if (isDemoRequestUser(req)) {
-      res.status(403).json({ success: false, error: DEMO_FORBIDDEN_MESSAGE });
-      return;
-    }
-    if (!req.user || !roles.includes(req.user.role)) {
-      res.status(403).json({ success: false, error: 'Insufficient permissions for this resource' });
-      return;
-    }
-    next();
-  };
 }

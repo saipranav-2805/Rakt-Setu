@@ -115,7 +115,7 @@ export default function DisclaimerPage() {
           </div>
           <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
             In alignment with the <strong>Digital Personal Data Protection (DPDP) Act, 2023</strong>, donors provide
-            explicit, purpose-limited consent for emergency matching and WhatsApp dispatch. Donor phone numbers remain
+            explicit, purpose-limited consent for emergency matching and alert dispatch. Donor phone numbers remain
             masked until the donor explicitly accepts a request.
           </p>
           <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 flex items-start gap-2.5">

@@ -81,7 +81,7 @@ export default function DonorOnboardingPage({ publicConfig }: DonorOnboardingPag
       return;
     }
     if (!otpVerified) {
-      setError('Please verify your WhatsApp number before continuing.');
+      setError('Please verify your mobile number before continuing.');
       return;
     }
     setError('');
@@ -92,7 +92,7 @@ export default function DonorOnboardingPage({ publicConfig }: DonorOnboardingPag
     e.preventDefault();
     if (!otpVerified || !getStoredToken()) {
       setOtpVerified(false);
-      setError('Please verify your WhatsApp number in Step 1 before submitting.');
+      setError('Please verify your mobile number in Step 1 before submitting.');
       return;
     }
 
@@ -142,13 +142,13 @@ export default function DonorOnboardingPage({ publicConfig }: DonorOnboardingPag
           <h2 className="text-2xl font-black text-slate-800 mb-2">You're a RaktSetu Donor! 🩸</h2>
           <p className="text-slate-600 text-sm leading-relaxed mb-6">
             Thank you for joining as a voluntary donor. When an emergency matching request is raised
-            near your location, you'll receive an instant WhatsApp notification.
+            near your location, you'll receive an instant alert (simulated in this demo).
           </p>
           <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-4 text-xs text-emerald-800 text-left space-y-1 mb-6">
             <div className="font-bold text-emerald-700 mb-2">What happens next?</div>
             <div>✓ Your profile is indexed in our geospatial database</div>
             <div>✓ Emergency requests within {maxTravelKm} km will trigger your notification</div>
-            <div>✓ You can respond directly from the WhatsApp message</div>
+            <div>✓ You can respond directly from the alert</div>
           </div>
           <button
             onClick={() => navigate('/')}
@@ -269,8 +269,8 @@ export default function DonorOnboardingPage({ publicConfig }: DonorOnboardingPag
                   clearAuthSession();
                   setOtpVerified(false);
                 }}
-                phoneLabel="WhatsApp Number"
-                verifyButtonLabel="Verify WhatsApp Number"
+                phoneLabel="Mobile Number"
+                verifyButtonLabel="Verify Mobile Number"
               />
 
               {error && (
@@ -466,7 +466,7 @@ export default function DonorOnboardingPage({ publicConfig }: DonorOnboardingPag
                     className="mt-0.5 rounded text-blood-600 focus:ring-blood-600"
                   />
                   <span className="text-xs text-slate-700 leading-relaxed">
-                    I consent to receiving WhatsApp notifications for matching urgent blood requests. I understand I can withdraw consent at any time.
+                    I consent to receiving alert notifications for matching urgent blood requests. I understand I can withdraw consent at any time.
                   </span>
                 </label>
               </div>
@@ -508,7 +508,7 @@ export default function DonorOnboardingPage({ publicConfig }: DonorOnboardingPag
 
               {!otpVerified && (
                 <p role="alert" className="text-xs text-amber-800 text-center bg-amber-50 border border-amber-200 px-3 py-2 rounded-lg">
-                  ⚠️ Please verify your WhatsApp number in Step 1 before submitting.
+                  ⚠️ Please verify your mobile number in Step 1 before submitting.
                 </p>
               )}
             </div>

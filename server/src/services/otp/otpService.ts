@@ -7,6 +7,8 @@ import {
 } from '../../models/RateLimitBucket.js';
 import { appendAuditEvent } from '../audit/hashChain.js';
 import { getOtpSender, OtpDeliveryError } from '../notifications/index.js';
+import { maskEmail } from '../email/EmailSender.js';
+import { User } from '../../models/User.js';
 import { hashPhone, maskPhone, normalizePhoneE164 } from '../../utils/phone.js';
 
 export const OTP_MAX_ATTEMPTS = 5;
@@ -27,6 +29,8 @@ export type OtpServiceErrorCode =
   | 'SANDBOX_NOT_JOINED'
   | 'SESSION_EXPIRED'
   | 'PROVIDER_UNCONFIGURED'
+  | 'EMAIL_REQUIRED'
+  | 'EMAIL_IN_USE'
   | 'DELIVERY_FAILED';
 
 export interface OtpServiceErrorOptions {
@@ -59,6 +63,7 @@ export class OtpServiceError extends Error {
 export interface SendOtpResult {
   phoneE164: string;
   maskedPhone: string;
+  maskedEmail?: string;
   cooldownSeconds: number;
   expiresInSeconds: number;
   providerMessageId?: string;
@@ -70,6 +75,7 @@ export interface VerifyOtpResult {
   maskedPhone: string;
   phoneHash: string;
   purpose: OtpPurpose;
+  email?: string;
 }
 
 /**
@@ -129,7 +135,8 @@ function secondsUntil(target: Date, now: Date): number {
  */
 export async function sendOtpChallenge(
   rawPhone: string,
-  purpose: OtpPurpose = 'login'
+  purpose: OtpPurpose = 'login',
+  emailInput?: string
 ): Promise<SendOtpResult> {
   const phoneE164 = normalizePhoneE164(rawPhone);
   if (!phoneE164) {
@@ -161,6 +168,37 @@ export async function sendOtpChallenge(
     );
   }
 
+  // The email channel needs a destination. An existing account always receives the code at the
+  // email on file (so knowing a phone number is not enough to hijack it); a new number must supply one.
+  const sender = getOtpSender();
+  let deliveryEmail: string | undefined;
+  if (sender.name === 'email') {
+    const account = await User.findOne({ phone: phoneE164 }).select('email').lean().exec();
+    if (account) {
+      deliveryEmail = account.email;
+      if (!deliveryEmail) {
+        throw new OtpServiceError(
+          'EMAIL_REQUIRED',
+          'This account has no email on file, so a code cannot be sent.',
+          403
+        );
+      }
+    } else {
+      deliveryEmail = emailInput?.trim().toLowerCase();
+      if (!deliveryEmail) {
+        throw new OtpServiceError(
+          'EMAIL_REQUIRED',
+          'Enter an email address to create your account. The code is sent there.',
+          400
+        );
+      }
+      const taken = await User.exists({ email: deliveryEmail });
+      if (taken) {
+        throw new OtpServiceError('EMAIL_IN_USE', 'That email is already linked to another account', 409);
+      }
+    }
+  }
+
   // Enforce 5 sends/phone/hour via persistent MongoDB TTL RateLimitBucket
   const bucketKey = `otp:phone:${phoneE164}`;
   const bucket = await incrementRateLimitBucket(bucketKey, OTP_PHONE_RATE_LIMIT_WINDOW_MS);
@@ -179,11 +217,10 @@ export async function sendOtpChallenge(
   const expiresAt = new Date(now.getTime() + ttlSeconds * 1000);
   const resendAvailableAt = new Date(now.getTime() + OTP_RESEND_COOLDOWN_MS);
 
-  const sender = getOtpSender();
   let deliveryResult: { providerMessageId?: string };
 
   try {
-    deliveryResult = await sender.send(phoneE164, code, { purpose });
+    deliveryResult = await sender.send(phoneE164, code, { purpose, email: deliveryEmail });
   } catch (err) {
     // Do not penalize hourly quota or cooldown if provider failed before delivery
     await decrementRateLimitBucket(bucketKey).catch(() => undefined);
@@ -210,6 +247,7 @@ export async function sendOtpChallenge(
       $set: {
         phone: phoneE164,
         purpose,
+        ...(deliveryEmail ? { email: deliveryEmail } : {}),
         codeHash,
         attempts: preservedAttempts,
         lockedUntil: null,
@@ -239,6 +277,7 @@ export async function sendOtpChallenge(
   return {
     phoneE164,
     maskedPhone,
+    ...(deliveryEmail ? { maskedEmail: maskEmail(deliveryEmail) } : {}),
     cooldownSeconds: OTP_RESEND_COOLDOWN_SECONDS,
     expiresInSeconds: ttlSeconds,
     providerMessageId: deliveryResult.providerMessageId,
@@ -392,6 +431,7 @@ export async function verifyOtpChallenge(
     phoneE164,
     maskedPhone,
     phoneHash,
-    purpose
+    purpose,
+    ...(consumed.email ? { email: consumed.email } : {})
   };
 }

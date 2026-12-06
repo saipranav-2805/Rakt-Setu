@@ -7,6 +7,24 @@ import { cancelRequestTimers } from '../waveService.js';
 import { sseManager } from '../sse/sseManager.js';
 import { appendAuditEvent } from '../audit/hashChain.js';
 import { maskPhone } from '../../utils/phone.js';
+import { User } from '../../models/User.js';
+import { emailRequesterUpdate } from '../email/notify.js';
+
+async function notifyRequesterOfAcceptance(
+  request: { requesterId: Types.ObjectId; code: string; unitsNeeded: number },
+  bloodGroup: string,
+  unitsConfirmed: number
+): Promise<void> {
+  const requester = await User.findById(request.requesterId).select('email').lean().exec();
+  if (!requester?.email) return;
+  const filled = unitsConfirmed >= request.unitsNeeded;
+  await emailRequesterUpdate({
+    to: requester.email,
+    requestCode: request.code,
+    headline: filled ? 'All units are now covered' : 'A donor has accepted your request',
+    detail: `${unitsConfirmed} of ${request.unitsNeeded} unit(s) confirmed (${bloodGroup} donor). Open the dashboard to see their contact details.`
+  });
+}
 
 const scopedAuditQueues = new Map<string, Promise<unknown>>();
 
@@ -70,7 +88,7 @@ function alreadyRespondedResult(
  * Concurrency-safe donor acceptance & atomic unit accounting.
  * Atomically claims the (requestId, donorId) pair in Acceptance BEFORE incrementing
  * RequestModel.unitsConfirmed so the same donor cannot double-increment unitsConfirmed
- * across concurrent Web /accept and WhatsApp "YES" webhook requests.
+ * across concurrent /accept requests.
  */
 export async function acceptRequestForDonor(
   params: AcceptRequestForDonorParams
@@ -246,6 +264,10 @@ export async function acceptRequestForDonor(
         : { chainScope })
     })
   );
+
+  if (!targetReq.isDemo && acceptanceStatus === 'ACCEPTED') {
+    void notifyRequesterOfAcceptance(targetReq, donor.bloodGroup, updatedRequest?.unitsConfirmed ?? 0);
+  }
 
   return {
     success: true,

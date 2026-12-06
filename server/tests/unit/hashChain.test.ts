@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { canonicalJSON, computeEventHash, GENESIS_HASH } from '../../src/services/audit/hashChain.js';
 
-describe('Append-Only Hash-Chained Audit Log (Blueprint Section 9)', () => {
+describe('Append-Only Hash-Chained Audit Log', () => {
   it('canonicalJSON produces identical strings regardless of object key order', () => {
     const objA = { z: 1, a: 'test', m: { b: 2, a: 1 } };
     const objB = { a: 'test', m: { a: 1, b: 2 }, z: 1 };

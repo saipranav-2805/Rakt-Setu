@@ -34,7 +34,6 @@ function isBlockedRoute(pathname: string): boolean {
   if (
     pathname.startsWith('/r/') ||
     pathname.startsWith('/respond/') ||
-    pathname.startsWith('/admin') ||
     pathname.startsWith('/login') ||
     pathname.startsWith('/demo')
   ) {

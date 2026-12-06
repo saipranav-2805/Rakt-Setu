@@ -9,7 +9,7 @@ export interface WaveConfig {
 }
 
 /**
- * Standard Escalation Waves based on Section 12.3 of the Blueprint
+ * Standard escalation waves
  */
 export const WAVE_SCHEDULE: readonly WaveConfig[] = [
   { waveNumber: 1, radiusKm: 5,  maxDonorsToNotify: 10, waitMinutesCritical: 10, waitMinutesUrgent: 20 },

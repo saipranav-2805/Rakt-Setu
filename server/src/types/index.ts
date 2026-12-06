@@ -1,6 +1,6 @@
 export type BloodGroup = 'A+' | 'A-' | 'B+' | 'B-' | 'AB+' | 'AB-' | 'O+' | 'O-';
 
-export type UserRole = 'requester' | 'donor' | 'admin';
+export type UserRole = 'requester' | 'donor';
 
 export type UserStatus = 'active' | 'banned';
 
@@ -27,7 +27,7 @@ export type NotificationResponse = 'ACCEPTED' | 'DECLINED' | null;
 
 export type AcceptanceStatus = 'ACCEPTED' | 'WAITLISTED' | 'WITHDRAWN' | 'DONATED' | 'NO_SHOW';
 
-export type NotificationChannel = 'whatsapp' | 'sms';
+export type NotificationChannel = 'whatsapp' | 'sms' | 'email';
 
 export interface GeoPoint {
   type: 'Point';

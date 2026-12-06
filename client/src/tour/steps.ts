@@ -47,7 +47,7 @@ export const SITE_TOUR_STEPS: TourStep[] = [
     route: '/',
     selector: '[data-tour="find-blood-cta"]',
     title: 'OTP-Verified Requests',
-    body: 'This starts an emergency request. A phone OTP on WhatsApp verifies the requester to prevent fake requests.',
+    body: 'This starts an emergency request. A phone OTP verifies the requester to prevent fake requests.',
     placement: 'top',
     waitForMs: 4000
   },

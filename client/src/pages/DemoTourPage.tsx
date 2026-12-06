@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import L from 'leaflet';
 import { Circle, CircleMarker, MapContainer, Marker, Popup, TileLayer, Tooltip, useMap } from 'react-leaflet';
 import {
@@ -24,6 +24,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import DemoTourOverlay from '../components/DemoTourOverlay';
+import SimulationReport from '../components/SimulationReport';
 import { useEventSource } from '../hooks/useEventSource';
 import {
   API_ORIGIN,
@@ -37,6 +38,7 @@ import {
   DemoTimelineEvent,
   PublicOtpConfig,
   demoAPI,
+  DemoScenarioKey,
   getDemoScenarioId,
   getDemoToken,
   setDemoSession,
@@ -118,6 +120,12 @@ interface DemoTourPageProps {
 export default function DemoTourPage({ publicConfig }: DemoTourPageProps) {
   const { scenarioId = '' } = useParams<{ scenarioId: string }>();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const scenarioParam = searchParams.get('scenario');
+  const scenarioKey: DemoScenarioKey | undefined =
+    scenarioParam === 'rare-blood' || scenarioParam === 'mass-casualty' || scenarioParam === 'standard'
+      ? scenarioParam
+      : undefined;
 
   const [demoToken, setDemoToken] = useState<string | null>(() => {
     const storedScenario = getDemoScenarioId();
@@ -220,7 +228,7 @@ export default function DemoTourPage({ publicConfig }: DemoTourPageProps) {
 
         if (!stateData?.request && startedScenarioRef.current !== scenarioId) {
           startedScenarioRef.current = scenarioId;
-          const startRes = await demoAPI.startScenario(scenarioId, demoToken);
+          const startRes = await demoAPI.startScenario(scenarioId, demoToken, scenarioKey);
           if (!active) return;
           if (startRes.data?.request) {
             setRequest(startRes.data.request);
@@ -331,7 +339,7 @@ export default function DemoTourPage({ publicConfig }: DemoTourPageProps) {
       if (res.data?.success && res.data.scenarioId && res.data.accessToken) {
         setDemoSession(res.data.scenarioId, res.data.accessToken);
         startedScenarioRef.current = null;
-        navigate(`/demo/${res.data.scenarioId}`);
+        navigate(`/demo/${res.data.scenarioId}${scenarioKey ? `?scenario=${scenarioKey}` : ''}`);
       }
     } catch (err) {
       const apiErr = err as ApiError;
@@ -1012,6 +1020,11 @@ export default function DemoTourPage({ publicConfig }: DemoTourPageProps) {
                 </div>
               )}
             </div>
+
+            {/* 5. Simulation report (after the request is fulfilled) */}
+            {maxUnlockedStep >= 7 && (
+              <SimulationReport request={request} notifications={notifications} acceptances={acceptances} />
+            )}
           </div>
         </div>
       )}

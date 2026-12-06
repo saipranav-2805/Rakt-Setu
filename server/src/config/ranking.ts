@@ -1,6 +1,6 @@
 /**
  * Configurable Ranking Weights
- * Blueprint Section 12.2:
+ * Ranking weights:
  * score = 0.40 * proximityScore
  *       + 0.25 * responseScore
  *       + 0.15 * exactMatchBonus
@@ -23,4 +23,4 @@ export const DEFAULT_RANKING_WEIGHTS: RankingWeights = {
   fatigue: 0.10
 };
 
-export const OVER_NOTIFICATION_MULTIPLIER = 4; // Between 3 and 5 times (Section 12.4)
+export const OVER_NOTIFICATION_MULTIPLIER = 4; // Between 3 and 5 times
