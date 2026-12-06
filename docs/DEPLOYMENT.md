@@ -69,10 +69,10 @@ npm run seed
 
 ---
 
-## 🌐 Free-Tier Cloud Deployment (Atlas M0 + Render + Vercel + Twilio)
+## 🌐 Free-Tier Cloud Deployment (Atlas M0 + Render + Vercel)
 
 ```
-Step 1: MongoDB Atlas M0  ──►  Step 2: Render Free API  ──►  Step 3: Vercel SPA  ──►  Step 4: Twilio Sandbox Webhook
+Step 1: MongoDB Atlas M0  ──►  Step 2: Render Free API  ──►  Step 3: Vercel SPA  ──►  Step 4: OTP mode
 ```
 
 ---
@@ -105,7 +105,6 @@ Step 1: MongoDB Atlas M0  ──►  Step 2: Render Free API  ──►  Step 3:
    - `NODE_ENV=production`
    - `RUN_WORKER_IN_API=true`
    - `COOKIE_SAME_SITE=none` (required for cross-site `HttpOnly; Secure; SameSite=None` refresh cookies between Vercel and Render)
-   - `PUBLIC_API_URL=https://<your-render-service>.onrender.com` (exact origin, no trailing slash — required for Twilio `X-Twilio-Signature` validation behind Render's TLS proxy)
    - 32+ character secrets generated via `openssl rand -hex 32` for `OTP_HMAC_SECRET`, `JWT_ACCESS_SECRET`, and `JWT_REFRESH_SECRET`
 5. Deploy and verify `https://<your-render-service>.onrender.com/health` returns HTTP `200` with `"mongo":"connected"` and `"redis":"disabled"`.
 
@@ -125,7 +124,6 @@ Step 1: MongoDB Atlas M0  ──►  Step 2: Render Free API  ──►  Step 3:
 3. SPA routing is already handled by `client/vercel.json` (rewrites `/(.*)` → `/index.html` so direct links like `/r/RS-XXXXXX` and `/admin` never 404 on reload).
 4. Add Vercel **Environment Variables**:
    - `VITE_API_URL` = `https://<your-render-service>.onrender.com` *(exact Render URL, no trailing slash)*
-   - `VITE_APP_NAME` = `RaktSetu`
 5. Deploy and copy your production Vercel URL (e.g. `https://raktsetu.vercel.app`).
 6. Back in **Render → Environment**, set:
    - `CORS_ORIGIN=https://raktsetu.vercel.app` (comma-separated if you also attach a custom domain)
@@ -137,33 +135,15 @@ Step 1: MongoDB Atlas M0  ──►  Step 2: Render Free API  ──►  Step 3:
 
 ---
 
-### Step 4: Twilio WhatsApp Sandbox & Inbound Webhook
+### Step 4: OTP Mode (Hosted Demo)
 
-RaktSetu defaults to `OTP_PROVIDER=twilio_whatsapp` in production so real 6-digit OTPs can be delivered over WhatsApp with a free Twilio trial (no credit card required for trial).
+RaktSetu does not yet include a real WhatsApp/SMS sender. In production the OTP is therefore shown on screen by the `demo` provider, which is intended for hosted demos and portfolio use, **not** for real donors.
 
-1. In the [Twilio Console](https://console.twilio.com), open **Messaging → Try it out → Send a WhatsApp message**.
-2. Copy your **Account SID**, **Auth Token**, and your two-word **Sandbox Join Code** (`join <keyword>`).
-3. In **Sandbox Settings → When a message comes in**, set the webhook URL to:
-   ```text
-   https://<your-render-service>.onrender.com/api/v1/webhooks/whatsapp
-   ```
-   Set the HTTP method to **`POST`**.
-4. Configure these variables in **Render → Environment**:
-   - `OTP_PROVIDER=twilio_whatsapp`
-   - `TWILIO_ACCOUNT_SID=AC...`
-   - `TWILIO_AUTH_TOKEN=...`
-   - `TWILIO_WHATSAPP_FROM=whatsapp:+14155238886`
-   - `TWILIO_SANDBOX_JOIN_CODE=<two-words>`
-   - `PUBLIC_API_URL=https://<your-render-service>.onrender.com`
+Add these variables in **Render → Environment**:
+- `OTP_PROVIDER=demo`
+- `DEMO_ENABLED=true`
 
-#### Official Twilio WhatsApp Sandbox Rules
-- **Shared Sandbox Number:** `+1 415 523 8886` (`whatsapp:+14155238886`).
-- **Opt-In Required:** Every recipient must first send `join <keyword>` from WhatsApp to `+1 415 523 8886`.
-- **24-Hour Customer Service Window:** An inbound message opens a 24-hour window for free-form messages. Outside 24 hours, free-form messages fail with **Twilio Error `63016`** unless you configure a pre-approved Content API template (`TWILIO_OTP_CONTENT_SID=HX...`) or the user sends a fresh inbound message.
-- **72-Hour Sandbox Expiry:** Sandbox sessions expire **72 hours** after joining; sending after expiry fails with **Twilio Error `63015`** (RaktSetu surfaces `SANDBOX_NOT_JOINED` with a `wa.me` join prompt).
-- **Rate Limit:** Shared sandbox throughput is capped at **1 outbound message every 3 seconds**.
-
-*(Optional Alternative: Set `OTP_PROVIDER=meta_cloud` and supply `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_OTP_TEMPLATE_NAME`, `WHATSAPP_WEBHOOK_VERIFY_TOKEN`, and `WHATSAPP_APP_SECRET` to use Meta's free `+1 555` developer test number, limited to 5 manually verified recipient numbers.)*
+`OTP_PROVIDER=console` is refused at boot in production, and the legacy values `twilio_whatsapp` / `meta_cloud` silently fall back to `console`, so the server will not start with them.
 
 ---
 
@@ -174,7 +154,6 @@ RaktSetu defaults to `OTP_PROVIDER=twilio_whatsapp` in production so real 6-digi
 | Variable | Required | Default / Example | Purpose |
 |---|---|---|---|
 | `VITE_API_URL` | **Yes (Prod)** | `https://raktsetu-api.onrender.com` | Backend origin (no trailing slash) used for Axios REST calls and EventSource SSE streams |
-| `VITE_APP_NAME` | No | `RaktSetu` | Application title shown in UI branding |
 
 ### Render / Backend (`server/.env`)
 
@@ -188,7 +167,6 @@ RaktSetu defaults to `OTP_PROVIDER=twilio_whatsapp` in production so real 6-digi
 | `CORS_ORIGIN_PREVIEW_REGEX` | No | `^https://raktsetu-.*\.vercel\.app$` | Optional JS regex string matching dynamic Vercel preview deployment origins |
 | `CLIENT_ORIGIN` | Alias | `https://raktsetu.vercel.app` | Backward-compatibility alias for `CORS_ORIGIN` |
 | `APP_BASE_URL` | **Yes (Prod)** | `https://raktsetu.vercel.app` | Public frontend URL embedded in notification deep links |
-| `PUBLIC_API_URL` | **Yes (Webhooks)** | `https://raktsetu-api.onrender.com` | Exact public API origin (no trailing slash) for Twilio `X-Twilio-Signature` validation |
 | `COOKIE_SAME_SITE` | No | `none` (prod) / `lax` (dev) | Refresh cookie `SameSite` policy (`none` \| `lax` \| `strict`) |
 | `JWT_ACCESS_SECRET` | **Yes (Prod)** | `openssl rand -hex 32` | ≥ 32-char secret for signing 15m access JWTs |
 | `JWT_REFRESH_SECRET` | **Yes (Prod)** | `openssl rand -hex 32` | ≥ 32-char secret for signing 7d rotating refresh JWTs |
@@ -196,21 +174,10 @@ RaktSetu defaults to `OTP_PROVIDER=twilio_whatsapp` in production so real 6-digi
 | `JWT_REFRESH_EXPIRES_IN` | No | `7d` | Refresh token & cookie lifetime |
 | `OTP_HMAC_SECRET` | **Yes (Prod)** | `openssl rand -hex 32` | ≥ 32-char pepper for HMAC-SHA-256 OTP hashes in MongoDB TTL |
 | `OTP_TTL_SECONDS` | No | `300` | OTP challenge expiry in seconds (default 5 min) |
-| `OTP_PROVIDER` | No | `twilio_whatsapp` (prod) / `console` (dev) | `twilio_whatsapp` \| `meta_cloud` \| `console` \| `demo` (`console` fails boot in production) |
-| `NOTIFY_PROVIDER` | No | `mock` | Donor alert channel: `mock` \| `twilio_whatsapp` \| `twilio` \| `whatsapp_cloud` \| `meta_cloud` \| `sms` |
+| `OTP_PROVIDER` | **Yes (Prod)** | `demo` (prod) / `console` (dev) | `console` \| `demo` (`console` fails boot in production; `demo` needs `DEMO_ENABLED=true`) |
+| `NOTIFY_PROVIDER` | No | `mock` | Donor alert channel. Only `mock` is implemented. |
 | `ALLOW_REAL_SEND_TO_SEEDED` | No | `false` | Safety guard: keeps `isSeeded: true` donors isolated to `MockProvider` unless explicitly `true` |
 | `ADMIN_PHONES` | No | `+919876543210` | Comma-separated E.164 phone allowlist allowed to hold the `admin` role |
-| `TWILIO_ACCOUNT_SID` | If Twilio | `AC...` | Twilio Account SID |
-| `TWILIO_AUTH_TOKEN` | If Twilio | `...` | Twilio Auth Token (also validates inbound webhook signatures) |
-| `TWILIO_WHATSAPP_FROM` | If Twilio | `whatsapp:+14155238886` | Twilio WhatsApp sender (`whatsapp:+...`) |
-| `TWILIO_SANDBOX_JOIN_CODE` | If Sandbox | `<two-words>` | Sandbox keyword shown to users for `join <keyword>` opt-in |
-| `TWILIO_OTP_CONTENT_SID` | No | `HX...` | Optional Content API template SID for outside-24h WhatsApp OTP delivery |
-| `WHATSAPP_CLOUD_API_URL` | If Meta | `https://graph.facebook.com/v20.0` | Meta Graph API base URL |
-| `WHATSAPP_PHONE_NUMBER_ID` | If Meta | `...` | Meta WhatsApp phone number ID |
-| `WHATSAPP_ACCESS_TOKEN` | If Meta | `...` | Meta System User permanent access token |
-| `WHATSAPP_OTP_TEMPLATE_NAME` | If Meta | `otp_verification` | Approved Meta `AUTHENTICATION` template name |
-| `WHATSAPP_WEBHOOK_VERIFY_TOKEN` | If Meta | `...` | Verify token for Meta `GET /api/v1/webhooks/whatsapp` challenge |
-| `WHATSAPP_APP_SECRET` | If Meta | `...` | Meta App Secret for `X-Hub-Signature-256` verification |
 | `DEMO_MODE` | No | `false` | Enables isolated `/api/v1/demo/*` sandbox tour and fast wave timers |
 | `FAST_FORWARD_WAVE_SECONDS` | No | `6` | Wave interval in seconds when `DEMO_MODE=true` |
 
@@ -218,15 +185,15 @@ RaktSetu defaults to `OTP_PROVIDER=twilio_whatsapp` in production so real 6-digi
 
 ## ✅ Post-Deploy Smoke-Test Checklist
 
-Run these 8 checks after deploying Atlas + Render + Vercel + Twilio:
+Run these 7 checks after deploying Atlas + Render + Vercel:
 
 1. **Health Endpoint (`GET /health`):**
    - Visit `https://<your-render-service>.onrender.com/health`.
    - Verify HTTP `200` and JSON `{ "ok": true, "status": "ok", "redis": "disabled", "mongo": "connected", "uptime": <number> }`.
 2. **Cold-Start Wake Screen:**
    - Open your Vercel URL after Render has been idle (or simulate a sleeping response). Confirm **"Waking up the server…"** (`Free hosting sleeps when idle; this takes up to ~60 s`) appears cleanly and disappears automatically once `/health` reports `ok: true`.
-3. **Real OTP Send & Verify:**
-   - Send `join <TWILIO_SANDBOX_JOIN_CODE>` to `+1 415 523 8886` from your test phone, request an OTP on `/request` or `/donor`, and verify the 6-digit code received on WhatsApp.
+3. **OTP Send & Verify (Demo Mode):**
+   - Request an OTP on `/request` or `/donor` and confirm the 6-digit code is shown on screen, then verify it.
 4. **Cross-Site Cookie Persistence Across Reload:**
    - Refresh the browser (`Cmd+R` / `F5`) while logged in. Confirm DevTools Network shows `POST /api/v1/auth/refresh` returning `200` (with `Set-Cookie: ... HttpOnly; Secure; SameSite=None; Path=/api/v1/auth`) or `GET /api/v1/auth/me` restoring your session without logging out.
 5. **Emergency Request & Wave Escalation:**
@@ -234,9 +201,7 @@ Run these 8 checks after deploying Atlas + Render + Vercel + Twilio:
 6. **SSE Live Updates + Reconnect Sync:**
    - Open `/r/:code` and verify the `EventSource` stream connects directly to `https://<your-render-service>.onrender.com/api/v1/requests/<id>/stream` with `200 text/event-stream` and periodic `: ping` keep-alives. Briefly toggle offline in DevTools and back online; confirm reconnect passes `lastEventId` and triggers a state sync.
 7. **Seeded Donor Mock Isolation:**
-   - Trigger waves with seeded donors present in MongoDB and verify Render logs show seeded donors (`isSeeded: true`) routing strictly to `MockProvider` with zero real Twilio/WhatsApp calls.
-8. **Inbound Twilio WhatsApp Webhook:**
-   - Reply `YES` (or `NO`) from your joined WhatsApp test device to an outbound alert, or send a signed Twilio webhook test to `POST ${PUBLIC_API_URL}/api/v1/webhooks/whatsapp`. Verify `200` TwiML response and idempotent acceptance/decline recording (while unsigned requests fail closed with `401`).
+   - Trigger waves with seeded donors present in MongoDB and verify Render logs show seeded donors (`isSeeded: true`) routing strictly to `MockProvider` with no outbound provider calls.
 
 ---
 
@@ -262,12 +227,12 @@ For single-VPS / self-hosted production (DigitalOcean, Hetzner, AWS EC2) with au
    DOMAIN=raktsetu.example.com
    CORS_ORIGIN=https://raktsetu.example.com
    APP_BASE_URL=https://raktsetu.example.com
-   PUBLIC_API_URL=https://raktsetu.example.com
    RUN_WORKER_IN_API=false
    OTP_HMAC_SECRET=<openssl rand -hex 32>
    JWT_ACCESS_SECRET=<openssl rand -hex 32>
    JWT_REFRESH_SECRET=<openssl rand -hex 32>
-   OTP_PROVIDER=twilio_whatsapp
+   OTP_PROVIDER=demo
+   DEMO_ENABLED=true
    NOTIFY_PROVIDER=mock
    ```
 2. Build and start all production containers (`mongo`, `server`, `worker`, `client`, `caddy`):

@@ -41,3 +41,6 @@ tmp/
 temp/
 mongo-data/
 redis-data/
+
+# Private notes (kept on the developer machine only)
+private/
