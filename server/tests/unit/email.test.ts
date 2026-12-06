@@ -69,3 +69,16 @@ describe('respond token', () => {
     expect(verifyRespondToken(signRespondToken(ids, -10))).toBeNull();
   });
 });
+
+import { classifyEmailFailure } from '../../src/services/email/EmailSender.js';
+
+describe('classifyEmailFailure', () => {
+  it('maps common Brevo refusals to safe reason codes', () => {
+    expect(classifyEmailFailure(401, 'We have detected you are using an unrecognised IP address 1.2.3.4')).toBe('EMAIL_IP_BLOCKED');
+    expect(classifyEmailFailure(400, 'Sender is not valid. Validate your sender or authenticate your domain')).toBe('EMAIL_SENDER_UNVERIFIED');
+    expect(classifyEmailFailure(401, 'Key not found')).toBe('EMAIL_KEY_INVALID');
+    expect(classifyEmailFailure(403, 'Your account is not yet activated')).toBe('EMAIL_ACCOUNT_INACTIVE');
+    expect(classifyEmailFailure(null, '')).toBe('EMAIL_UNREACHABLE');
+    expect(classifyEmailFailure(500, 'Internal error')).toBe('EMAIL_REJECTED');
+  });
+});

@@ -21,7 +21,7 @@ import {
   restoreSession,
   subscribeWakeState,
 } from './services/api';
-import { Heart, Users, Database, Droplets, LogIn, UserCheck, Compass } from 'lucide-react';
+import { Heart, Users, Droplets, LogIn, UserCheck, Compass, CircleHelp } from 'lucide-react';
 import { TourProvider, useSiteTour } from './tour/TourContext';
 
 function ScrollToTop() {
@@ -91,13 +91,14 @@ function Header() {
           </Link>
 
           {/* Nav: mobile shows ONLY Tour & Sign in (44px); desktop shows full nav */}
-          <nav aria-label="Primary navigation" className="flex items-center gap-1.5 md:gap-2 flex-shrink-0">
+          <nav aria-label="Primary navigation" className="flex items-center gap-1 md:gap-1.5 flex-shrink-0">
             <button
               type="button"
               onClick={handleHowItWorks}
-              className="hidden md:inline-flex items-center min-h-[44px] px-3 py-2 rounded-lg text-base font-medium text-white/95 hover:text-white hover:bg-white/10 whitespace-nowrap focus-visible:outline-white"
+              className="hidden md:inline-flex items-center gap-1.5 min-h-[44px] px-3 py-2 rounded-lg text-base font-medium text-white/95 hover:text-white hover:bg-white/10 whitespace-nowrap focus-visible:outline-white"
             >
-              How it works
+              <CircleHelp className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
+              <span>How it works</span>
             </button>
 
             <button
@@ -110,6 +111,14 @@ function Header() {
               <span className="md:hidden">Tour</span>
               <span className="hidden md:inline">Take a tour</span>
             </button>
+
+            <Link
+              to="/register-donor"
+              className="hidden md:inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 mx-1 rounded-xl text-base font-bold border-2 border-white/85 text-white hover:bg-white hover:text-night whitespace-nowrap focus-visible:outline-white"
+            >
+              <Users className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
+              <span>Become a donor</span>
+            </Link>
 
             <Link
               to="/login"
@@ -127,22 +136,6 @@ function Header() {
                   <span>Sign in</span>
                 </>
               )}
-            </Link>
-
-            <Link
-              to="/register-donor"
-              className="hidden md:inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl text-base font-bold border-2 border-white/85 text-white hover:bg-white hover:text-night whitespace-nowrap focus-visible:outline-white"
-            >
-              <Users className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
-              <span>Become a donor</span>
-            </Link>
-
-            <Link
-              to="/live-data"
-              className="hidden md:inline-flex items-center gap-1 min-h-[44px] px-2.5 py-2 rounded-lg text-sm font-medium text-white/85 hover:text-white hover:bg-white/10 whitespace-nowrap focus-visible:outline-white"
-            >
-              <Database className="w-4 h-4" aria-hidden="true" />
-              <span>Live data</span>
             </Link>
           </nav>
         </div>
@@ -289,11 +282,11 @@ export default function App() {
               <Route path="/login" element={<LoginPage publicConfig={publicConfig} />} />
               <Route path="/demo/:scenarioId" element={<DemoTourPage publicConfig={publicConfig} />} />
               <Route path="/request/new" element={<CreateRequestPage publicConfig={publicConfig} />} />
-              <Route path="/r/:code" element={<div className="paper p-4 sm:p-8"><LiveDashboardPage /></div>} />
+              <Route path="/r/:code" element={<LiveDashboardPage />} />
               <Route path="/register-donor" element={<DonorOnboardingPage publicConfig={publicConfig} />} />
-              <Route path="/respond/:code" element={<div className="paper p-4 sm:p-8"><DonorResponsePage /></div>} />
+              <Route path="/respond/:code" element={<DonorResponsePage />} />
               <Route path="/live-data" element={<LiveDataPage />} />
-              <Route path="/disclaimer" element={<div className="paper p-4 sm:p-8"><DisclaimerPage /></div>} />
+              <Route path="/disclaimer" element={<DisclaimerPage />} />
             </Routes>
           </div>
         </main>

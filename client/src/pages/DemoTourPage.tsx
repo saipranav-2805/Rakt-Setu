@@ -491,10 +491,10 @@ export default function DemoTourPage({ publicConfig }: DemoTourPageProps) {
   return (
     <div className="space-y-5">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 -mt-2 sm:-mt-4">
         <div>
-          <h1 className="font-display font-semibold text-[32px] sm:text-[44px] leading-tight text-blush">See a request, step by step</h1>
-          <p className="text-blush-muted mt-1">
+          <h1 className="font-display font-semibold text-[26px] sm:text-[30px] leading-tight text-blush">See a request, step by step</h1>
+          <p className="text-blush-muted text-[15px]">
             A real run on the real server, with simulated donors. Nobody is contacted.
           </p>
         </div>
@@ -616,17 +616,17 @@ export default function DemoTourPage({ publicConfig }: DemoTourPageProps) {
           {/* Main Live Visualization Column */}
           <div className="lg:col-span-12 space-y-5 min-w-0">
             {/* 1. Live Interactive Leaflet Map */}
-            <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-              <div className="px-4 sm:px-5 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+            <div className="bg-night-2 rounded-2xl border border-night-line shadow-[0_24px_48px_-28px_rgba(0,0,0,0.85)] overflow-hidden">
+              <div className="px-4 sm:px-5 py-3.5 border-b border-night-line flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center space-x-2">
-                  <MapPin className="w-4 h-4 text-blood-600" aria-hidden="true" />
-                  <h2 className="text-sm font-black text-slate-900">
+                  <MapPin className="w-4 h-4 text-haem" aria-hidden="true" />
+                  <h2 className="text-sm font-black text-blush">
                     Live Geospatial Wave Map
                   </h2>
                 </div>
-                <div className="flex items-center flex-wrap gap-3 text-[11px] font-semibold text-slate-600">
+                <div className="flex items-center flex-wrap gap-3 text-[11px] font-semibold text-blush-muted">
                   <span className="inline-flex items-center space-x-1">
-                    <span className="w-2.5 h-2.5 rounded-full bg-blood-700" />
+                    <span className="w-2.5 h-2.5 rounded-full bg-haem" />
                     <span>Hospital</span>
                   </span>
                   <span className="inline-flex items-center space-x-1">
@@ -691,10 +691,10 @@ export default function DemoTourPage({ publicConfig }: DemoTourPageProps) {
                   <Marker position={hospitalLatLng} icon={hospitalPinIcon}>
                     <Popup>
                       <div className="text-xs space-y-1">
-                        <div className="font-black text-slate-900">
+                        <div className="font-black text-blush">
                           {request?.hospital?.name || 'Apollo Hospital'}
                         </div>
-                        <div className="text-slate-600">
+                        <div className="text-blush-muted">
                           Needs {request?.unitsNeeded ?? 2} units of <strong>{request?.patient?.bloodGroup || 'B+'}</strong>
                         </div>
                         <div className="text-blue-700 font-semibold">
@@ -742,19 +742,19 @@ export default function DemoTourPage({ publicConfig }: DemoTourPageProps) {
             </div>
 
             {/* 2. Live Acceptances & Privacy-Masked Contact Reveal */}
-            <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-4">
+            <div className="bg-night-2 rounded-2xl border border-night-line shadow-[0_24px_48px_-28px_rgba(0,0,0,0.85)] p-4 sm:p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center space-x-2">
                   <Users className="w-4 h-4 text-emerald-600" aria-hidden="true" />
-                  <h2 className="text-sm font-black text-slate-900">
+                  <h2 className="text-sm font-black text-blush">
                     Live Donor Responses ({acceptances.length})
                   </h2>
                 </div>
                 <div className="flex items-center gap-2 text-xs">
-                  <span className="bg-emerald-100 text-emerald-800 font-black px-2.5 py-1 rounded-full">
+                  <span className="bg-emerald-400/15 text-emerald-300 font-black px-2.5 py-1 rounded-full">
                     {acceptedCount} ACCEPTED
                   </span>
-                  <span className="bg-amber-100 text-amber-800 font-black px-2.5 py-1 rounded-full">
+                  <span className="bg-plasma/15 text-plasma font-black px-2.5 py-1 rounded-full">
                     {waitlistedCount} WAITLISTED
                   </span>
                 </div>
@@ -762,12 +762,12 @@ export default function DemoTourPage({ publicConfig }: DemoTourPageProps) {
 
               <div aria-live="polite">
                 {acceptances.length === 0 ? (
-                  <div className="bg-slate-50 border border-slate-200 rounded-xl p-5 text-center space-y-1.5">
+                  <div className="bg-night border border-night-line rounded-xl p-5 text-center space-y-1.5">
                     <Waves className="w-5 h-5 text-blue-500 mx-auto animate-pulse" aria-hidden="true" />
-                    <p className="text-xs font-bold text-slate-700">
+                    <p className="text-xs font-bold text-blush-muted">
                       Waiting for donor responses in Wave {request?.currentWave || 1}…
                     </p>
-                    <p className="text-[11px] text-slate-600">
+                    <p className="text-[11px] text-blush-muted">
                       Wave 1 simulates declines/no-response, then Wave 2 dispatches simultaneous accepts.
                     </p>
                   </div>
@@ -785,18 +785,18 @@ export default function DemoTourPage({ publicConfig }: DemoTourPageProps) {
                           key={acc.id || acc._id || idx}
                           className={`rounded-xl border p-4 space-y-2.5 ${
                             isAccepted
-                              ? 'bg-emerald-50 border-emerald-200'
-                              : 'bg-amber-50 border-amber-200'
+                              ? 'bg-emerald-400/10 border-emerald-400/40'
+                              : 'bg-plasma/10 border-plasma/40'
                           }`}
                         >
                           <div className="flex items-center justify-between gap-2">
                             <div className="min-w-0">
-                              <div className="text-sm font-black text-slate-900 truncate">
+                              <div className="text-sm font-black text-blush truncate">
                                 {acc.donorFirstName || acc.firstName || 'Donor'} (Synthetic)
                               </div>
-                              <div className="text-xs text-slate-600 mt-0.5">
+                              <div className="text-xs text-blush-muted mt-0.5">
                                 Blood:{' '}
-                                <span className="font-black text-blood-700 bg-blood-100 px-1.5 py-0.5 rounded">
+                                <span className="font-black text-haem bg-haem/15 px-1.5 py-0.5 rounded">
                                   {acc.bloodGroup || 'B+'}
                                 </span>
                               </div>
@@ -804,24 +804,24 @@ export default function DemoTourPage({ publicConfig }: DemoTourPageProps) {
                             <span
                               className={`text-[10px] font-black px-2.5 py-1 rounded-full uppercase flex-shrink-0 ${
                                 isAccepted
-                                  ? 'bg-emerald-100 text-emerald-800'
-                                  : 'bg-amber-100 text-amber-800'
+                                  ? 'bg-emerald-400/15 text-emerald-300'
+                                  : 'bg-plasma/15 text-plasma'
                               }`}
                             >
                               {acc.status}
                             </span>
                           </div>
 
-                          <div className="bg-white/80 rounded-lg px-3 py-2 border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
-                            <span className="inline-flex items-center space-x-1.5 text-slate-700 font-semibold">
+                          <div className="bg-night-2/80 rounded-lg px-3 py-2 border border-night-line flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <span className="inline-flex items-center space-x-1.5 text-blush-muted font-semibold">
                               {unlocked ? (
                                 <Unlock className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
                               ) : (
-                                <Lock className="w-3.5 h-3.5 text-slate-500" aria-hidden="true" />
+                                <Lock className="w-3.5 h-3.5 text-blush-muted" aria-hidden="true" />
                               )}
                               <span>{unlocked ? 'Synthetic Contact Unlocked' : 'Contact Masked'}</span>
                             </span>
-                            <span className="font-mono font-bold text-slate-800">
+                            <span className="font-mono font-bold text-blush">
                               {unlocked && revealedPhone ? revealedPhone : maskedPhone}
                             </span>
                           </div>
@@ -834,41 +834,41 @@ export default function DemoTourPage({ publicConfig }: DemoTourPageProps) {
             </div>
 
             {/* 3. Ranked Candidates + 5-Factor Score Breakdown */}
-            <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-4">
+            <div className="bg-night-2 rounded-2xl border border-night-line shadow-[0_24px_48px_-28px_rgba(0,0,0,0.85)] p-4 sm:p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center space-x-2">
-                  <Droplets className="w-4 h-4 text-blood-600" aria-hidden="true" />
-                  <h2 className="text-sm font-black text-slate-900">
+                  <Droplets className="w-4 h-4 text-haem" aria-hidden="true" />
+                  <h2 className="text-sm font-black text-blush">
                     5-Factor Geospatial Ranking ({rankedCandidates.length} candidates · {currentRadiusKm} km)
                   </h2>
                 </div>
-                <span className="text-[11px] font-semibold text-slate-600">
+                <span className="text-[11px] font-semibold text-blush-muted">
                   0.40 Prox · 0.25 Resp · 0.15 Exact · 0.10 Recency · 0.10 Fatigue
                 </span>
               </div>
 
               {rankedCandidates.length === 0 ? (
-                <p className="text-xs text-slate-600 py-3">Waiting for Wave 1 candidate ranking…</p>
+                <p className="text-xs text-blush-muted py-3">Waiting for Wave 1 candidate ranking…</p>
               ) : (
                 <div className="space-y-2.5 max-h-80 overflow-y-auto pr-1">
                   {rankedCandidates.slice(0, 8).map((cand, idx) => (
                     <div
                       key={cand.donorId || idx}
-                      className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-2"
+                      className="rounded-xl border border-night-line bg-night/70 p-3 space-y-2"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center space-x-2.5 min-w-0">
-                          <span className="w-6 h-6 rounded-lg bg-slate-900 text-white text-xs font-black flex items-center justify-center flex-shrink-0">
+                          <span className="w-6 h-6 rounded-lg bg-haem text-night text-xs font-black flex items-center justify-center flex-shrink-0">
                             {idx + 1}
                           </span>
                           <div className="min-w-0 flex flex-wrap items-center gap-1.5">
-                            <span className="text-xs font-black text-slate-900">
+                            <span className="text-xs font-black text-blush">
                               {cand.firstName || cand.donorFirstName || cand.name || 'Seeded Donor'}
                             </span>
-                            <span className="text-[11px] font-black text-blood-700 bg-blood-100 px-1.5 py-0.5 rounded">
+                            <span className="text-[11px] font-black text-haem bg-haem/15 px-1.5 py-0.5 rounded">
                               {cand.bloodGroup}
                             </span>
-                            <span className="text-[11px] text-slate-600">
+                            <span className="text-[11px] text-blush-muted">
                               {cand.distanceKm?.toFixed(1)} km
                             </span>
                           </div>
@@ -878,26 +878,26 @@ export default function DemoTourPage({ publicConfig }: DemoTourPageProps) {
                         </span>
                       </div>
 
-                      <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 text-[10px] text-slate-700">
-                        <div className="bg-white rounded px-2 py-1 border border-slate-200">
-                          <span className="text-slate-600 block">proximityScore</span>
-                          <strong className="text-slate-900">{cand.breakdown?.proximityScore?.toFixed(2)}</strong>
+                      <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 text-[10px] text-blush-muted">
+                        <div className="bg-night-2 rounded px-2 py-1 border border-night-line">
+                          <span className="text-blush-muted block">proximityScore</span>
+                          <strong className="text-blush">{cand.breakdown?.proximityScore?.toFixed(2)}</strong>
                         </div>
-                        <div className="bg-white rounded px-2 py-1 border border-slate-200">
-                          <span className="text-slate-600 block">responseScore</span>
-                          <strong className="text-slate-900">{cand.breakdown?.responseScore?.toFixed(2)}</strong>
+                        <div className="bg-night-2 rounded px-2 py-1 border border-night-line">
+                          <span className="text-blush-muted block">responseScore</span>
+                          <strong className="text-blush">{cand.breakdown?.responseScore?.toFixed(2)}</strong>
                         </div>
-                        <div className="bg-white rounded px-2 py-1 border border-slate-200">
-                          <span className="text-slate-600 block">exactMatchBonus</span>
-                          <strong className="text-slate-900">{cand.breakdown?.exactMatchBonus?.toFixed(2)}</strong>
+                        <div className="bg-night-2 rounded px-2 py-1 border border-night-line">
+                          <span className="text-blush-muted block">exactMatchBonus</span>
+                          <strong className="text-blush">{cand.breakdown?.exactMatchBonus?.toFixed(2)}</strong>
                         </div>
-                        <div className="bg-white rounded px-2 py-1 border border-slate-200">
-                          <span className="text-slate-600 block">recencyOfActivity</span>
-                          <strong className="text-slate-900">{cand.breakdown?.recencyOfActivity?.toFixed(2)}</strong>
+                        <div className="bg-night-2 rounded px-2 py-1 border border-night-line">
+                          <span className="text-blush-muted block">recencyOfActivity</span>
+                          <strong className="text-blush">{cand.breakdown?.recencyOfActivity?.toFixed(2)}</strong>
                         </div>
-                        <div className="bg-white rounded px-2 py-1 border border-slate-200">
-                          <span className="text-slate-600 block">fatigueInverse</span>
-                          <strong className="text-slate-900">{cand.breakdown?.fatigueInverse?.toFixed(2)}</strong>
+                        <div className="bg-night-2 rounded px-2 py-1 border border-night-line">
+                          <span className="text-blush-muted block">fatigueInverse</span>
+                          <strong className="text-blush">{cand.breakdown?.fatigueInverse?.toFixed(2)}</strong>
                         </div>
                       </div>
                     </div>
@@ -907,7 +907,7 @@ export default function DemoTourPage({ publicConfig }: DemoTourPageProps) {
             </div>
 
             {/* 4. Isolated Hash-Chained Audit Trail & Cryptographic Verifier */}
-            <div className="bg-slate-900 text-white rounded-2xl border border-slate-800 shadow-sm p-4 sm:p-5 space-y-3">
+            <div className="bg-night text-blush rounded-2xl border border-night-line shadow-[0_24px_48px_-28px_rgba(0,0,0,0.85)] p-4 sm:p-5 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="min-w-0">
                   <h2 className="text-sm font-black flex items-center space-x-2">
@@ -922,7 +922,7 @@ export default function DemoTourPage({ publicConfig }: DemoTourPageProps) {
                   type="button"
                   onClick={handleVerifyAudit}
                   disabled={verifyingAudit}
-                  className="inline-flex items-center space-x-1.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black px-3.5 py-2 rounded-xl text-xs disabled:opacity-60 focus-visible:outline-white"
+                  className="inline-flex items-center space-x-1.5 bg-emerald-500 hover:bg-emerald-400 text-blush font-black px-3.5 py-2 rounded-xl text-xs disabled:opacity-60 focus-visible:outline-white"
                 >
                   <ShieldCheck className="w-4 h-4" aria-hidden="true" />
                   <span>{verifyingAudit ? 'Verifying...' : 'Verify chain'}</span>
@@ -964,7 +964,7 @@ export default function DemoTourPage({ publicConfig }: DemoTourPageProps) {
                   {auditEvents.map((evt, idx) => (
                     <div
                       key={evt.id || evt._id || idx}
-                      className="bg-white/5 border border-white/10 rounded-xl p-3 text-[11px] font-mono space-y-1 min-w-0"
+                      className="bg-night-2/5 border border-white/10 rounded-xl p-3 text-[11px] font-mono space-y-1 min-w-0"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-amber-300 font-bold truncate">{evt.type}</span>
@@ -994,14 +994,14 @@ export default function DemoTourPage({ publicConfig }: DemoTourPageProps) {
           aria-label="RaktSetu System Architecture"
           className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4"
         >
-          <div className="bg-white rounded-3xl max-w-2xl w-full p-5 sm:p-8 shadow-2xl border border-slate-200 space-y-5 max-h-[90vh] overflow-y-auto">
+          <div className="bg-night-2 rounded-3xl max-w-2xl w-full p-5 sm:p-8 shadow-2xl border border-night-line space-y-5 max-h-[90vh] overflow-y-auto">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <span className="inline-flex items-center space-x-1.5 bg-blood-100 text-blood-800 px-2.5 py-1 rounded-full text-[11px] font-black uppercase">
+                <span className="inline-flex items-center space-x-1.5 bg-haem/15 text-haem px-2.5 py-1 rounded-full text-[11px] font-black uppercase">
                   <Layers className="w-3.5 h-3.5" />
                   <span>Architecture Overview</span>
                 </span>
-                <h2 className="text-xl font-black text-slate-900 mt-2">
+                <h2 className="text-xl font-black text-blush mt-2">
                   RaktSetu Production Engineering Pillars
                 </h2>
               </div>
@@ -1009,18 +1009,18 @@ export default function DemoTourPage({ publicConfig }: DemoTourPageProps) {
                 type="button"
                 aria-label="Close architecture overview"
                 onClick={() => setShowArchitectureModal(false)}
-                className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600"
+                className="p-2 rounded-xl bg-night hover:bg-night-line text-blush-muted"
               >
                 <X className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-              <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 space-y-1">
-                <div className="font-black text-emerald-900">1. 50-Way Concurrency Proof</div>
-                <p className="text-emerald-800 leading-relaxed">
-                  Atomic MongoDB <code className="bg-white/80 px-1 rounded">findOneAndUpdate</code> on{' '}
-                  <code className="bg-white/80 px-1 rounded">unitsConfirmed &lt; unitsNeeded</code> ensures 50 simultaneous accepts produce <strong>2 confirmed, 48 waitlisted, 0 over-allocation</strong>.
+              <div className="bg-emerald-400/10 border border-emerald-400/40 rounded-2xl p-4 space-y-1">
+                <div className="font-black text-emerald-200">1. 50-Way Concurrency Proof</div>
+                <p className="text-emerald-300 leading-relaxed">
+                  Atomic MongoDB <code className="bg-night-2/80 px-1 rounded">findOneAndUpdate</code> on{' '}
+                  <code className="bg-night-2/80 px-1 rounded">unitsConfirmed &lt; unitsNeeded</code> ensures 50 simultaneous accepts produce <strong>2 confirmed, 48 waitlisted, 0 over-allocation</strong>.
                 </p>
               </div>
               <div className="bg-indigo-50 border border-indigo-200 rounded-2xl p-4 space-y-1">
@@ -1029,27 +1029,27 @@ export default function DemoTourPage({ publicConfig }: DemoTourPageProps) {
                   2dsphere spatial query + weighted scoring across proximity (0.40), response history (0.25), exact ABO/Rh match (0.15), recency (0.10), and fatigue inverse (0.10).
                 </p>
               </div>
-              <div className="bg-blue-50 border border-blue-200 rounded-2xl p-4 space-y-1">
-                <div className="font-black text-blue-900">3. 4-Wave Escalation + SSE</div>
-                <p className="text-blue-800 leading-relaxed">
-                  Automatic radius escalation (5 → 15 → 30 → 50 km) with persistent <code className="bg-white/80 px-1 rounded">nextWaveAt</code> sweeps and Last-Event-ID SSE replay.
+              <div className="bg-sky-400/10 border border-sky-400/40 rounded-2xl p-4 space-y-1">
+                <div className="font-black text-sky-200">3. 4-Wave Escalation + SSE</div>
+                <p className="text-sky-200 leading-relaxed">
+                  Automatic radius escalation (5 → 15 → 30 → 50 km) with persistent <code className="bg-night-2/80 px-1 rounded">nextWaveAt</code> sweeps and Last-Event-ID SSE replay.
                 </p>
               </div>
-              <div className="bg-slate-100 border border-slate-200 rounded-2xl p-4 space-y-1">
-                <div className="font-black text-slate-900">4. DPDP Privacy &amp; Hash-Chained Audit</div>
-                <p className="text-slate-700 leading-relaxed">
-                  Donor contact stays masked until acceptance; every event is SHA-256 chained in isolated scopes (<code className="bg-white px-1 rounded">prod</code> vs <code className="bg-white px-1 rounded">demo:*</code> with 24h TTL).
+              <div className="bg-night border border-night-line rounded-2xl p-4 space-y-1">
+                <div className="font-black text-blush">4. DPDP Privacy &amp; Hash-Chained Audit</div>
+                <p className="text-blush-muted leading-relaxed">
+                  Donor contact stays masked until acceptance; every event is SHA-256 chained in isolated scopes (<code className="bg-night-2 px-1 rounded">prod</code> vs <code className="bg-night-2 px-1 rounded">demo:*</code> with 24h TTL).
                 </p>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-night-line">
               <div className="flex flex-wrap items-center gap-2">
                 <a
                   href={GITHUB_REPO_URL}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center space-x-1.5 bg-slate-900 hover:bg-slate-800 text-white font-bold px-4 py-2 rounded-xl text-xs"
+                  className="inline-flex items-center space-x-1.5 bg-haem hover:bg-[#FF5464] text-night font-bold px-4 py-2 rounded-xl text-xs"
                 >
                   <ExternalLink className="w-3.5 h-3.5" />
                   <span>GitHub Repository</span>
@@ -1058,7 +1058,7 @@ export default function DemoTourPage({ publicConfig }: DemoTourPageProps) {
                   href={README_URL}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center space-x-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold px-4 py-2 rounded-xl text-xs border border-slate-200"
+                  className="inline-flex items-center space-x-1.5 bg-night hover:bg-night-line text-blush font-bold px-4 py-2 rounded-xl text-xs border border-night-line"
                 >
                   <FileText className="w-3.5 h-3.5" />
                   <span>Read README.md</span>
@@ -1067,7 +1067,7 @@ export default function DemoTourPage({ publicConfig }: DemoTourPageProps) {
               <button
                 type="button"
                 onClick={() => setShowArchitectureModal(false)}
-                className="text-xs font-bold text-slate-500 hover:text-slate-800 px-3 py-2"
+                className="text-xs font-bold text-blush-muted hover:text-blush px-3 py-2"
               >
                 Close
               </button>

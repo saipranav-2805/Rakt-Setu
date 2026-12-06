@@ -339,6 +339,7 @@ button, a, input, select, textarea {
   .field-tick, .otp-box.field-tick, .chip[aria-pressed='true'], .chip[aria-checked='true'], .step-enter, .ripple-dot { animation: none !important; }
   .ripple-dot { display: none; }
 }
+.chip-night[aria-pressed='true'] { animation: chip-pop 380ms cubic-bezier(0.34, 1.56, 0.64, 1); }
 .chip-pop-once { animation: chip-pop 520ms cubic-bezier(0.34, 1.56, 0.64, 1) both; }
 
 /* ───────── Demo story stage ───────── */

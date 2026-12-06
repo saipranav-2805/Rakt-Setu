@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowDown, Check, ChevronLeft, ChevronRight, Lock, Phone, RotateCcw } from 'lucide-react';
+import { BloodText } from './ui';
 import type {
   DemoAcceptanceRecord,
   DemoAuditEventRecord,
@@ -188,33 +189,16 @@ export default function DemoStory({
   const distanceToDonor = notifications.find((n) => n.donorId === firstAccepted?.donorId)?.distanceKm;
 
   return (
-    <section aria-label="Guided demo" className="rounded-[26px] bg-night-2 border border-night-line shadow-[0_40px_80px_-40px_rgba(0,0,0,0.9)] overflow-hidden">
-      {/* Progress */}
-      <div className="px-5 sm:px-8 pt-6">
-        <div className="flex items-center justify-between text-[13px] text-blush-muted">
-          <span>
-            Step {step} of {STORY_STEPS}
-          </span>
-          <span className="rounded-full bg-plasma/15 text-plasma px-2.5 py-0.5">Simulated donors</span>
-        </div>
-        <div className="mt-3 grid grid-cols-8 gap-1.5" aria-hidden="true">
-          {Array.from({ length: STORY_STEPS }, (_, i) => (
-            <span key={i} className="h-1.5 rounded-full bg-night-line overflow-hidden">
-              <span
-                className="block h-full rounded-full bg-haem transition-[width] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]"
-                style={{ width: i + 1 <= step ? '100%' : '0%' }}
-              />
-            </span>
-          ))}
-        </div>
-      </div>
-
-      {/* Stage */}
+    <section
+      aria-label="Guided demo"
+      className="rounded-[26px] bg-night-2 border border-night-line shadow-[0_40px_80px_-40px_rgba(0,0,0,0.9)] p-4 sm:p-7 grid grid-cols-1 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] gap-6 lg:gap-8 items-center"
+    >
+      <div className="min-w-0">
       <div
-        className="story-stage grid gap-4 px-3 sm:px-6 pt-4"
+        className="story-stage grid gap-4 items-center"
         style={{ gridTemplateColumns: showPhones ? 'minmax(0,0.9fr) minmax(0,1.1fr)' : 'minmax(0,1fr) minmax(0,0fr)' }}
       >
-        <svg viewBox="0 0 400 380" className="w-full h-auto max-h-[380px]" role="img" aria-label={current.title}>
+        <svg viewBox="0 0 400 380" className="w-full h-auto max-h-[min(440px,calc(100vh-260px))]" role="img" aria-label={current.title}>
           {/* Rings: each draws itself the first time its wave is reached */}
           {rings.map((km, i) => {
             const visible = (i === 0 && step >= 2) || (i > 0 && step >= 4);
@@ -356,18 +340,28 @@ export default function DemoStory({
         </div>
       </div>
 
-      {/* Legend */}
-      <ul className="px-5 sm:px-8 mt-1 flex flex-wrap gap-x-5 gap-y-1 text-[13px] text-blush-muted" aria-hidden="true">
-        <li className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#7A4A55]" />Not alerted</li>
-        <li className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-plasma" />Alerted</li>
-        <li className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-haem" />Confirmed</li>
-        <li className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full border-2 border-plasma" />Standby</li>
-      </ul>
+      </div>
 
-      {/* Caption and controls */}
-      <div className="px-5 sm:px-8 pt-6 pb-7">
-        <h2 key={step} className="font-display font-semibold text-[26px] sm:text-[34px] leading-tight text-blush step-enter max-w-[30ch]">
-          {current.title}
+      <div className="min-w-0 flex flex-col">
+        <div className="flex items-center justify-between text-[13px] text-blush-muted">
+          <span>
+            Step {step} of {STORY_STEPS}
+          </span>
+          <span className="rounded-full bg-plasma/15 text-plasma px-2.5 py-0.5">Simulated donors</span>
+        </div>
+        <div className="mt-3 grid grid-cols-8 gap-1.5" aria-hidden="true">
+          {Array.from({ length: STORY_STEPS }, (_, i) => (
+            <span key={i} className="h-1.5 rounded-full bg-night-line overflow-hidden">
+              <span
+                className="block h-full rounded-full bg-haem transition-[width] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                style={{ width: i + 1 <= step ? '100%' : '0%' }}
+              />
+            </span>
+          ))}
+        </div>
+      <div className="mt-6">
+        <h2 key={step} className="font-display font-semibold text-[26px] sm:text-[32px] leading-[1.12] text-blush step-enter">
+          <BloodText>{current.title}</BloodText>
         </h2>
         <div className="mt-3">
           <TypingLine key={`${step}-${thisReady}`} text={statusText} busy={!thisReady} />
@@ -404,6 +398,14 @@ export default function DemoStory({
             </button>
           )}
         </div>
+      </div>
+      <ul className="mt-5 flex flex-wrap gap-x-5 gap-y-1 text-[13px] text-blush-muted" aria-hidden="true">
+        <li className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#7A4A55]" />Not alerted</li>
+        <li className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-plasma" />Alerted</li>
+        <li className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-haem" />Confirmed</li>
+        <li className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full border-2 border-plasma" />Standby</li>
+      </ul>
+
       </div>
     </section>
   );

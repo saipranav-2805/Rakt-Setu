@@ -37,6 +37,8 @@ export interface OtpVerificationProps {
   verifyButtonLabel?: string;
   phoneLabel?: string;
   disabled?: boolean;
+  /** 'split' puts phone and email side by side on wider screens, for forms that must fit one screen. */
+  layout?: 'stack' | 'split';
 }
 
 type ErrorKind =
@@ -55,8 +57,16 @@ interface OtpAlertState {
 
 /** Indian mobile numbers: the +91 prefix is fixed in the UI, the user types only 10 digits. */
 export function localDigits(phone: string): string {
-  const digits = phone.replace(/\D/g, '');
+  const trimmed = phone.trim();
+  // Stored values carry the +91 prefix; strip exactly that, never a leading 9 or 1 the user typed.
+  if (trimmed.startsWith('+91')) return trimmed.slice(3).replace(/\D/g, '').slice(0, 10);
+  const digits = trimmed.replace(/\D/g, '');
   return (digits.length > 10 && digits.startsWith('91') ? digits.slice(2) : digits).slice(0, 10);
+}
+
+/** What the user typed in the local field (formatted with a space), reduced to at most 10 digits. */
+function typedDigits(value: string): string {
+  return value.replace(/\D/g, '').slice(0, 10);
 }
 
 function formatLocal(digits: string): string {
@@ -84,6 +94,7 @@ export default function OtpVerification({
   verifyButtonLabel = 'Verify code',
   phoneLabel = 'Mobile number',
   disabled = false,
+  layout = 'stack',
 }: OtpVerificationProps) {
   const [internalConfig, setInternalConfig] = useState<PublicOtpConfig | null>(null);
   const config = publicConfig !== undefined ? publicConfig : internalConfig;
@@ -426,6 +437,7 @@ export default function OtpVerification({
         </div>
       )}
 
+      <div className={layout === 'split' ? 'grid grid-cols-1 sm:grid-cols-2 gap-4' : 'space-y-5'}>
       <div>
         <label htmlFor={phoneInputId} className="field-label">
           {phoneLabel}
@@ -443,7 +455,7 @@ export default function OtpVerification({
             inputMode="numeric"
             autoComplete="tel-national"
             value={formatLocal(local)}
-            onChange={(e) => handlePhoneInput(`+91${localDigits(e.target.value)}`)}
+            onChange={(e) => handlePhoneInput(`+91${typedDigits(e.target.value)}`)}
             placeholder="98765 43210"
             maxLength={11}
             disabled={disabled || sending || verifying}
@@ -453,7 +465,7 @@ export default function OtpVerification({
             className="field rounded-l-none tracking-wide"
           />
         </div>
-        <p id={`${phoneInputId}-hint`} className="field-hint mt-1.5">
+        <p id={`${phoneInputId}-hint`} className={`field-hint mt-1.5 ${layout === 'split' && usesEmail ? 'sr-only' : ''}`}>
           {usesEmail
             ? 'Shared with a requester only after you accept their request.'
             : 'We text your code to this number.'}
@@ -463,7 +475,7 @@ export default function OtpVerification({
       {usesEmail && (
         <div>
           <label htmlFor={emailInputId} className="field-label">
-            Email for your sign-in code
+            {layout === 'split' ? 'Email' : 'Email for your sign-in code'}
           </label>
           <div className="relative">
             <Mail className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#A68A8F]" aria-hidden="true" />
@@ -482,10 +494,16 @@ export default function OtpVerification({
               className="field pl-10"
             />
           </div>
-          <p id={`${emailInputId}-hint`} className="field-hint mt-1.5">
+          <p id={`${emailInputId}-hint`} className={`field-hint mt-1.5 ${layout === 'split' ? 'sr-only' : ''}`}>
             We email you a 6-digit code. Signed up before? It goes to the email already on your account.
           </p>
         </div>
+      )}
+      </div>
+      {layout === 'split' && usesEmail && (
+        <p className="field-hint -mt-2">
+          We email you a 6-digit code. Your number is shared with a requester only after you accept their request.
+        </p>
       )}
 
       {!otpSent && (

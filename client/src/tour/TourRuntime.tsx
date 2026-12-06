@@ -528,8 +528,8 @@ export default function TourRuntime() {
             }
             className={
               isMobile
-                ? 'tour-popover-enter fixed bottom-0 inset-x-0 z-[90] bg-white border-t border-slate-200 rounded-t-2xl shadow-2xl p-4 pb-5 max-h-[75vh] overflow-y-auto focus:outline-none'
-                : `tour-popover-enter fixed z-[90] w-[min(420px,calc(100vw-2rem))] bg-white border border-slate-200 rounded-2xl shadow-2xl p-5 focus:outline-none motion-reduce:transition-none ${
+                ? 'tour-popover-enter fixed bottom-0 inset-x-0 z-[90] bg-night-2 border-t border-night-line text-blush rounded-t-2xl shadow-2xl p-4 pb-5 max-h-[75vh] overflow-y-auto focus:outline-none'
+                : `tour-popover-enter fixed z-[90] w-[min(420px,calc(100vw-2rem))] bg-night-2 border border-night-line text-blush rounded-[22px] shadow-[0_40px_80px_-30px_rgba(0,0,0,0.9)] p-6 focus:outline-none motion-reduce:transition-none ${
                     isScrolling
                       ? 'transition-none'
                       : 'transition-[top,left] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]'
@@ -539,14 +539,14 @@ export default function TourRuntime() {
             <div key={step.id} className="tour-content-enter">
               {/* Header row: progress + close */}
               <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center rounded-full bg-blood-50 border border-blood-200 px-2.5 py-0.5 text-xs font-bold text-blood-700">
+              <span className="inline-flex items-center rounded-full bg-plasma/15 border border-plasma/30 px-2.5 py-0.5 text-xs font-semibold text-plasma">
                 {stepIndex + 1} of {totalSteps}
               </span>
               <button
                 type="button"
                 onClick={skip}
                 aria-label="Skip tour"
-                className="min-w-[44px] min-h-[44px] -my-2 -mr-2 inline-flex items-center justify-center rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100"
+                className="min-w-[44px] min-h-[44px] -my-2 -mr-2 inline-flex items-center justify-center rounded-lg text-blush-muted hover:text-blush hover:bg-white/5"
               >
                 <X className="w-4 h-4" aria-hidden="true" />
               </button>
@@ -556,13 +556,13 @@ export default function TourRuntime() {
             <div aria-live="polite" className="mt-2.5">
               <h2
                 id="site-tour-title"
-                className="text-base sm:text-lg font-bold text-slate-900 leading-snug"
+                className="font-display font-semibold text-[22px] sm:text-[26px] text-blush leading-tight"
               >
                 {step.title}
               </h2>
               <p
                 id="site-tour-body"
-                className="mt-1.5 text-sm text-slate-600 leading-relaxed"
+                className="mt-1.5 text-[15px] text-blush-muted leading-relaxed"
               >
                 {bodyText}
               </p>
@@ -573,7 +573,7 @@ export default function TourRuntime() {
 
             {/* Step 9 inline error if demo session creation fails */}
             {demoError ? (
-              <p role="alert" className="mt-2 text-xs font-medium text-blood-700">
+              <p role="alert" className="mt-2 text-xs font-medium text-haem">
                 {demoError}
               </p>
             ) : null}
@@ -586,7 +586,7 @@ export default function TourRuntime() {
                     type="button"
                     onClick={() => void handleTryDemo()}
                     disabled={launchingDemo}
-                    className="min-h-[44px] flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-blood-700 hover:bg-blood-800 disabled:opacity-60 text-white text-sm font-semibold shadow-sm"
+                    className="min-h-[44px] flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-haem hover:bg-[#FF5464] disabled:opacity-60 text-night text-sm font-semibold shadow-sm"
                   >
                     {launchingDemo ? (
                       <Loader2 className="w-4 h-4 animate-spin motion-reduce:animate-none" />
@@ -598,18 +598,18 @@ export default function TourRuntime() {
                   <button
                     type="button"
                     onClick={finish}
-                    className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold"
+                    className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl border border-night-line hover:border-blush-muted text-blush text-sm font-semibold"
                   >
                     <Check className="w-4 h-4" aria-hidden="true" />
                     <span>Done</span>
                   </button>
                 </div>
 
-                <div className="flex items-center justify-between pt-1 border-t border-slate-100">
+                <div className="flex items-center justify-between pt-1 border-t border-night-line">
                   <button
                     type="button"
                     onClick={prev}
-                    className="min-h-[44px] inline-flex items-center gap-1 px-2 text-xs font-medium text-slate-500 hover:text-slate-800"
+                    className="min-h-[44px] inline-flex items-center gap-1 px-2 text-xs font-medium text-blush-muted hover:text-blush"
                   >
                     <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>Back</span>
@@ -618,7 +618,7 @@ export default function TourRuntime() {
                     href={GITHUB_README_URL}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="min-h-[44px] inline-flex items-center gap-1 px-2 text-xs font-medium text-blood-700 hover:text-blood-800 underline underline-offset-2"
+                    className="min-h-[44px] inline-flex items-center gap-1 px-2 text-xs font-medium text-plasma hover:text-blush underline underline-offset-2"
                   >
                     <span>GitHub / README</span>
                     <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
@@ -626,11 +626,11 @@ export default function TourRuntime() {
                 </div>
               </div>
             ) : (
-              <div className="mt-4 flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
+              <div className="mt-4 flex items-center justify-between gap-2 pt-2 border-t border-night-line">
                 <button
                   type="button"
                   onClick={skip}
-                  className="min-h-[44px] px-2.5 text-xs font-medium text-slate-500 hover:text-slate-800"
+                  className="min-h-[44px] px-2.5 text-xs font-medium text-blush-muted hover:text-blush"
                 >
                   Skip tour
                 </button>
@@ -640,7 +640,7 @@ export default function TourRuntime() {
                     <button
                       type="button"
                       onClick={prev}
-                      className="min-h-[44px] inline-flex items-center gap-1 px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-sm font-medium"
+                      className="min-h-[44px] inline-flex items-center gap-1 px-3.5 py-2 rounded-xl border border-night-line hover:border-blush-muted text-blush text-sm font-medium"
                     >
                       <ArrowLeft className="w-4 h-4" aria-hidden="true" />
                       <span>Back</span>
@@ -649,7 +649,7 @@ export default function TourRuntime() {
                   <button
                     type="button"
                     onClick={next}
-                    className="min-h-[44px] inline-flex items-center gap-1 px-4 py-2 rounded-xl bg-blood-700 hover:bg-blood-800 text-white text-sm font-semibold shadow-sm"
+                    className="min-h-[44px] inline-flex items-center gap-1 px-4 py-2 rounded-xl bg-haem hover:bg-[#FF5464] text-night text-sm font-semibold shadow-sm"
                   >
                     <span>Next</span>
                     <ArrowRight className="w-4 h-4" aria-hidden="true" />

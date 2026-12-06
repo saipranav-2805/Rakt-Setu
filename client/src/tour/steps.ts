@@ -19,8 +19,8 @@ export const SITE_TOUR_STEPS: TourStep[] = [
     id: 'home-hero',
     route: '/',
     selector: '[data-tour="home-hero"]',
-    title: 'Emergency Blood Matching',
-    body: 'RaktSetu finds eligible, nearby blood donors and alerts them in escalating waves.',
+    title: 'Find blood donors nearby',
+    body: 'RaktSetu finds eligible donors close to the hospital and alerts them in widening circles until the request is filled.',
     placement: 'bottom',
     waitForMs: 4000
   },
@@ -28,8 +28,8 @@ export const SITE_TOUR_STEPS: TourStep[] = [
     id: 'honest-stats',
     route: '/',
     selector: '[data-tour="home-stats"]',
-    title: 'Honest, Real-Time Counts',
-    body: 'Counts are real. Seeded demo donors are synthetic; registered real donors are kept separate.',
+    title: 'Real numbers, clearly labelled',
+    body: 'These counts come straight from the database. Demo donors are synthetic and counted separately from real ones.',
     placement: 'bottom',
     waitForMs: 4000
   },
@@ -37,8 +37,8 @@ export const SITE_TOUR_STEPS: TourStep[] = [
     id: 'blood-picker',
     route: '/',
     selector: '[data-tour="blood-group-picker"]',
-    title: 'Blood Group & Compatibility',
-    body: "Start by choosing the patient's blood group. Compatible donor groups are expanded automatically.",
+    title: 'Blood group and compatibility',
+    body: "Choose the patient's blood group. Donors from compatible groups are asked too, which widens the pool. If the doctor needs the same group, turn on \"Only this group\" below the picker.",
     placement: 'top',
     waitForMs: 4000
   },
@@ -46,8 +46,8 @@ export const SITE_TOUR_STEPS: TourStep[] = [
     id: 'find-blood-cta',
     route: '/',
     selector: '[data-tour="find-blood-cta"]',
-    title: 'OTP-Verified Requests',
-    body: 'This starts an emergency request. A phone OTP verifies the requester to prevent fake requests.',
+    title: 'Verified requests only',
+    body: 'This starts an emergency request. The requester confirms a 6-digit code sent to their email, which keeps out fake requests.',
     placement: 'top',
     waitForMs: 4000
   },
@@ -55,8 +55,8 @@ export const SITE_TOUR_STEPS: TourStep[] = [
     id: 'request-form',
     route: '/request/new',
     selector: '[data-tour="request-form"]',
-    title: 'Request Wizard & Privacy',
-    body: "Enter hospital, units, and urgency to see an auto-generated message preview and compatible donor groups. A donor's phone number is never shown before they accept.",
+    title: 'Three short steps',
+    body: "Add the patient, pick the hospital and verify. You see exactly what donors will read before anything is sent. A donor's number is never shown until they accept.",
     placement: 'bottom',
     waitForMs: 4000
   },
@@ -64,8 +64,8 @@ export const SITE_TOUR_STEPS: TourStep[] = [
     id: 'live-dashboard-preview',
     route: '/request/new',
     selector: null,
-    title: 'Live Request Dashboard (Preview)',
-    body: 'Once submitted, your live dashboard tracks escalating waves, notified donor count, acceptance cards with masked contact reveal, and an automatic waitlist if more donors accept than needed.',
+    title: 'Your live request page',
+    body: 'After you send it, a live page shows each wave, how many donors were alerted, who accepted, and who is on standby if more donors say yes than you need.',
     placement: 'center',
     illustration: 'live-dashboard'
   },
@@ -73,8 +73,8 @@ export const SITE_TOUR_STEPS: TourStep[] = [
     id: 'donor-onboarding',
     route: '/register-donor',
     selector: '[data-tour="donor-onboarding-card"]',
-    title: 'Donor Onboarding & Consent',
-    body: 'Donors register with explicit consent, approximate location, a 15 km default travel radius, availability pause controls, and a self-declared eligibility screening disclaimer.',
+    title: 'Becoming a donor',
+    body: 'Donors verify by email, share a rough location (about 1 km), choose how far they would travel, and give consent. They can pause alerts or delete their data any time.',
     placement: 'bottom',
     waitForMs: 4000
   },
@@ -82,8 +82,8 @@ export const SITE_TOUR_STEPS: TourStep[] = [
     id: 'safety-trust',
     route: '/disclaimer',
     selector: '[data-tour="disclaimer-overview"]',
-    title: 'Safety, Audit & DPDP Rights',
-    body: 'Every request is protected by OTP verification, rate limits, abuse reporting, a tamper-evident hash-chained audit log, and DPDP data deletion rights.',
+    title: 'Safety and your data',
+    body: 'Email verification, rate limits and a tamper-evident log protect every request. You can ask for your data to be deleted at any time.',
     placement: 'bottom',
     waitForMs: 4000
   },
@@ -92,7 +92,7 @@ export const SITE_TOUR_STEPS: TourStep[] = [
     route: '/',
     selector: null,
     title: 'Want to see it work live?',
-    body: 'Launch an interactive demo scenario with simulated donors, escalating waves, and hash-chained audit verification — or finish here.',
+    body: 'Run a request step by step with simulated donors. Nobody is contacted. Or finish the tour here.',
     placement: 'center',
     isFinish: true
   }

@@ -162,51 +162,50 @@ export default function ServerWakeOverlay({ onAwake }: ServerWakeOverlayProps) {
     <div
       role="status"
       aria-live="polite"
-      className="fixed inset-0 z-[100] bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4"
+      className="fixed inset-0 z-[100] bg-[#1A060B]/85 backdrop-blur-md flex items-center justify-center p-4"
     >
-      <div className="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-blood-100 p-7 sm:p-8 text-center space-y-6">
-        {/* Pulsing Brand Emblem */}
+      <div className="w-full max-w-md bg-night-2 text-blush rounded-[26px] border border-night-line shadow-[0_40px_80px_-30px_rgba(0,0,0,0.9)] p-7 sm:p-8 text-center space-y-6">
         <div className="relative mx-auto w-20 h-20 flex items-center justify-center">
-          <span className="absolute inset-0 rounded-full bg-blood-500/20 animate-ping" />
-          <div className="relative w-16 h-16 rounded-2xl bg-gradient-to-br from-blood-600 to-blood-800 flex items-center justify-center shadow-lg shadow-blood-600/30">
-            <Droplets className="w-8 h-8 text-white heartbeat" />
+          <span className="absolute inset-0 rounded-full bg-haem/20 animate-ping motion-reduce:animate-none" />
+          <div className="relative w-16 h-16 rounded-2xl bg-haem flex items-center justify-center">
+            <Droplets className="w-8 h-8 text-night heartbeat" aria-hidden="true" />
           </div>
         </div>
 
-        {/* Copy */}
         <div className="space-y-2">
-          <div className="inline-flex items-center space-x-1.5 bg-blood-50 text-blood-700 border border-blood-200 px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider">
-            <Server className="w-3.5 h-3.5" />
-            <span>Connecting to RaktSetu API</span>
-          </div>
-          <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-            Waking up the server…
-          </h2>
-          <p className="text-sm text-slate-600 leading-relaxed">
-            Free hosting sleeps when idle; this takes up to ~60 s
+          <p className="inline-flex items-center gap-1.5 text-[13px] text-plasma">
+            <Server className="w-3.5 h-3.5" aria-hidden="true" />
+            Connecting to the RaktSetu server
+          </p>
+          <h2 className="font-display font-semibold text-[28px] leading-tight">Waking up the server…</h2>
+          <p className="text-[15px] text-blush-muted leading-relaxed">
+            The free server sleeps when nobody is using it. Waking it takes up to a minute.
           </p>
         </div>
 
-        {/* Animated Progress Bar */}
         <div className="space-y-2">
-          <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden border border-slate-200/80">
-            <div
-              className="h-full bg-gradient-to-r from-blood-500 via-blood-600 to-rose-500 rounded-full transition-all duration-700 ease-out animate-pulse"
-              style={{ width: `${progressPercent}%` }}
-            />
+          <div className="w-full h-2 bg-night rounded-full overflow-hidden">
+            <div className="h-full bg-haem rounded-full transition-all duration-700 ease-out" style={{ width: `${progressPercent}%` }} />
           </div>
-          <div className="flex items-center justify-between text-[11px] font-medium text-slate-500">
-            <span className="inline-flex items-center space-x-1">
-              <HeartPulse className="w-3.5 h-3.5 text-blood-600 animate-pulse" />
-              <span>Polling health check{attempt > 1 ? ` (attempt #${attempt})` : '…'}</span>
+          <div className="flex items-center justify-between text-[12px] text-blush-muted">
+            <span className="inline-flex items-center gap-1">
+              <HeartPulse className="w-3.5 h-3.5 text-haem animate-pulse motion-reduce:animate-none" aria-hidden="true" />
+              <span>Checking{attempt > 1 ? ` (try ${attempt})` : '…'}</span>
             </span>
-            <span>{elapsedSeconds}s elapsed</span>
+            <span>{elapsedSeconds}s</span>
           </div>
         </div>
 
-        <p className="text-[11px] text-slate-400 leading-relaxed bg-slate-50 rounded-xl px-3.5 py-2.5 border border-slate-100">
-          Active emergency waves and donor responses are persisted in MongoDB and will resume automatically.
-        </p>
+        {elapsedSeconds >= 30 ? (
+          <p className="text-[13px] text-blush leading-relaxed rounded-xl px-4 py-3 bg-plasma/10 border border-plasma/30 text-left">
+            Taking longer than usual? An ad blocker or privacy extension may be blocking the server. Allow this site in it,
+            then reload the page.
+          </p>
+        ) : (
+          <p className="text-[13px] text-blush-muted leading-relaxed">
+            Open requests are saved in the database and carry on once the server is up.
+          </p>
+        )}
       </div>
     </div>
   );
