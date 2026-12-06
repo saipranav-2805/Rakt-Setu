@@ -70,7 +70,7 @@ function alreadyRespondedResult(
  * Concurrency-safe donor acceptance & atomic unit accounting.
  * Atomically claims the (requestId, donorId) pair in Acceptance BEFORE incrementing
  * RequestModel.unitsConfirmed so the same donor cannot double-increment unitsConfirmed
- * across concurrent Web /accept and WhatsApp "YES" webhook requests.
+ * across concurrent /accept requests.
  */
 export async function acceptRequestForDonor(
   params: AcceptRequestForDonorParams

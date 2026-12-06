@@ -2,7 +2,6 @@ import { NextFunction, Request, Response } from 'express';
 import { logger } from '../utils/logger.js';
 
 const PROTOTYPE_POLLUTION_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
-const ALLOWED_META_WEBHOOK_DOT_KEYS = new Set(['hub.mode', 'hub.challenge', 'hub.verify_token']);
 
 function isTraversableObject(value: unknown): value is Record<string, unknown> | unknown[] {
   if (!value || typeof value !== 'object') {
@@ -45,17 +44,12 @@ export function hasNoSqlInjectionOperator(
   return false;
 }
 
-interface SanitizeOptions {
-  allowedDotKeys?: Set<string>;
-}
-
 /**
  * Recursively strips prototype-pollution keys ('__proto__', 'constructor', 'prototype'),
  * '$'-prefixed keys, and '.'-containing keys in-place without reassigning Express 5 read-only getters.
  */
 export function sanitizeInPlace(
   value: unknown,
-  options: SanitizeOptions = {},
   seen = new WeakSet<object>()
 ): number {
   if (!isTraversableObject(value)) {
@@ -70,7 +64,7 @@ export function sanitizeInPlace(
 
   if (Array.isArray(value)) {
     for (const item of value) {
-      strippedCount += sanitizeInPlace(item, options, seen);
+      strippedCount += sanitizeInPlace(item, seen);
     }
     return strippedCount;
   }
@@ -78,7 +72,7 @@ export function sanitizeInPlace(
   for (const key of Object.keys(value)) {
     const isProtoKey = PROTOTYPE_POLLUTION_KEYS.has(key);
     const isDollarKey = key.startsWith('$');
-    const isDotKey = key.includes('.') && !options.allowedDotKeys?.has(key);
+    const isDotKey = key.includes('.');
 
     if (isProtoKey || isDollarKey || isDotKey) {
       Reflect.deleteProperty(value, key);
@@ -86,7 +80,7 @@ export function sanitizeInPlace(
       continue;
     }
 
-    strippedCount += sanitizeInPlace(value[key], options, seen);
+    strippedCount += sanitizeInPlace(value[key], seen);
   }
 
   return strippedCount;
@@ -111,14 +105,8 @@ export function sanitizeInput(req: Request, res: Response, next: NextFunction): 
     return;
   }
 
-  const isMetaWebhookChallenge =
-    req.method === 'GET' && req.path.startsWith('/api/v1/webhooks/whatsapp');
-
   sanitizeInPlace(req.body);
-  sanitizeInPlace(
-    req.query,
-    isMetaWebhookChallenge ? { allowedDotKeys: ALLOWED_META_WEBHOOK_DOT_KEYS } : {}
-  );
+  sanitizeInPlace(req.query);
   sanitizeInPlace(req.params);
 
   next();

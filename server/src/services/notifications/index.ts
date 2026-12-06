@@ -81,8 +81,7 @@ export function getMockNotificationProvider(): MockProvider {
 
 /**
  * Factory returning the configured NotificationProvider singleton.
- * Selectable via NOTIFY_PROVIDER (fallback NOTIFICATION_PROVIDER):
- * 'mock' | 'twilio_whatsapp' | 'twilio' | 'whatsapp_cloud' | 'meta_cloud' | 'sms'
+ * Selectable via NOTIFY_PROVIDER (fallback NOTIFICATION_PROVIDER); only 'mock' is implemented.
  */
 export function getNotificationProvider(): INotificationProvider {
   if (customNotificationProvider) {

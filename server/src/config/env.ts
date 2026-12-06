@@ -164,7 +164,6 @@ export interface ValidatedEnv {
   readonly otpProvider: OtpProviderName;
   readonly notifyProvider: NotifyProviderName;
   readonly allowRealSendToSeeded: boolean;
-  readonly publicApiUrl: string;
   readonly demoEnabled: boolean;
   readonly demoMode: boolean;
   readonly demoWaveSeconds: number;
@@ -256,9 +255,6 @@ export const env: ValidatedEnv = {
   },
   get allowRealSendToSeeded(): boolean {
     return process.env.ALLOW_REAL_SEND_TO_SEEDED?.trim().toLowerCase() === 'true';
-  },
-  get publicApiUrl(): string {
-    return process.env.PUBLIC_API_URL?.trim() || '';
   },
   get demoEnabled(): boolean {
     return (

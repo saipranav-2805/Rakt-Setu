@@ -22,7 +22,7 @@ export interface OtpSender {
 
 /**
  * Typed error raised by OTP delivery providers so HTTP controllers can map
- * provider failures (e.g., Twilio Sandbox 63015/63016 or missing credentials)
+ * provider failures (e.g., missing credentials or a failed send)
  * to deterministic client error codes and status codes.
  */
 export class OtpDeliveryError extends Error {
