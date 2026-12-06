@@ -405,11 +405,11 @@ export default function OtpVerification({
   return (
     <div className="space-y-4">
       {/* Channel helper note for console/demo */}
-      {(config?.otpChannel === 'console' || config?.otpChannel === 'demo' || config?.demoEnabled) && (
+      {(config?.otpChannel === 'console' || config?.otpChannel === 'demo') && (
         <div className="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs text-slate-700 flex items-center space-x-2">
           <Smartphone className="w-4 h-4 text-slate-700 flex-shrink-0" aria-hidden="true" />
           <span>
-            {config?.demoEnabled || config?.otpChannel === 'demo'
+            {config?.otpChannel === 'demo'
               ? 'Demo verification mode: your 6-digit OTP code appears right on screen after clicking Send.'
               : 'Development channel: verification codes are logged to the server console.'}
           </span>
