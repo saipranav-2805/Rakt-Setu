@@ -1,5 +1,21 @@
 import { useEffect, useRef } from 'react';
 
+/**
+ * A blood drop drawn from particles.
+ *
+ * - Shading is baked per particle from its position: a bright crescent of light on the upper left,
+ *   deeper red toward the lower-right rim, and a few near-white glints, so the drop reads as round
+ *   and wet rather than flat.
+ * - The pointer pushes particles aside; displaced particles sag under a little gravity, so the
+ *   surface looks like liquid being parted rather than pixels being shoved.
+ * - A click or tap splashes the drop: particles fly out with an upward bias, fall under gravity,
+ *   then flow back in a staggered order (nearest first) and re-form.
+ *
+ * Cost control: particle count is capped by area, particles are drawn in a few colour batches
+ * (one fill per shade), device pixel ratio is capped at 2, the loop pauses off screen and drops
+ * to every other frame once the drop is at rest. Reduced-motion users get a still drop.
+ */
+
 interface Particle {
   hx: number;
   hy: number;
@@ -8,22 +24,16 @@ interface Particle {
   vx: number;
   vy: number;
   r: number;
-  tone: 0 | 1 | 2; // 0 body, 1 shadow side, 2 highlight
-  spark: boolean; // turns warm white while scattered, like an alert going out
+  shade: number; // index into SHADES
+  free: number; // frames left flying freely after a splash
   phase: number;
 }
 
-const BODY = '#FF3B4E';
-const SHADOW = '#C8192E';
-const HIGHLIGHT = '#FF9AA4';
+// Deep rim, body, light, then near-white glints. Ordered so batching is a simple loop.
+const SHADES = ['#9E0B22', '#C8192E', '#E8283C', '#FF3B4E', '#FF6B78', '#FFB3BB', '#FFE9EC'];
 const SPARK = '#F6E7E2';
+const MAX_PARTICLES = 1500;
 
-/**
- * A blood drop drawn from particles. Moving the pointer through it pushes particles away;
- * a click or tap sends a burst outward (alerts going out), and the drop pulls itself back together
- * (donors coming back). Purely decorative: hidden from assistive tech, static with reduced motion,
- * paused while off screen.
- */
 export default function BloodDrop({ className = '' }: { className?: string }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
@@ -35,14 +45,17 @@ export default function BloodDrop({ className = '' }: { className?: string }) {
 
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let particles: Particle[] = [];
+    let buckets: Particle[][] = SHADES.map(() => []);
     let width = 0;
     let height = 0;
     let frame = 0;
-    let running = true;
+    let running = false;
     let visible = true;
-    let burst = 0;
-    let t = 0;
-    const pointer = { x: -1e4, y: -1e4 };
+    let tick = 0;
+    let restFrames = 0;
+    let centerX = 0;
+    let centerY = 0;
+    const pointer = { x: -1e4, y: -1e4, active: false };
 
     const build = () => {
       const rect = canvas.getBoundingClientRect();
@@ -54,40 +67,61 @@ export default function BloodDrop({ className = '' }: { className?: string }) {
       canvas.height = Math.round(height * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      // Rasterise a teardrop offscreen, then sample it on a jittered grid.
+      // Teardrop: a circle for the body and two cubic curves that pinch into a soft tip.
+      const R = Math.min(width * 0.25, height * 0.23);
+      const cx = width / 2;
+      const cy = height * 0.6;
+      const tipY = cy - R * 2.45;
+      centerX = cx;
+      centerY = cy - R * 0.3;
+
       const off = document.createElement('canvas');
       off.width = Math.ceil(width);
       off.height = Math.ceil(height);
       const g = off.getContext('2d');
       if (!g) return;
-      const R = Math.min(width * 0.24, height * 0.22);
-      const cx = width / 2;
-      const cy = height * 0.6;
-      const tipY = cy - R * 2.35;
       g.beginPath();
       g.moveTo(cx, tipY);
-      g.bezierCurveTo(cx + R * 0.12, tipY + R * 0.55, cx + R * 1.02, cy - R * 0.95, cx + R, cy);
+      g.bezierCurveTo(cx + R * 0.08, tipY + R * 0.7, cx + R * 1.0, cy - R * 1.05, cx + R, cy);
       g.arc(cx, cy, R, 0, Math.PI);
-      g.bezierCurveTo(cx - R * 1.02, cy - R * 0.95, cx - R * 0.12, tipY + R * 0.55, cx, tipY);
+      g.bezierCurveTo(cx - R * 1.0, cy - R * 1.05, cx - R * 0.08, tipY + R * 0.7, cx, tipY);
+      g.closePath();
       g.fill();
-      const data = g.getImageData(0, 0, off.width, off.height).data;
+      const alpha = g.getImageData(0, 0, off.width, off.height).data;
+      const inside = (x: number, y: number) =>
+        x >= 0 && y >= 0 && x < off.width && y < off.height && alpha[(Math.floor(y) * off.width + Math.floor(x)) * 4 + 3] > 128;
 
-      const step = Math.max(4, Math.round(R / 17));
+      const area = Math.PI * R * R * 1.6;
+      const step = Math.max(3.5, Math.sqrt(area / MAX_PARTICLES));
       const next: Particle[] = [];
       for (let y = 0; y < off.height; y += step) {
         for (let x = 0; x < off.width; x += step) {
-          if (data[(y * off.width + x) * 4 + 3] < 128) continue;
-          const jx = x + (Math.random() - 0.5) * step * 0.6;
-          const jy = y + (Math.random() - 0.5) * step * 0.6;
-          // Light comes from the upper left: a sheen there, shadow on the lower right rim.
-          const hx = (jx - (cx - R * 0.42)) / R;
-          const hy = (jy - (cy - R * 0.35)) / R;
-          // Soft-edged sheen: certain at its centre, fading out by chance toward its edge.
-          const sheen = hx * hx * 3.2 + hy * hy * 1.4;
-          const inSheen = sheen < 0.3 && Math.random() > sheen / 0.3;
-          const sx = (jx - cx) / R;
-          const sy = (jy - cy) / R;
-          const inShadow = sx > 0.15 && sy > -0.2 && sx * sx + sy * sy > 0.55;
+          const jx = x + (Math.random() - 0.5) * step * 0.7;
+          const jy = y + (Math.random() - 0.5) * step * 0.7;
+          if (!inside(jx, jy)) continue;
+
+          // Light comes from the upper left; work relative to the body centre.
+          const nx = (jx - cx) / R;
+          const ny = (jy - cy) / R;
+          const light = -nx * 0.55 - ny * 0.45;
+          const len = Math.hypot(nx, ny) || 1;
+          const nearRim = !inside(jx + (nx / len) * R * 0.14, jy + (ny / len) * R * 0.14);
+
+          let shade: number;
+          if (nearRim && light < 0.2) shade = 0;
+          else if (light < -0.35) shade = 1;
+          else if (light < 0) shade = 2;
+          else if (light < 0.35) shade = 3;
+          else shade = 4;
+
+          // Specular crescent and glints on the upper left of the body.
+          const hx = nx + 0.42;
+          const hy = ny + 0.38;
+          const crescent = hx * hx * 3.4 + hy * hy * 1.6;
+          if (crescent < 0.018) shade = 6;
+          else if (crescent > 0.045 && crescent < 0.13 && Math.random() < 0.8) shade = 5;
+          else if (crescent < 0.24 && Math.random() < 0.4) shade = 4;
+
           next.push({
             hx: jx,
             hy: jy,
@@ -95,77 +129,120 @@ export default function BloodDrop({ className = '' }: { className?: string }) {
             y: jy,
             vx: 0,
             vy: 0,
-            r: step * (0.3 + Math.random() * 0.16),
-            tone: inSheen ? 2 : inShadow ? 1 : 0,
-            spark: Math.random() < 0.14,
+            r: step * (0.36 + Math.random() * 0.14),
+            shade,
+            free: 0,
             phase: Math.random() * Math.PI * 2
           });
         }
       }
       particles = next;
+      buckets = SHADES.map(() => []);
+      for (const p of particles) buckets[p.shade].push(p);
     };
 
     const draw = () => {
       ctx.clearRect(0, 0, width, height);
-      const fade = Math.min(width, height) * 0.12;
+      const fadeEdge = Math.min(width, height) * 0.1;
+      // One path per shade keeps the number of fill calls tiny.
+      for (let s = 0; s < SHADES.length; s++) {
+        ctx.fillStyle = SHADES[s];
+        ctx.beginPath();
+        for (const p of buckets[s]) {
+          if (p.free > 0) continue;
+          ctx.moveTo(p.x + p.r, p.y);
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        }
+        ctx.fill();
+      }
+      // Flying droplets are drawn one by one so they can stretch with speed and fade at the edges.
       for (const p of particles) {
-        const away = Math.hypot(p.x - p.hx, p.y - p.hy);
-        // Fade particles out near the canvas edge so a burst never shows the canvas boundary.
+        if (p.free <= 0) continue;
         const edge = Math.min(p.x, p.y, width - p.x, height - p.y);
         if (edge <= 0) continue;
-        ctx.globalAlpha = edge < fade ? edge / fade : 1;
-        ctx.fillStyle =
-          away > 16 && p.spark ? SPARK : p.tone === 2 ? HIGHLIGHT : p.tone === 1 ? SHADOW : BODY;
+        ctx.globalAlpha = edge < fadeEdge ? edge / fadeEdge : 1;
+        ctx.fillStyle = p.shade >= 5 ? SPARK : SHADES[Math.max(2, p.shade)];
+        const stretch = Math.min(3, Math.hypot(p.vx, p.vy) * 0.18);
         ctx.beginPath();
-        ctx.arc(p.x, p.y, away > 16 ? p.r * 0.75 : p.r, 0, Math.PI * 2);
+        ctx.ellipse(p.x, p.y, p.r * (0.85 + stretch * 0.35), p.r * 0.75, Math.atan2(p.vy, p.vx), 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.globalAlpha = 1;
     };
 
-    const tick = () => {
-      if (!running) return;
-      t += 1;
-      const pushRadius = Math.max(60, width * 0.16);
+    const update = () => {
+      tick += 1;
+      const pushRadius = Math.max(56, width * 0.15);
       const pushR2 = pushRadius * pushRadius;
-      const originX = width / 2;
-      const originY = height * 0.55;
+      let moving = 0;
       for (const p of particles) {
-        const dx = p.x - pointer.x;
-        const dy = p.y - pointer.y;
-        const d2 = dx * dx + dy * dy;
-        if (d2 < pushR2) {
-          const d = Math.sqrt(d2) || 1;
-          const f = ((pushR2 - d2) / pushR2) * 4.2;
-          p.vx += (dx / d) * f;
-          p.vy += (dy / d) * f;
+        if (p.free > 0) {
+          // Ballistic flight: gravity and air drag, then hand back to the spring.
+          p.vy += 0.36;
+          p.vx *= 0.985;
+          p.vy *= 0.985;
+          p.free -= 1;
+          moving += 1;
+        } else {
+          if (pointer.active) {
+            const dx = p.x - pointer.x;
+            const dy = p.y - pointer.y;
+            const d2 = dx * dx + dy * dy;
+            if (d2 < pushR2) {
+              const d = Math.sqrt(d2) || 1;
+              const f = ((pushR2 - d2) / pushR2) * 2.6;
+              p.vx += (dx / d) * f;
+              p.vy += (dy / d) * f;
+            }
+          }
+          const ax = p.hx - p.x;
+          const ay = p.hy + Math.sin(tick * 0.025 + p.phase) * 0.5 - p.y;
+          const away = Math.abs(ax) + Math.abs(ay);
+          // Liquid feel: displaced particles sag a little before surface tension pulls them home.
+          if (away > 6) p.vy += 0.12;
+          const k = away > 40 ? 0.02 : 0.034;
+          p.vx += ax * k;
+          p.vy += ay * k;
+          p.vx *= 0.86;
+          p.vy *= 0.86;
+          if (away > 1.5) moving += 1;
         }
-        if (burst > 0.05) {
-          const bx = p.x - originX;
-          const by = p.y - originY;
-          const d = Math.hypot(bx, by) || 1;
-          p.vx += (bx / d) * burst * (0.6 + Math.random() * 0.6);
-          p.vy += (by / d) * burst * (0.6 + Math.random() * 0.6);
-        }
-        // Gentle breathing so the drop never looks frozen.
-        const homeY = p.hy + Math.sin(t * 0.03 + p.phase) * 0.6;
-        p.vx += (p.hx - p.x) * 0.014;
-        p.vy += (homeY - p.y) * 0.014;
-        p.vx *= 0.87;
-        p.vy *= 0.87;
         p.x += p.vx;
         p.y += p.vy;
       }
-      burst *= 0.82;
-      draw();
-      frame = requestAnimationFrame(tick);
+      return moving;
+    };
+
+    const loop = () => {
+      if (!running) return;
+      const moving = update();
+      restFrames = moving < 4 && !pointer.active ? restFrames + 1 : 0;
+      // At rest only the gentle breathing remains, which looks the same at half the frame rate.
+      if (restFrames < 30 || tick % 2 === 0) draw();
+      frame = requestAnimationFrame(loop);
     };
 
     const start = () => {
       cancelAnimationFrame(frame);
       running = visible && !reduceMotion;
-      if (running) frame = requestAnimationFrame(tick);
+      if (running) frame = requestAnimationFrame(loop);
       else draw();
+    };
+
+    const splash = (x: number, y: number) => {
+      const reach = Math.max(width, height);
+      for (const p of particles) {
+        const dx = p.x - x;
+        const dy = p.y - y;
+        const d = Math.hypot(dx, dy) || 1;
+        const strength = 5.2 * (1 - Math.min(1, d / reach)) + 1.4;
+        const spread = 0.75 + Math.random() * 0.5;
+        p.vx = (dx / d) * strength * spread + (Math.random() - 0.5) * 2;
+        p.vy = (dy / d) * strength * spread - 2.6 - Math.random() * 2.2;
+        // Nearest particles come back first, so the drop re-forms from the centre out.
+        p.free = 16 + Math.floor(Math.min(1, d / (width * 0.4)) * 22 + Math.random() * 8);
+      }
+      restFrames = 0;
     };
 
     const toLocal = (e: PointerEvent) => {
@@ -174,16 +251,18 @@ export default function BloodDrop({ className = '' }: { className?: string }) {
       pointer.y = e.clientY - rect.top;
     };
     const onMove = (e: PointerEvent) => {
-      if (e.pointerType === 'mouse') toLocal(e);
+      if (e.pointerType !== 'mouse') return;
+      toLocal(e);
+      pointer.active = true;
     };
     const onLeave = () => {
-      pointer.x = -1e4;
-      pointer.y = -1e4;
+      pointer.active = false;
+      pointer.x = pointer.y = -1e4;
     };
     const onDown = (e: PointerEvent) => {
       toLocal(e);
-      burst = 4.5;
-      if (e.pointerType !== 'mouse') window.setTimeout(onLeave, 150);
+      splash(pointer.x > -1e3 ? pointer.x : centerX, pointer.y > -1e3 ? pointer.y : centerY);
+      if (e.pointerType !== 'mouse') onLeave();
     };
 
     build();
@@ -195,10 +274,15 @@ export default function BloodDrop({ className = '' }: { className?: string }) {
     });
     resizeObserver.observe(canvas);
     const visibilityObserver = new IntersectionObserver(([entry]) => {
-      visible = entry.isIntersecting;
+      visible = entry.isIntersecting && document.visibilityState === 'visible';
       start();
     });
     visibilityObserver.observe(canvas);
+    const onVisibility = () => {
+      visible = document.visibilityState === 'visible';
+      start();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
 
     canvas.addEventListener('pointermove', onMove);
     canvas.addEventListener('pointerleave', onLeave);
@@ -209,6 +293,7 @@ export default function BloodDrop({ className = '' }: { className?: string }) {
       cancelAnimationFrame(frame);
       resizeObserver.disconnect();
       visibilityObserver.disconnect();
+      document.removeEventListener('visibilitychange', onVisibility);
       canvas.removeEventListener('pointermove', onMove);
       canvas.removeEventListener('pointerleave', onLeave);
       canvas.removeEventListener('pointerdown', onDown);

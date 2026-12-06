@@ -288,7 +288,8 @@ export async function triggerWave(requestId: string, waveNumber: number): Promis
       compatibleGroups: request.compatibleGroups,
       radiusKm: currentWaveConfig.radiusKm,
       requestId: request._id,
-      seededOnly: request.isDemo === true
+      seededOnly: request.isDemo === true,
+      excludeUserId: request.requesterId
     });
 
     console.log(

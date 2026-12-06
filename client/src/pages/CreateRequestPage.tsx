@@ -1,10 +1,8 @@
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import {
-  Heart, MapPin, Building, AlertTriangle, CheckCircle2,
-  PhoneCall, ChevronRight, ChevronLeft, Ambulance, Droplets, User
-} from 'lucide-react';
+import { AlertTriangle, Ambulance, Building, ChevronLeft, ChevronRight, LocateFixed, MapPin, PhoneCall, User } from 'lucide-react';
 import OtpVerification from '../components/OtpVerification';
+import { PageHeader, SectionTitle, Stepper } from '../components/ui';
 import {
   ApiError,
   NearbyFacility,
@@ -20,41 +18,6 @@ import {
   ALL_BLOOD_GROUPS as BLOOD_GROUPS,
   getCompatibleBloodGroups
 } from '../utils/bloodCompatibility';
-
-function StepIndicator({ step }: { step: number }) {
-  const steps = ['Patient Info', 'Hospital', 'Verify & Dispatch'];
-  return (
-    <div className="flex items-center justify-center gap-1 sm:gap-2 mb-8">
-      {steps.map((label, i) => {
-        const isActive = i + 1 === step;
-        const isDone = i + 1 < step;
-        return (
-          <div key={label} className="flex items-center" aria-current={isActive ? 'step' : undefined}>
-            <div className="flex flex-col items-center">
-              <div
-                className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-black border-2 ${
-                  isDone
-                    ? 'bg-emerald-500 border-emerald-500 text-white'
-                    : isActive
-                    ? 'bg-blood-700 border-blood-700 text-white'
-                    : 'bg-white border-slate-300 text-slate-600'
-                }`}
-              >
-                {isDone ? <CheckCircle2 className="w-4 h-4" aria-hidden="true" /> : i + 1}
-              </div>
-              <span className={`text-[10px] font-semibold mt-1 text-center ${isActive ? 'text-blood-700' : 'text-slate-600'}`}>
-                {label}
-              </span>
-            </div>
-            {i < steps.length - 1 && (
-              <div className={`w-6 sm:w-16 h-0.5 mx-1.5 sm:mx-2 mb-4 ${isDone ? 'bg-emerald-400' : 'bg-slate-200'}`} />
-            )}
-          </div>
-        );
-      })}
-    </div>
-  );
-}
 
 interface CreateRequestPageProps {
   publicConfig?: PublicOtpConfig | null;
@@ -74,8 +37,8 @@ export default function CreateRequestPage({ publicConfig }: CreateRequestPagePro
   const [gender, setGender] = useState<'male' | 'female' | 'other'>('male');
   const [urgency, setUrgency] = useState<'critical' | 'urgent' | 'planned'>('critical');
   const [exactMatchOnly, setExactMatchOnly] = useState<boolean>(false);
-  const [hospitalName, setHospitalName] = useState<string>('Apollo Hospital');
-  const [hospitalAddress, setHospitalAddress] = useState<string>('Jubilee Hills, Hyderabad');
+  const [hospitalName, setHospitalName] = useState<string>('');
+  const [hospitalAddress, setHospitalAddress] = useState<string>('');
   // [lng, lat]. Defaults to central Hyderabad until a hospital is picked from the nearby list.
   const [hospitalCoords, setHospitalCoords] = useState<[number, number]>([78.4867, 17.385]);
   const [coordsFromPick, setCoordsFromPick] = useState(false);
@@ -91,7 +54,7 @@ export default function CreateRequestPage({ publicConfig }: CreateRequestPagePro
 
   const compatibleGroups = getCompatibleBloodGroups(bloodGroup, exactMatchOnly);
 
-  const messagePreview = `URGENT: ${unitsNeeded} unit(s) of ${bloodGroup} blood required immediately for a ${age}-year-old ${gender} patient at ${hospitalName || '[Hospital]'}, ${hospitalAddress || '[Address]'}. If you can donate, please click to confirm.`;
+  const messagePreview = `${unitsNeeded} unit${unitsNeeded > 1 ? 's' : ''} of ${bloodGroup} blood needed for a ${age}-year-old patient at ${hospitalName || 'the hospital'}${hospitalAddress ? `, ${hospitalAddress}` : ''}. Can you donate? Tap to accept or decline.`;
 
   const searchNearby = async (useDeviceLocation: boolean) => {
     setNearbyLoading(true);
@@ -176,331 +139,211 @@ export default function CreateRequestPage({ publicConfig }: CreateRequestPagePro
     }
   };
 
-  const urgencyConfig = {
-    critical: { label: 'Critical', sublabel: '6-hour window · Immediate dispatch', color: 'border-red-400 bg-red-50 text-red-800' },
-    urgent:   { label: 'Urgent',   sublabel: '24-hour window',                     color: 'border-orange-400 bg-orange-50 text-orange-800' },
-    planned:  { label: 'Planned',  sublabel: 'Scheduled donation',                 color: 'border-blue-400 bg-blue-50 text-blue-800' },
+  const URGENCY: Array<{ key: 'critical' | 'urgent' | 'planned'; label: string; hint: string }> = [
+    { key: 'critical', label: 'Critical', hint: 'Needed within 6 hours' },
+    { key: 'urgent', label: 'Urgent', hint: 'Needed within 24 hours' },
+    { key: 'planned', label: 'Planned', hint: 'A scheduled transfusion' }
+  ];
+
+  const goToHospital = () => {
+    if (age < 0 || age > 120) return setError('Enter the patient’s age.');
+    setError('');
+    setStep(2);
   };
+  const goToVerify = () => {
+    if (hospitalName.trim().length < 2 || hospitalAddress.trim().length < 2) {
+      return setError('Enter the hospital’s name and area, or pick one from the list.');
+    }
+    setError('');
+    setStep(3);
+  };
+
+  const errorBox = error && (
+    <div id="create-request-error" role="alert" className="notice notice-error step-enter">
+      <AlertTriangle className="w-4 h-4 flex-shrink-0 mt-0.5" aria-hidden="true" />
+      <span>{error}</span>
+    </div>
+  );
 
   return (
     <div className="max-w-2xl mx-auto">
-      {/* Page Header */}
-      <div className="text-center mb-6">
-        <div className="inline-flex items-center space-x-2 bg-blood-100 text-blood-800 px-3 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider mb-3">
-          <Ambulance className="w-3.5 h-3.5" />
-          <span>Emergency Blood Request</span>
-        </div>
-        <h1 className="text-2xl sm:text-3xl font-black text-slate-800 tracking-tight">Raise an Emergency Request</h1>
-        <p className="text-slate-500 text-sm mt-1">Donors are alerted in waves by distance (simulated in this demo)</p>
-      </div>
+      <PageHeader
+        title="Request blood"
+        subtitle="Tell us who needs blood and where. Donors close to the hospital are alerted first."
+      />
 
-      <div
-        data-tour="request-form"
-        className="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-8"
-      >
-        <StepIndicator step={step} />
+      <div data-tour="request-form" className="paper p-5 sm:p-9">
+        <Stepper steps={['Patient', 'Hospital', 'Send']} current={step} />
 
-        <form onSubmit={handleSubmitRequest}>
-
-          {/* ── STEP 1: Patient Info ── */}
+        <form onSubmit={handleSubmitRequest} noValidate>
           {step === 1 && (
-            <div className="space-y-5">
-              <h2 className="font-black text-slate-800 text-base flex items-center space-x-2">
-                <User className="w-4 h-4 text-blood-600" aria-hidden="true" />
-                <span>Patient Information</span>
-              </h2>
+            <div key="r1" className="space-y-6 step-enter">
+              <SectionTitle icon={<User className="w-5 h-5" aria-hidden="true" />}>The patient</SectionTitle>
 
-              {/* Blood Group */}
-              <div>
-                <span
-                  id="req-blood-group-label"
-                  className="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-2"
-                >
-                  Blood Group Required
-                </span>
-                <div
-                  role="group"
-                  aria-labelledby="req-blood-group-label"
-                  className="grid grid-cols-4 sm:grid-cols-8 gap-2"
-                >
+              <fieldset>
+                <legend className="field-label">Blood group needed</legend>
+                <div className="grid grid-cols-4 gap-2">
                   {BLOOD_GROUPS.map((bg) => (
-                    <button
-                      key={bg}
-                      type="button"
-                      aria-pressed={bloodGroup === bg}
-                      aria-label={`Blood group ${bg}`}
-                      onClick={() => setBloodGroup(bg)}
-                      className={`py-3 rounded-xl font-black text-sm border-2 transition-all ${
-                        bloodGroup === bg
-                          ? 'bg-blood-700 text-white border-blood-700 shadow-md'
-                          : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-blood-300 hover:bg-blood-50'
-                      }`}
-                    >
+                    <button key={bg} type="button" aria-pressed={bloodGroup === bg} onClick={() => setBloodGroup(bg)} className="chip h-12 text-base">
                       {bg}
                     </button>
                   ))}
                 </div>
-              </div>
-
-              {/* Compatible Groups */}
-              <div className="bg-slate-50 rounded-xl p-4 border border-slate-200">
-                <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-                  <span className="text-xs font-bold text-slate-700 uppercase tracking-wide">Compatible Donor Groups</span>
-                  <label htmlFor="req-exact-match" className="flex items-center space-x-2 text-xs text-slate-700 cursor-pointer">
-                    <input
-                      id="req-exact-match"
-                      type="checkbox"
-                      checked={exactMatchOnly}
-                      onChange={(e) => setExactMatchOnly(e.target.checked)}
-                      className="rounded text-blood-600 focus:ring-blood-600"
-                    />
-                    <span>Exact match only</span>
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+                  <p className="field-hint" aria-live="polite">
+                    Donors with <strong className="text-[#2A0A12]">{compatibleGroups.join(', ')}</strong> will be asked.
+                  </p>
+                  <label htmlFor="req-exact-match" className="flex items-center gap-2 text-[14px] text-[#4A1E28] cursor-pointer">
+                    <input id="req-exact-match" type="checkbox" checked={exactMatchOnly} onChange={(e) => setExactMatchOnly(e.target.checked)} className="w-4 h-4 accent-[#FF3B4E]" />
+                    Only {bloodGroup}
                   </label>
                 </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {compatibleGroups.map((g) => (
-                    <span key={g} className="px-2.5 py-1 bg-blood-100 text-blood-800 font-bold rounded-lg text-xs border border-blood-200">
+              </fieldset>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <span id="req-units-label" className="field-label">Units needed</span>
+                  <div className="flex items-center gap-2" role="group" aria-labelledby="req-units-label">
+                    <button type="button" aria-label="One unit fewer" onClick={() => setUnitsNeeded((u) => Math.max(1, u - 1))} className="chip w-12 h-12 text-xl">−</button>
+                    <output aria-live="polite" className="flex-1 text-center font-display font-semibold text-3xl tabular-nums">{unitsNeeded}</output>
+                    <button type="button" aria-label="One unit more" onClick={() => setUnitsNeeded((u) => Math.min(10, u + 1))} className="chip w-12 h-12 text-xl">+</button>
+                  </div>
+                </div>
+                <div>
+                  <label htmlFor="req-patient-age" className="field-label">Patient’s age</label>
+                  <input id="req-patient-age" type="number" inputMode="numeric" min={0} max={120} value={age} onChange={(e) => setAge(parseInt(e.target.value, 10) || 0)} className="field text-lg" />
+                </div>
+              </div>
+
+              <fieldset>
+                <legend className="field-label">Patient’s sex</legend>
+                <div className="grid grid-cols-3 gap-2" role="radiogroup">
+                  {(['male', 'female', 'other'] as const).map((g) => (
+                    <button key={g} type="button" role="radio" aria-checked={gender === g} onClick={() => setGender(g)} className="chip h-12 capitalize">
                       {g}
-                    </span>
+                    </button>
                   ))}
                 </div>
-              </div>
+              </fieldset>
 
-              {/* Units, Age, Gender, Urgency */}
-              <div className="grid grid-cols-2 gap-3 sm:gap-4">
-                <div>
-                  <label htmlFor="req-units-needed" className="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">
-                    Units Needed
-                  </label>
-                  <input
-                    id="req-units-needed"
-                    type="number" min="1" max="10"
-                    value={unitsNeeded}
-                    onChange={(e) => setUnitsNeeded(parseInt(e.target.value, 10) || 1)}
-                    className="w-full border border-slate-300 rounded-xl px-4 py-3 font-bold text-xl text-slate-800 focus:ring-2 focus:ring-blood-600 bg-white"
-                  />
+              <fieldset>
+                <legend className="field-label">How soon?</legend>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2" role="radiogroup">
+                  {URGENCY.map((u) => (
+                    <button key={u.key} type="button" role="radio" aria-checked={urgency === u.key} onClick={() => setUrgency(u.key)} className="chip text-left px-4 py-3">
+                      <span className="block font-bold">{u.label}</span>
+                      <span className="block text-[13px] font-normal opacity-80">{u.hint}</span>
+                    </button>
+                  ))}
                 </div>
-                <div>
-                  <label htmlFor="req-patient-age" className="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">
-                    Patient Age
-                  </label>
-                  <input
-                    id="req-patient-age"
-                    type="number" min="0" max="120"
-                    value={age}
-                    onChange={(e) => setAge(parseInt(e.target.value, 10) || 0)}
-                    className="w-full border border-slate-300 rounded-xl px-4 py-3 font-bold text-xl text-slate-800 focus:ring-2 focus:ring-blood-600 bg-white"
-                  />
-                </div>
-              </div>
+              </fieldset>
 
-              <div className="grid grid-cols-2 gap-3 sm:gap-4">
-                <div>
-                  <label htmlFor="req-patient-gender" className="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">
-                    Patient Gender
-                  </label>
-                  <select
-                    id="req-patient-gender"
-                    value={gender}
-                    onChange={(e) => setGender(e.target.value as 'male' | 'female' | 'other')}
-                    className="w-full border border-slate-300 rounded-xl px-3 sm:px-4 py-3 text-sm text-slate-800 focus:ring-2 focus:ring-blood-600 bg-white"
-                  >
-                    <option value="male">Male</option>
-                    <option value="female">Female</option>
-                    <option value="other">Other</option>
-                  </select>
-                </div>
-                <div>
-                  <label htmlFor="req-urgency" className="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">
-                    Urgency
-                  </label>
-                  <select
-                    id="req-urgency"
-                    value={urgency}
-                    onChange={(e) => setUrgency(e.target.value as 'critical' | 'urgent' | 'planned')}
-                    className="w-full border border-slate-300 rounded-xl px-3 sm:px-4 py-3 text-sm text-slate-800 focus:ring-2 focus:ring-blood-600 bg-white"
-                  >
-                    <option value="critical">🚨 Critical</option>
-                    <option value="urgent">⚠️ Urgent</option>
-                    <option value="planned">📅 Planned</option>
-                  </select>
-                </div>
-              </div>
+              {errorBox}
 
-              {/* Urgency badge */}
-              <div className={`flex items-center space-x-2 p-3 rounded-xl border text-xs font-semibold ${urgencyConfig[urgency].color}`}>
-                <AlertTriangle className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
-                <div>
-                  <strong>{urgencyConfig[urgency].label}</strong> — {urgencyConfig[urgency].sublabel}
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setStep(2)}
-                className="w-full bg-blood-700 hover:bg-blood-800 text-white font-black py-4 rounded-xl flex items-center justify-center space-x-2 shadow-lg text-sm"
-              >
-                <span>Continue to Hospital Details</span>
+              <button type="button" onClick={goToHospital} className="btn btn-primary w-full">
+                <span>Continue</span>
                 <ChevronRight className="w-5 h-5" aria-hidden="true" />
               </button>
             </div>
           )}
 
-          {/* ── STEP 2: Hospital ── */}
           {step === 2 && (
-            <div className="space-y-5">
-              <h2 className="font-black text-slate-800 text-base flex items-center space-x-2">
-                <Building className="w-4 h-4 text-blood-600" aria-hidden="true" />
-                <span>Hospital & Location</span>
-              </h2>
+            <div key="r2" className="space-y-6 step-enter">
+              <SectionTitle icon={<Building className="w-5 h-5" aria-hidden="true" />}>The hospital</SectionTitle>
 
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs font-bold text-slate-700 uppercase tracking-wide mr-auto">
-                    Find a hospital (OpenStreetMap)
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => void searchNearby(true)}
-                    disabled={nearbyLoading}
-                    className="min-h-[40px] px-3 rounded-lg bg-slate-800 text-white text-xs font-bold disabled:opacity-60"
-                  >
-                    Near my location
+              <div className="rounded-2xl bg-[#F3E7E3] p-4 sm:p-5 space-y-3">
+                <p className="text-[14.5px] text-[#4A1E28]">
+                  Find hospitals and blood banks near you. Your location is used once for this search and isn’t saved.
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" onClick={() => void searchNearby(true)} disabled={nearbyLoading} className="btn btn-dark min-h-[44px]">
+                    <LocateFixed className="w-4 h-4" aria-hidden="true" />
+                    <span>Hospitals near me</span>
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => void searchNearby(false)}
-                    disabled={nearbyLoading}
-                    className="min-h-[40px] px-3 rounded-lg border border-slate-300 bg-white text-slate-800 text-xs font-bold disabled:opacity-60"
-                  >
-                    Near central Hyderabad
+                  <button type="button" onClick={() => void searchNearby(false)} disabled={nearbyLoading} className="btn btn-ghost min-h-[44px] bg-white">
+                    <span>Search central Hyderabad</span>
                   </button>
                 </div>
-                {nearbyLoading && <p className="text-xs text-slate-600">Looking up hospitals…</p>}
+                {nearbyLoading && <p className="field-hint step-enter">Looking up hospitals…</p>}
                 {nearbyError && (
-                  <p role="alert" className="text-xs font-semibold text-amber-800">
+                  <p role="alert" className="field-hint text-[#8E0F22] step-enter">
                     {nearbyError}
                   </p>
                 )}
                 {nearby.length > 0 && (
-                  <ul className="max-h-52 overflow-y-auto divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
-                    {nearby.map((f) => (
-                      <li key={f.id}>
-                        <button
-                          type="button"
-                          onClick={() => pickFacility(f)}
-                          className="w-full text-left px-3 py-2.5 hover:bg-rose-50 focus-visible:bg-rose-50"
-                        >
-                          <span className="block text-sm font-bold text-slate-800">{f.name}</span>
-                          <span className="block text-xs text-slate-600">
-                            {f.distanceKm} km · {f.type === 'blood_bank' ? 'Blood bank' : 'Hospital'} · {f.address}
-                          </span>
-                        </button>
-                      </li>
-                    ))}
+                  <ul className="max-h-60 overflow-y-auto rounded-xl bg-white divide-y divide-[#F0E4E0] step-enter">
+                    {nearby.map((f) => {
+                      const picked = coordsFromPick && hospitalName === f.name;
+                      return (
+                        <li key={f.id}>
+                          <button
+                            type="button"
+                            onClick={() => pickFacility(f)}
+                            aria-pressed={picked}
+                            className={`w-full text-left px-4 py-3 transition-colors ${picked ? 'bg-[#FFE8EA]' : 'hover:bg-[#FBF5F2]'}`}
+                          >
+                            <span className="block font-semibold text-[#2A0A12]">{f.name}</span>
+                            <span className="block text-[13px] text-[#7A5A60]">
+                              {f.distanceKm} km away · {f.type === 'blood_bank' ? 'Blood bank' : 'Hospital'}
+                              {f.address ? ` · ${f.address}` : ''}
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })}
                   </ul>
                 )}
-                <p className="text-xs text-slate-600">
-                  {coordsFromPick
-                    ? 'Donors will be matched around the hospital you picked.'
-                    : 'Until you pick a hospital here, donors are matched around central Hyderabad.'}
-                </p>
               </div>
 
               <div>
-                <label htmlFor="req-hospital-name" className="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">
-                  Hospital Name
-                </label>
+                <label htmlFor="req-hospital-name" className="field-label">Hospital name</label>
                 <div className="relative">
-                  <Building className="w-5 h-5 absolute left-3 top-3.5 text-slate-500" aria-hidden="true" />
-                  <input
-                    id="req-hospital-name"
-                    type="text" required
-                    value={hospitalName}
-                    onChange={(e) => setHospitalName(e.target.value)}
-                    placeholder="e.g. Apollo Hospital"
-                    className="w-full border border-slate-300 rounded-xl pl-10 pr-4 py-3 text-sm font-medium text-slate-800 focus:ring-2 focus:ring-blood-600 bg-white"
-                  />
+                  <Building className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#A68A8F]" aria-hidden="true" />
+                  <input id="req-hospital-name" type="text" value={hospitalName} onChange={(e) => { setHospitalName(e.target.value); setCoordsFromPick(false); }} placeholder="Apollo Hospital" className="field pl-10" />
                 </div>
+              </div>
+              <div>
+                <label htmlFor="req-hospital-address" className="field-label">Area</label>
+                <div className="relative">
+                  <MapPin className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#A68A8F]" aria-hidden="true" />
+                  <input id="req-hospital-address" type="text" value={hospitalAddress} onChange={(e) => setHospitalAddress(e.target.value)} placeholder="Jubilee Hills, Hyderabad" className="field pl-10" />
+                </div>
+                {!coordsFromPick && (
+                  <p className="field-hint mt-1.5">Typed by hand? Donors are matched around central Hyderabad. Pick from the list for exact matching.</p>
+                )}
               </div>
 
               <div>
-                <label htmlFor="req-hospital-address" className="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">
-                  Hospital Address / Area
-                </label>
-                <div className="relative">
-                  <MapPin className="w-5 h-5 absolute left-3 top-3.5 text-slate-500" aria-hidden="true" />
-                  <input
-                    id="req-hospital-address"
-                    type="text" required
-                    value={hospitalAddress}
-                    onChange={(e) => setHospitalAddress(e.target.value)}
-                    placeholder="e.g. Jubilee Hills, Hyderabad"
-                    className="w-full border border-slate-300 rounded-xl pl-10 pr-4 py-3 text-sm font-medium text-slate-800 focus:ring-2 focus:ring-blood-600 bg-white"
-                  />
+                <span className="field-label">What donors will see</span>
+                <div className="rounded-2xl bg-white border-[1.5px] border-[#E7D6D1] p-4 text-[14.5px] leading-relaxed text-[#2A0A12]">
+                  {messagePreview}
                 </div>
               </div>
 
-              {/* Auto-generated WhatsApp message preview */}
-              <div className="bg-amber-50 border border-amber-200 rounded-xl p-4">
-                <div className="flex items-center space-x-2 mb-2">
-                  <AlertTriangle className="w-4 h-4 text-amber-700" aria-hidden="true" />
-                  <span className="text-xs font-bold text-amber-900 uppercase tracking-wide">Alert Message Preview</span>
-                </div>
-                <p className="text-xs text-amber-950 font-mono bg-white/80 p-3 rounded-lg border border-amber-100 leading-relaxed break-words">
-                  "{messagePreview}"
-                </p>
-              </div>
+              {errorBox}
 
               <div className="flex flex-col-reverse sm:flex-row gap-3">
-                <button
-                  type="button"
-                  onClick={() => setStep(1)}
-                  className="flex items-center justify-center space-x-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold px-5 py-3.5 rounded-xl border border-slate-200 text-sm"
-                >
+                <button type="button" onClick={() => { setError(''); setStep(1); }} className="btn btn-ghost">
                   <ChevronLeft className="w-4 h-4" aria-hidden="true" />
                   <span>Back</span>
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setStep(3)}
-                  className="flex-1 bg-blood-700 hover:bg-blood-800 text-white font-black py-3.5 rounded-xl flex items-center justify-center space-x-2 shadow-lg text-sm"
-                >
-                  <span>Continue to Verification</span>
+                <button type="button" onClick={goToVerify} className="btn btn-primary flex-1">
+                  <span>Continue</span>
                   <ChevronRight className="w-5 h-5" aria-hidden="true" />
                 </button>
               </div>
             </div>
           )}
 
-          {/* ── STEP 3: OTP & Submit ── */}
           {step === 3 && (
-            <div className="space-y-5">
-              <h2 className="font-black text-slate-800 text-base flex items-center space-x-2">
-                <PhoneCall className="w-4 h-4 text-blood-600" aria-hidden="true" />
-                <span>Requester Verification</span>
-              </h2>
+            <div key="r3" className="space-y-6 step-enter">
+              <SectionTitle icon={<PhoneCall className="w-5 h-5" aria-hidden="true" />}>Verify and send</SectionTitle>
 
-              {/* Summary card */}
-              <div className="bg-slate-50 rounded-xl border border-slate-200 p-4 space-y-2">
-                <h3 className="text-xs font-bold text-slate-600 uppercase tracking-wide mb-3">Request Summary</h3>
-                <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
-                  <div className="flex items-center space-x-2">
-                    <Droplets className="w-4 h-4 text-blood-500 flex-shrink-0" aria-hidden="true" />
-                    <span className="text-slate-600">Blood Group:</span>
-                    <strong className="text-blood-700">{bloodGroup}</strong>
-                  </div>
-                  <div className="flex items-center space-x-2">
-                    <Heart className="w-4 h-4 text-rose-500 flex-shrink-0" aria-hidden="true" />
-                    <span className="text-slate-600">Units:</span>
-                    <strong className="text-slate-800">{unitsNeeded}</strong>
-                  </div>
-                  <div className="flex items-start space-x-2 col-span-2 min-w-0">
-                    <Building className="w-4 h-4 text-slate-500 flex-shrink-0 mt-0.5" aria-hidden="true" />
-                    <span className="text-slate-700 text-xs break-words">{hospitalName}, {hospitalAddress}</span>
-                  </div>
-                </div>
-              </div>
+              <dl className="grid grid-cols-2 gap-x-6 gap-y-3 rounded-2xl bg-[#F3E7E3] p-5 text-[15px]">
+                <div><dt className="text-[13px] text-[#7A5A60]">Blood group</dt><dd className="font-semibold">{bloodGroup}</dd></div>
+                <div><dt className="text-[13px] text-[#7A5A60]">Units</dt><dd className="font-semibold">{unitsNeeded}</dd></div>
+                <div className="col-span-2 min-w-0"><dt className="text-[13px] text-[#7A5A60]">Hospital</dt><dd className="font-semibold break-words">{hospitalName}, {hospitalAddress}</dd></div>
+              </dl>
 
               <OtpVerification
                 phone={phone}
@@ -518,47 +361,24 @@ export default function CreateRequestPage({ publicConfig }: CreateRequestPagePro
                   clearAuthSession();
                   setOtpVerified(false);
                 }}
-                phoneLabel="Your Mobile Number"
-                verifyButtonLabel="Verify Number"
+                phoneLabel="Your mobile number"
+                verifyButtonLabel="Verify"
               />
 
-              {error && (
-                <div
-                  id="create-request-error"
-                  role="alert"
-                  className="bg-red-50 border border-red-200 text-red-800 text-xs font-medium px-4 py-3 rounded-xl flex items-center space-x-2"
-                >
-                  <AlertTriangle className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
-                  <span>{error}</span>
-                </div>
-              )}
+              {errorBox}
 
               <div className="flex flex-col-reverse sm:flex-row gap-3">
-                <button
-                  type="button"
-                  onClick={() => setStep(2)}
-                  className="flex items-center justify-center space-x-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold px-5 py-3.5 rounded-xl border border-slate-200 text-sm"
-                >
+                <button type="button" onClick={() => { setError(''); setStep(2); }} className="btn btn-ghost">
                   <ChevronLeft className="w-4 h-4" aria-hidden="true" />
                   <span>Back</span>
                 </button>
-                <button
-                  type="submit"
-                  disabled={isSubmitting || !otpVerified}
-                  aria-describedby={error ? 'create-request-error' : undefined}
-                  className="flex-1 bg-blood-700 hover:bg-blood-800 disabled:bg-slate-400 disabled:cursor-not-allowed text-white font-black py-3.5 px-4 rounded-xl flex items-center justify-center space-x-2 shadow-lg text-sm"
-                >
+                <button type="submit" disabled={isSubmitting || !otpVerified} aria-describedby={error ? 'create-request-error' : undefined} className="btn btn-primary flex-1">
                   {isSubmitting ? (
-                    <>
-                      <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                      <span>Dispatching Waves...</span>
-                    </>
+                    <span className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" aria-hidden="true" />
                   ) : (
-                    <>
-                      <Ambulance className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
-                      <span>Confirm & Start Escalation Waves</span>
-                    </>
+                    <Ambulance className="w-4 h-4" aria-hidden="true" />
                   )}
+                  <span>{isSubmitting ? 'Sending alerts…' : 'Send request to donors'}</span>
                 </button>
               </div>
             </div>

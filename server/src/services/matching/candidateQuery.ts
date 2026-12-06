@@ -10,6 +10,8 @@ export interface CandidateQueryOptions {
   radiusKm: number;
   requestId: Types.ObjectId | string;
   seededOnly?: boolean;
+  /** The person who raised the request; their own donor profile is never alerted. */
+  excludeUserId?: Types.ObjectId | string;
 }
 
 export interface CandidateWithDistance {
@@ -77,7 +79,8 @@ export async function findEligibleCandidates(
             { weightKg: { $exists: false } },
             { weightKg: { $gte: COOLDOWN_CONFIG.MIN_WEIGHT_KG } }
           ],
-          ...(options.seededOnly ? { isSeeded: true } : {})
+          ...(options.seededOnly ? { isSeeded: true } : {}),
+          ...(options.excludeUserId ? { userId: { $ne: new Types.ObjectId(String(options.excludeUserId)) } } : {})
         }
       }
     },

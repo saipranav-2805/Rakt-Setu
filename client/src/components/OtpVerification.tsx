@@ -5,7 +5,6 @@ import {
   Clock,
   Lock,
   Mail,
-  RefreshCw,
   ShieldCheck,
   Smartphone,
 } from 'lucide-react';
@@ -54,6 +53,16 @@ interface OtpAlertState {
   attemptsLeft?: number;
 }
 
+/** Indian mobile numbers: the +91 prefix is fixed in the UI, the user types only 10 digits. */
+export function localDigits(phone: string): string {
+  const digits = phone.replace(/\D/g, '');
+  return (digits.length > 10 && digits.startsWith('91') ? digits.slice(2) : digits).slice(0, 10);
+}
+
+function formatLocal(digits: string): string {
+  return digits.length > 5 ? `${digits.slice(0, 5)} ${digits.slice(5)}` : digits;
+}
+
 function formatDuration(seconds: number): string {
   const s = Math.max(0, Math.ceil(seconds));
   const mins = Math.floor(s / 60);
@@ -72,8 +81,8 @@ export default function OtpVerification({
   publicConfig,
   verified = false,
   onResetVerification,
-  verifyButtonLabel = 'Verify Code',
-  phoneLabel = 'Mobile Number',
+  verifyButtonLabel = 'Verify code',
+  phoneLabel = 'Mobile number',
   disabled = false,
 }: OtpVerificationProps) {
   const [internalConfig, setInternalConfig] = useState<PublicOtpConfig | null>(null);
@@ -210,12 +219,14 @@ export default function OtpVerification({
   };
 
   const handleSendOtp = async () => {
-    const trimmed = phone.trim();
-    if (!trimmed) {
-      setAlert({
-        kind: 'generic',
-        message: 'Please enter your mobile number first (e.g. +919876543210).',
-      });
+    const local = localDigits(phone);
+    if (!/^[6-9]\d{9}$/.test(local)) {
+      setAlert({ kind: 'generic', message: 'Enter your 10-digit mobile number.' });
+      return;
+    }
+    const trimmed = `+91${local}`;
+    if (usesEmail && email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      setAlert({ kind: 'generic', message: 'That email address doesn’t look right. Check it and try again.' });
       return;
     }
 
@@ -258,7 +269,7 @@ export default function OtpVerification({
     try {
       const trimmedName = name?.trim();
       const res = await authAPI.verifyOtp({
-        phone: phone.trim(),
+        phone: `+91${localDigits(phone)}`,
         code,
         purpose,
         ...(trimmedName && trimmedName.length >= 2 ? { name: trimmedName } : {}),
@@ -273,7 +284,7 @@ export default function OtpVerification({
       onVerified({
         accessToken: data.accessToken,
         user: data.user,
-        phone: phone.trim(),
+        phone: `+91${localDigits(phone)}`,
         code,
       });
     } catch (err) {
@@ -364,16 +375,12 @@ export default function OtpVerification({
 
   if (verified) {
     return (
-      <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center space-x-3 min-w-0">
-          <div className="w-10 h-10 bg-emerald-500 rounded-xl flex items-center justify-center flex-shrink-0">
-            <CheckCircle2 className="w-5 h-5 text-white" aria-hidden="true" />
-          </div>
+      <div className="notice notice-ok items-center justify-between flex-wrap step-enter">
+        <div className="flex items-center gap-3 min-w-0">
+          <CheckCircle2 className="w-5 h-5 flex-shrink-0" aria-hidden="true" />
           <div className="min-w-0">
-            <div className="text-sm font-black text-emerald-900">{usesEmail ? 'Email Verified' : 'Mobile Number Verified'}</div>
-            <div className="text-xs text-emerald-800 font-medium break-all">
-              {maskedPhone || phone}
-            </div>
+            <div className="font-semibold">{usesEmail ? 'Email verified' : 'Number verified'}</div>
+            <div className="text-[13px] break-all">{maskedPhone || `+91 ${formatLocal(localDigits(phone))}`}</div>
           </div>
         </div>
         {onResetVerification && (
@@ -385,9 +392,9 @@ export default function OtpVerification({
               setAlert(null);
               onResetVerification();
             }}
-            className="text-xs font-bold text-emerald-900 hover:text-emerald-950 bg-white border border-emerald-300 px-3 py-1.5 rounded-lg"
+            className="text-[13px] font-semibold underline underline-offset-2"
           >
-            Change number
+            Use a different number
           </button>
         )}
       </div>
@@ -395,130 +402,125 @@ export default function OtpVerification({
   }
 
   const sendLabel = sending
-    ? 'Sending...'
+    ? 'Sending…'
     : cooldown > 0
     ? `Resend in ${cooldown}s`
     : otpSent
-    ? 'Resend code'
-    : 'Send verification code';
+    ? 'Send a new code'
+    : usesEmail
+    ? 'Email me a code'
+    : 'Send me a code';
+
+  const local = localDigits(phone);
 
   return (
-    <div className="space-y-4">
-      {/* Channel helper note for console/demo */}
+    <div className="space-y-5">
       {(config?.otpChannel === 'console' || config?.otpChannel === 'demo') && (
-        <div className="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs text-slate-700 flex items-center space-x-2">
-          <Smartphone className="w-4 h-4 text-slate-700 flex-shrink-0" aria-hidden="true" />
+        <div className="notice notice-info">
+          <Smartphone className="w-4 h-4 flex-shrink-0 mt-0.5" aria-hidden="true" />
           <span>
             {config?.otpChannel === 'demo'
-              ? 'Demo verification mode: your 6-digit OTP code appears right on screen after clicking Send.'
-              : 'Development channel: verification codes are logged to the server console.'}
+              ? 'Demo mode: your code appears on screen after you request it.'
+              : 'Development mode: codes are printed in the server log.'}
           </span>
         </div>
       )}
 
-      {usesEmail && (
-        <div className="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs text-slate-700 flex items-start space-x-2">
-          <Mail className="w-4 h-4 text-slate-700 flex-shrink-0 mt-0.5" aria-hidden="true" />
-          <span>
-            Your 6-digit code is sent by email. Returning users get it at the address on their account; new users enter an
-            email below. Your phone number is kept as a contact number and is not verified by SMS.
-          </span>
-        </div>
-      )}
-
-      {/* Phone input + Send CTA */}
       <div>
-        <label
-          htmlFor={phoneInputId}
-          className="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1.5"
-        >
+        <label htmlFor={phoneInputId} className="field-label">
           {phoneLabel}
         </label>
-        <div className="flex flex-col sm:flex-row gap-2">
+        <div className="flex items-stretch">
+          <span
+            aria-hidden="true"
+            className="inline-flex items-center px-3.5 rounded-l-xl border-[1.5px] border-r-0 border-[#E7D6D1] bg-[#F3E7E3] text-[15px] font-semibold text-[#4A1E28]"
+          >
+            +91
+          </span>
           <input
             id={phoneInputId}
             type="tel"
-            value={phone}
-            onChange={(e) => handlePhoneInput(e.target.value)}
-            placeholder="+91 98765 43210"
+            inputMode="numeric"
+            autoComplete="tel-national"
+            value={formatLocal(local)}
+            onChange={(e) => handlePhoneInput(`+91${localDigits(e.target.value)}`)}
+            placeholder="98765 43210"
+            maxLength={11}
             disabled={disabled || sending || verifying}
+            aria-label={`${phoneLabel}, India +91`}
             aria-invalid={alert ? 'true' : undefined}
-            aria-describedby={alert ? alertId : undefined}
-            className="flex-1 min-w-0 border border-slate-300 rounded-xl px-4 py-3 text-sm font-medium text-slate-800 focus:ring-2 focus:ring-blood-600 bg-white disabled:bg-slate-100"
+            aria-describedby={`${phoneInputId}-hint${alert ? ` ${alertId}` : ''}`}
+            className="field rounded-l-none tracking-wide"
           />
-          <button
-            type="button"
-            onClick={handleSendOtp}
-            disabled={disabled || sending || cooldown > 0 || lockSeconds > 0}
-            className="bg-slate-800 hover:bg-slate-900 disabled:bg-[#E5DEDC] disabled:text-[#4B5563] disabled:border disabled:border-[#CFC4C1] disabled:cursor-not-allowed text-white font-bold px-4 sm:px-5 py-3 rounded-xl text-sm whitespace-nowrap flex items-center justify-center space-x-2 transition-colors"
-          >
-            {sending ? (
-              <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-            ) : cooldown > 0 ? (
-              <Clock className="w-4 h-4" aria-hidden="true" />
-            ) : otpSent ? (
-              <RefreshCw className="w-4 h-4" aria-hidden="true" />
-            ) : null}
-            <span>{sendLabel}</span>
-          </button>
         </div>
+        <p id={`${phoneInputId}-hint`} className="field-hint mt-1.5">
+          {usesEmail
+            ? 'Shared with a requester only after you accept their request.'
+            : 'We text your code to this number.'}
+        </p>
       </div>
 
       {usesEmail && (
         <div>
-          <label
-            htmlFor={emailInputId}
-            className="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1.5"
-          >
-            Email (new accounts only)
+          <label htmlFor={emailInputId} className="field-label">
+            Email for your sign-in code
           </label>
-          <input
-            id={emailInputId}
-            type="email"
-            autoComplete="email"
-            value={email}
-            onChange={(e) => {
-              setEmail(e.target.value);
-              setAlert(null);
-            }}
-            placeholder="you@example.com"
-            disabled={disabled || sending || verifying}
-            className="w-full border border-slate-300 rounded-xl px-4 py-3 text-sm font-medium text-slate-800 focus:ring-2 focus:ring-blood-600 bg-white disabled:bg-slate-100"
-          />
+          <div className="relative">
+            <Mail className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#A68A8F]" aria-hidden="true" />
+            <input
+              id={emailInputId}
+              type="email"
+              autoComplete="email"
+              value={email}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                setAlert(null);
+              }}
+              placeholder="you@example.com"
+              disabled={disabled || sending || verifying}
+              aria-describedby={`${emailInputId}-hint`}
+              className="field pl-10"
+            />
+          </div>
+          <p id={`${emailInputId}-hint`} className="field-hint mt-1.5">
+            We email you a 6-digit code. Signed up before? It goes to the email already on your account.
+          </p>
         </div>
       )}
 
-      {/* 6-box OTP entry */}
+      {!otpSent && (
+        <button
+          type="button"
+          onClick={handleSendOtp}
+          disabled={disabled || sending || cooldown > 0 || lockSeconds > 0}
+          className="btn btn-dark w-full"
+        >
+          {sending ? (
+            <span className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" aria-hidden="true" />
+          ) : cooldown > 0 ? (
+            <Clock className="w-4 h-4" aria-hidden="true" />
+          ) : (
+            <Mail className="w-4 h-4" aria-hidden="true" />
+          )}
+          <span>{sendLabel}</span>
+        </button>
+      )}
+
       {otpSent && (
-        <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3 sm:p-4 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <div className="text-xs font-bold text-slate-700 uppercase tracking-wide">
-                Enter 6-Digit Verification Code
-              </div>
-              <p className="text-xs text-slate-600 mt-0.5">
-                Sent to <strong className="text-slate-800">{maskedPhone || phone}</strong> · Expires in 5 minutes
-              </p>
-            </div>
-            {cooldown > 0 && (
-              <span className="text-[11px] font-semibold text-slate-600 bg-white border border-slate-200 px-2.5 py-1 rounded-full">
-                Resend available in {cooldown}s
-              </span>
-            )}
+        <div className="rounded-2xl bg-[#F3E7E3] p-4 sm:p-5 space-y-4 step-enter">
+          <div>
+            <div className="font-semibold text-[15px] text-[#2A0A12]">Enter the 6-digit code</div>
+            <p className="field-hint mt-0.5">
+              Sent to <strong className="text-[#2A0A12]">{maskedPhone || `+91 ${formatLocal(local)}`}</strong>. It expires in 5 minutes.
+              {usesEmail ? ' Check your spam folder if it isn’t there.' : ''}
+            </p>
           </div>
 
           {demoOtpHint && (
-            <div
-              role="status"
-              aria-live="polite"
-              className="bg-amber-50 border border-amber-300 rounded-xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2"
-            >
-              <div className="text-xs text-[#2B1A00]">
-                <span className="font-bold">Demo Mode OTP:</span>{' '}
-                <code className="font-mono font-black text-sm tracking-widest bg-white border border-amber-300 px-2 py-0.5 rounded-md">
-                  {demoOtpHint}
-                </code>
-              </div>
+            <div role="status" aria-live="polite" className="notice notice-info items-center justify-between flex-wrap bg-white">
+              <span>
+                Demo code: <code className="font-mono font-bold tracking-widest">{demoOtpHint}</code>
+              </span>
               <button
                 type="button"
                 onClick={() => {
@@ -528,14 +530,14 @@ export default function OtpVerification({
                     inputRefs.current[5]?.focus();
                   }
                 }}
-                className="min-h-[44px] px-3.5 py-2 rounded-lg bg-[#F2B53C] hover:bg-[#e5a82e] text-[#2B1A00] font-bold text-xs shadow-sm"
+                className="btn btn-ghost min-h-[40px] px-3 text-[13px]"
               >
                 Fill code
               </button>
             </div>
           )}
 
-          <div className="flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2">
+          <div className="flex items-center gap-2">
             {digits.map((digit, index) => (
               <input
                 key={index}
@@ -546,7 +548,7 @@ export default function OtpVerification({
                 inputMode="numeric"
                 pattern="[0-9]*"
                 autoComplete={index === 0 ? 'one-time-code' : 'off'}
-                aria-label={`OTP digit ${index + 1} of 6`}
+                aria-label={`Digit ${index + 1} of 6`}
                 aria-invalid={alert?.kind === 'invalid' || alert?.kind === 'expired' ? 'true' : undefined}
                 aria-describedby={alert ? alertId : undefined}
                 value={digit}
@@ -554,105 +556,78 @@ export default function OtpVerification({
                 onChange={(e) => handleDigitChange(index, e.target.value)}
                 onKeyDown={(e) => handleDigitKeyDown(index, e)}
                 onPaste={handlePaste}
-                className="w-10 h-12 sm:w-11 sm:h-12 flex-shrink-0 border-2 border-slate-300 focus:border-blood-600 focus:ring-2 focus:ring-blood-200 rounded-xl text-center text-lg sm:text-xl font-mono font-black text-slate-800 bg-white transition-all disabled:bg-slate-100"
+                className={`otp-box field flex-1 min-w-0 max-w-[52px] h-[52px] px-0 py-3 text-center text-xl font-bold ${digit ? 'border-[#FF3B4E]' : ''}`}
               />
             ))}
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <button
               type="button"
               onClick={handleVerify}
               disabled={disabled || verifying || code.length !== 6 || lockSeconds > 0}
-              className="flex-1 sm:flex-none bg-[#A32640] hover:bg-[#8A1F3D] disabled:bg-[#E5DEDC] disabled:text-[#4B5563] disabled:border disabled:border-[#CFC4C1] disabled:cursor-not-allowed text-white font-black px-5 sm:px-6 py-3 rounded-xl text-sm flex items-center justify-center space-x-2 shadow-sm transition-colors"
+              className="btn btn-primary flex-1 sm:flex-none"
             >
               {verifying ? (
-                <>
-                  <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                  <span>Verifying...</span>
-                </>
+                <span className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" aria-hidden="true" />
               ) : (
-                <>
-                  <ShieldCheck className="w-4 h-4" aria-hidden="true" />
-                  <span>{verifyButtonLabel}</span>
-                </>
+                <ShieldCheck className="w-4 h-4" aria-hidden="true" />
               )}
+              <span>{verifying ? 'Checking…' : verifyButtonLabel}</span>
             </button>
-
             <button
               type="button"
               onClick={handleSendOtp}
               disabled={disabled || sending || cooldown > 0 || lockSeconds > 0}
-              className="text-xs font-bold text-slate-700 hover:text-blood-700 disabled:text-slate-500 disabled:cursor-not-allowed underline underline-offset-2"
+              className="text-[13px] font-semibold text-[#4A1E28] underline underline-offset-2 disabled:opacity-50"
             >
-              {cooldown > 0 ? `Resend in ${cooldown}s` : 'Resend code'}
+              {cooldown > 0 ? `Resend in ${cooldown}s` : 'Send a new code'}
             </button>
           </div>
         </div>
       )}
 
-      {/* Distinct error alerts */}
       {alert && (
         <div
           id={alertId}
           role="alert"
-          className={`rounded-xl border px-4 py-3 text-xs font-medium flex items-start space-x-2.5 ${
-            alert.kind === 'locked' || alert.kind === 'invalid' || alert.kind === 'generic'
-              ? 'bg-red-50 border-red-200 text-red-800'
-              : 'bg-amber-50 border-amber-200 text-amber-900'
-          }`}
+          className={`notice step-enter ${alert.kind === 'cooldown' || alert.kind === 'rate_limit' || alert.kind === 'expired' ? 'notice-info' : 'notice-error'}`}
         >
           {alert.kind === 'locked' ? (
-            <Lock className="w-4 h-4 flex-shrink-0 mt-0.5 text-red-600" />
+            <Lock className="w-4 h-4 flex-shrink-0 mt-0.5" aria-hidden="true" />
           ) : alert.kind === 'cooldown' || alert.kind === 'rate_limit' ? (
-            <Clock className="w-4 h-4 flex-shrink-0 mt-0.5 text-amber-600" />
+            <Clock className="w-4 h-4 flex-shrink-0 mt-0.5" aria-hidden="true" />
           ) : (
-            <AlertTriangle className="w-4 h-4 flex-shrink-0 mt-0.5" />
+            <AlertTriangle className="w-4 h-4 flex-shrink-0 mt-0.5" aria-hidden="true" />
           )}
-
           <div className="space-y-1 flex-1">
             <div>{alert.message}</div>
-
             {alert.kind === 'invalid' && typeof alert.attemptsLeft === 'number' && (
-              <div className="font-bold">
+              <div className="font-semibold">
                 {alert.attemptsLeft > 0
-                  ? `${alert.attemptsLeft} ${alert.attemptsLeft === 1 ? 'attempt' : 'attempts'} remaining before 15-minute lockout.`
-                  : 'Maximum attempts reached. Your verification is temporarily locked for 15 minutes.'}
+                  ? `${alert.attemptsLeft} ${alert.attemptsLeft === 1 ? 'try' : 'tries'} left before a 15-minute pause.`
+                  : 'No tries left. Verification is paused for 15 minutes.'}
               </div>
             )}
-
-            {alert.kind === 'locked' && (
-              <div className="font-semibold">
-                Please wait 15 minutes before trying again
-                {lockSeconds > 0 ? ` (${formatDuration(lockSeconds)} remaining)` : ''}.
-              </div>
+            {alert.kind === 'locked' && lockSeconds > 0 && (
+              <div className="font-semibold">Try again in {formatDuration(lockSeconds)}.</div>
             )}
-
             {alert.kind === 'rate_limit' && lockSeconds > 0 && (
-              <div className="font-semibold">
-                Retry available in {formatDuration(lockSeconds)}.
-              </div>
+              <div className="font-semibold">Try again in {formatDuration(lockSeconds)}.</div>
             )}
-
             {alert.kind === 'cooldown' && cooldown > 0 && (
-              <div className="font-semibold">
-                You can request a new code in {cooldown}s.
-              </div>
+              <div className="font-semibold">You can ask for a new code in {cooldown}s.</div>
             )}
-
             {alert.kind === 'expired' && (
-              <div className="pt-1">
-                <button
-                  type="button"
-                  onClick={handleSendOtp}
-                  disabled={sending || cooldown > 0 || lockSeconds > 0}
-                  className="font-bold underline underline-offset-2 hover:text-amber-950 disabled:opacity-50"
-                >
-                  {cooldown > 0 ? `Resend available in ${cooldown}s` : 'Send a new verification code'}
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={handleSendOtp}
+                disabled={sending || cooldown > 0 || lockSeconds > 0}
+                className="font-semibold underline underline-offset-2 disabled:opacity-50"
+              >
+                {cooldown > 0 ? `New code available in ${cooldown}s` : 'Send a new code'}
+              </button>
             )}
-
           </div>
         </div>
       )}
