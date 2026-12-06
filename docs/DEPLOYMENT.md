@@ -97,7 +97,7 @@ Step 1: MongoDB Atlas M0  ──►  Step 2: Render Free API  ──►  Step 3:
 3. Configure the service settings:
    - **Root Directory**: `server`
    - **Runtime**: `Node`
-   - **Build Command**: `npm install && npm run build`
+   - **Build Command**: `npm install && npm run build` (TypeScript and `@types/*` are regular dependencies on purpose: Render sets `NODE_ENV=production`, which makes npm skip dev dependencies)
    - **Start Command**: `npm run start`
    - **Instance Type**: **Free**
    - **Health Check Path**: `/health`
@@ -121,6 +121,7 @@ Step 1: MongoDB Atlas M0  ──►  Step 2: Render Free API  ──►  Step 3:
    - **Root Directory**: `client`
    - **Build Command**: `npm run build`
    - **Output Directory**: `dist`
+   - Do not set `NODE_ENV` in Vercel; the build needs dev dependencies (`vite`, `typescript`).
 3. SPA routing is already handled by `client/vercel.json` (rewrites `/(.*)` → `/index.html` so direct links like `/r/RS-XXXXXX` and `/live-data` never 404 on reload).
 4. Add Vercel **Environment Variables**:
    - `VITE_API_URL` = `https://<your-render-service>.onrender.com` *(exact Render URL, no trailing slash)*
