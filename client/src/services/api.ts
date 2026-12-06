@@ -544,12 +544,66 @@ export interface DemoAuditVerifyResponse {
   brokenAtId?: string;
 }
 
+export type DemoScenarioKey = 'standard' | 'rare-blood' | 'mass-casualty';
+
+export const DEMO_SCENARIO_OPTIONS: ReadonlyArray<{ key: DemoScenarioKey; title: string; summary: string }> = [
+  { key: 'standard', title: 'Two units of B+', summary: 'Wave 1 declines, wave 2 answers, five donors race for two slots.' },
+  { key: 'rare-blood', title: 'One unit of O-', summary: 'Few compatible donors, so the search widens.' },
+  { key: 'mass-casualty', title: 'Four units of AB+', summary: 'More donors answer than there are slots.' }
+];
+
+export interface LiveOverview {
+  generatedAt: string;
+  collections: Array<{ name: string; count: number; demoCount?: number }>;
+  recentRequests: Array<{
+    code: string;
+    bloodGroup: string;
+    state: string;
+    unitsConfirmed: number;
+    unitsNeeded: number;
+    wave: number;
+    hospital: string;
+    isDemo: boolean;
+    createdAt: string;
+  }>;
+  recentAudit: Array<{
+    seq: string;
+    type: string;
+    requestCode: string | null;
+    hash: string;
+    prevHash: string;
+    isDemo: boolean;
+    createdAt: string;
+  }>;
+}
+
+export interface NearbyFacility {
+  id: string;
+  name: string;
+  type: 'hospital' | 'blood_bank';
+  address: string;
+  lat: number;
+  lng: number;
+  distanceKm: number;
+}
+
+export const facilitiesAPI = {
+  nearby: (lat: number, lng: number, radiusKm = 10) =>
+    api.get<{ success: boolean; source: string; facilities: NearbyFacility[] }>('/facilities/nearby', {
+      params: { lat, lng, radiusKm }
+    })
+};
+
+export const liveAPI = {
+  overview: () => api.get<LiveOverview & { success: boolean }>('/live/overview')
+};
+
 export const demoAPI = {
   createSession: () => api.post<DemoSessionResponse>('/demo/session'),
-  startScenario: (id: string, demoToken: string) =>
+  startScenario: (id: string, demoToken: string, scenario?: DemoScenarioKey) =>
     api.post<{ success: boolean; request: DemoScenarioRequest }>(
       `/demo/scenarios/${encodeURIComponent(id)}/start`,
-      {},
+      scenario ? { scenario } : {},
       { headers: { Authorization: `Bearer ${demoToken}` } }
     ),
   getScenarioState: (id: string, demoToken: string) =>

@@ -17,6 +17,8 @@ import {
   PublicStatsWave,
   SERVER_AWAKE_EVENT,
   demoAPI,
+  DEMO_SCENARIO_OPTIONS,
+  DemoScenarioKey,
   isServerWaking,
   setDemoSession,
   statsAPI,
@@ -85,6 +87,7 @@ export default function HomePage({ publicConfig }: HomePageProps) {
   const [selectionError, setSelectionError] = useState<boolean>(false);
   const [launchingDemo, setLaunchingDemo] = useState(false);
   const [demoError, setDemoError] = useState('');
+  const [demoScenario, setDemoScenario] = useState<DemoScenarioKey>('standard');
   const [stats, setStats] = useState<PublicStatsResponse | null>(null);
   const [statsLoading, setStatsLoading] = useState(true);
   const [statsError, setStatsError] = useState(false);
@@ -155,7 +158,7 @@ export default function HomePage({ publicConfig }: HomePageProps) {
       const res = await demoAPI.createSession();
       if (res.data?.success && res.data.scenarioId && res.data.accessToken) {
         setDemoSession(res.data.scenarioId, res.data.accessToken);
-        navigate(`/demo/${res.data.scenarioId}`);
+        navigate(`/demo/${res.data.scenarioId}?scenario=${demoScenario}`);
       }
     } catch (err) {
       const apiErr = err as ApiError;
@@ -329,7 +332,7 @@ export default function HomePage({ publicConfig }: HomePageProps) {
         <div className="space-y-1">
           <h2 className="text-xl font-extrabold text-[#1B1F2A]">New here?</h2>
           <p className="text-base text-[#4B5563]">
-            See how it works in about a minute. Nothing is sent or saved.
+            See how it works in about a minute. The donors are simulated; nothing is sent to real people.
           </p>
         </div>
 
@@ -363,6 +366,35 @@ export default function HomePage({ publicConfig }: HomePageProps) {
           )}
         </div>
       </section>
+
+      {showDemoButton && (
+        <fieldset className="bg-white rounded-[20px] border border-[#E5DEDC] p-5 sm:p-6 shadow-sm">
+          <legend className="px-2 text-sm font-bold text-[#1B1F2A]">Pick a scenario for the live demo</legend>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {DEMO_SCENARIO_OPTIONS.map((option) => (
+              <label
+                key={option.key}
+                className={`cursor-pointer rounded-xl border-2 p-4 text-left transition-colors ${
+                  demoScenario === option.key
+                    ? 'border-[#8A1F3D] bg-rose-50'
+                    : 'border-[#E5DEDC] hover:border-[#8A1F3D]/50'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="demo-scenario"
+                  value={option.key}
+                  checked={demoScenario === option.key}
+                  onChange={() => setDemoScenario(option.key)}
+                  className="sr-only"
+                />
+                <span className="block text-base font-extrabold text-[#1B1F2A]">{option.title}</span>
+                <span className="block mt-1 text-sm text-[#4B5563]">{option.summary}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
 
       {demoError && (
         <div

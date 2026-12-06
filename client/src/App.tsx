@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Routes, Route, Link, useLocation, useNavigate } from 'react-router-dom';
+import LiveDataPage from './pages/LiveDataPage';
 import HomePage from './pages/HomePage';
 import CreateRequestPage from './pages/CreateRequestPage';
 import LiveDashboardPage from './pages/LiveDashboardPage';
@@ -20,7 +21,7 @@ import {
   restoreSession,
   subscribeWakeState,
 } from './services/api';
-import { Heart, Users, Droplets, LogIn, UserCheck, Compass } from 'lucide-react';
+import { Heart, Users, Database, Droplets, LogIn, UserCheck, Compass } from 'lucide-react';
 import { TourProvider, useSiteTour } from './tour/TourContext';
 
 function ScrollToTop() {
@@ -136,6 +137,13 @@ function Header() {
               <span>Become a donor</span>
             </Link>
 
+            <Link
+              to="/live-data"
+              className="hidden md:inline-flex items-center gap-1 min-h-[44px] px-2.5 py-2 rounded-lg text-sm font-medium text-white/85 hover:text-white hover:bg-white/10 whitespace-nowrap focus-visible:outline-white"
+            >
+              <Database className="w-4 h-4" aria-hidden="true" />
+              <span>Live data</span>
+            </Link>
           </nav>
         </div>
       </div>
@@ -184,6 +192,12 @@ function Footer({ extraBottomPadding }: { extraBottomPadding: boolean }) {
                 >
                   Take a tour
                 </button>
+                <Link
+                  to="/live-data"
+                  className="inline-flex items-center min-h-[44px] text-slate-300 hover:text-white underline underline-offset-2 text-xs font-medium focus-visible:outline-white"
+                >
+                  Live data
+                </Link>
               </li>
             </ul>
           </div>
@@ -278,6 +292,7 @@ export default function App() {
               <Route path="/r/:code" element={<LiveDashboardPage />} />
               <Route path="/register-donor" element={<DonorOnboardingPage publicConfig={publicConfig} />} />
               <Route path="/respond/:code" element={<DonorResponsePage />} />
+              <Route path="/live-data" element={<LiveDataPage />} />
               <Route path="/disclaimer" element={<DisclaimerPage />} />
             </Routes>
           </div>

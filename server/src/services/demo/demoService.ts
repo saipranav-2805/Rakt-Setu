@@ -27,6 +27,44 @@ export const APOLLO_JUBILEE_HILLS_COORDS: [number, number] = [78.411, 17.432];
 
 const generateDemoCodeSuffix = customAlphabet('0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ', 6);
 
+export type DemoScenarioKey = 'standard' | 'rare-blood' | 'mass-casualty';
+
+export interface DemoScenarioDefinition {
+  key: DemoScenarioKey;
+  title: string;
+  summary: string;
+  patient: { age: number; gender: 'male' | 'female' | 'other'; bloodGroup: BloodGroup };
+  unitsNeeded: number;
+  urgency: 'critical' | 'urgent' | 'planned';
+}
+
+export const DEMO_SCENARIOS: Record<DemoScenarioKey, DemoScenarioDefinition> = {
+  standard: {
+    key: 'standard',
+    title: 'Two units of B+',
+    summary: 'Wave 1 declines, wave 2 answers at once, and five donors race for two slots.',
+    patient: { age: 34, gender: 'female', bloodGroup: 'B+' },
+    unitsNeeded: 2,
+    urgency: 'critical'
+  },
+  'rare-blood': {
+    key: 'rare-blood',
+    title: 'One unit of O-',
+    summary: 'Only O- donors are compatible, so the pool is small and the search widens.',
+    patient: { age: 52, gender: 'male', bloodGroup: 'O-' },
+    unitsNeeded: 1,
+    urgency: 'critical'
+  },
+  'mass-casualty': {
+    key: 'mass-casualty',
+    title: 'Four units of AB+',
+    summary: 'A universal recipient, four units needed, and more donors answer than there are slots.',
+    patient: { age: 41, gender: 'male', bloodGroup: 'AB+' },
+    unitsNeeded: 4,
+    urgency: 'critical'
+  }
+};
+
 export class DemoServiceError extends Error {
   public readonly statusCode: number;
   public readonly code: string;
@@ -468,10 +506,12 @@ export async function ensureDemoSeedCohort(
 export async function startDemoScenario(params: {
   scenarioId: string;
   userId: string;
+  scenarioKey?: DemoScenarioKey;
 }): Promise<IRequest> {
   assertDemoEnabled();
 
   const { scenarioId, userId } = params;
+  const scenario = DEMO_SCENARIOS[params.scenarioKey ?? 'standard'];
 
   const existing = await RequestModel.findOne({
     isDemo: true,
@@ -498,18 +538,14 @@ export async function startDemoScenario(params: {
   const now = new Date();
   const demoExpiresAt = new Date(now.getTime() + DEMO_DATA_TTL_MS);
   const expiresAt = new Date(now.getTime() + 6 * 60 * 60 * 1000);
-  const compatibleGroups = getCompatibleBloodGroups('B+');
+  const compatibleGroups = getCompatibleBloodGroups(scenario.patient.bloodGroup);
   const code = `DM-${generateDemoCodeSuffix()}`;
 
   const request = await RequestModel.create({
     code,
     requesterId: userId,
-    patient: {
-      age: 34,
-      gender: 'female',
-      bloodGroup: 'B+'
-    },
-    unitsNeeded: 2,
+    patient: { ...scenario.patient },
+    unitsNeeded: scenario.unitsNeeded,
     unitsConfirmed: 0,
     hospital: {
       name: 'Apollo Hospital, Road No 72, Jubilee Hills, Hyderabad',
@@ -519,7 +555,7 @@ export async function startDemoScenario(params: {
         coordinates: [...APOLLO_JUBILEE_HILLS_COORDS]
       }
     },
-    urgency: 'critical',
+    urgency: scenario.urgency,
     compatibleGroups,
     state: 'OPEN',
     currentWave: 0,
@@ -528,8 +564,7 @@ export async function startDemoScenario(params: {
     isDemo: true,
     demoScenarioId: scenarioId,
     demoExpiresAt,
-    message:
-      'Urgent need for 2 unit(s) of B+ at Apollo Hospital, Road No 72, Jubilee Hills, Hyderabad'
+    message: `Urgent need for ${scenario.unitsNeeded} unit(s) of ${scenario.patient.bloodGroup} at Apollo Hospital, Road No 72, Jubilee Hills, Hyderabad`
   });
 
   await appendAuditEvent({

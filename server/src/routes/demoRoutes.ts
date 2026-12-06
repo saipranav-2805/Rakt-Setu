@@ -96,6 +96,11 @@ const demoScenarioParamSchema = z.object({
 
 const demoEmptyBodySchema = z.object({}).strict().default({});
 
+const demoStartBodySchema = z
+  .object({ scenario: z.enum(['standard', 'rare-blood', 'mass-casualty']).optional() })
+  .strict()
+  .default({});
+
 const router = Router();
 
 router.post('/session', demoSessionIpLimiter, validate(demoEmptyBodySchema), createSession);
@@ -103,7 +108,7 @@ router.post(
   '/scenarios/:id/start',
   validate(demoScenarioParamSchema, 'params'),
   requireAuth,
-  validate(demoEmptyBodySchema),
+  validate(demoStartBodySchema),
   startScenario
 );
 router.get(
