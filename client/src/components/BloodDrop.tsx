@@ -68,8 +68,11 @@ export default function BloodDrop({ className = '' }: { className?: string }) {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
       // Teardrop: a circle for the body and two cubic curves that pinch into a soft tip.
-      const R = Math.min(width * 0.25, height * 0.23);
-      const cx = width / 2;
+      // The canvas may extend past its column to the screen edge so splashes fly freely; keep the
+      // drop itself centred on the column (its first ~480px), not on the whole canvas.
+      const anchorWidth = Math.min(width, 480);
+      const R = Math.min(anchorWidth * 0.25, height * 0.2);
+      const cx = anchorWidth / 2;
       const cy = height * 0.6;
       const tipY = cy - R * 2.45;
       centerX = cx;

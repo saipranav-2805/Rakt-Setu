@@ -215,7 +215,7 @@ describe('Site Tour', () => {
       });
 
       expect(screen.getByText('1 of 9')).toBeInTheDocument();
-      expect(screen.getByText('Emergency Blood Matching')).toBeInTheDocument();
+      expect(screen.getByText('Find blood donors nearby')).toBeInTheDocument();
 
       fireEvent.click(screen.getByRole('button', { name: 'Next' }));
       expect(screen.getByText('2 of 9')).toBeInTheDocument();
@@ -246,7 +246,7 @@ describe('Site Tour', () => {
 
       expect(screen.getByRole('dialog')).toBeInTheDocument();
       expect(screen.getByText('3 of 9')).toBeInTheDocument();
-      expect(screen.getByText('Blood Group & Compatibility')).toBeInTheDocument();
+      expect(screen.getByText('Blood group and compatibility')).toBeInTheDocument();
     });
   });
 
@@ -263,7 +263,7 @@ describe('Site Tour', () => {
       });
 
       expect(screen.getByText('1 of 9')).toBeInTheDocument();
-      expect(screen.getByText('Emergency Blood Matching')).toBeInTheDocument();
+      expect(screen.getByText('Find blood donors nearby')).toBeInTheDocument();
 
       // Advance past waitForMs (4000ms) while [data-tour="home-hero"] is absent
       await act(async () => {
@@ -271,7 +271,7 @@ describe('Site Tour', () => {
       });
 
       expect(screen.getByText('2 of 9')).toBeInTheDocument();
-      expect(screen.getByText('Honest, Real-Time Counts')).toBeInTheDocument();
+      expect(screen.getByText('Real numbers, clearly labelled')).toBeInTheDocument();
       warnSpy.mockRestore();
     });
   });

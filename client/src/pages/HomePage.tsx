@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { AlertCircle, Compass, Play } from 'lucide-react';
+import { AlertCircle, Compass, Database, Play } from 'lucide-react';
 import {
   ApiError,
   PublicOtpConfig,
@@ -16,6 +16,7 @@ import {
   subscribeWakeState
 } from '../services/api';
 import BloodDrop from '../components/BloodDrop';
+import { BloodText, ExactMatchToggle } from '../components/ui';
 import { useSiteTour } from '../tour/TourContext';
 import {
   ALL_BLOOD_GROUPS,
@@ -91,6 +92,7 @@ export default function HomePage({ publicConfig }: HomePageProps) {
   const { active: tourActive, restart } = useSiteTour();
 
   const [selectedGroup, setSelectedGroup] = useState<string>('');
+  const [exactOnly, setExactOnly] = useState(false);
   const [selectionError, setSelectionError] = useState<boolean>(false);
   const [launchingDemo, setLaunchingDemo] = useState(false);
   const [demoError, setDemoError] = useState('');
@@ -155,7 +157,7 @@ export default function HomePage({ publicConfig }: HomePageProps) {
       (firstGroupBtnRef.current ?? pickerRef.current)?.focus();
       return;
     }
-    navigate(`/request/new?bloodGroup=${encodeURIComponent(selectedGroup)}`);
+    navigate(`/request/new?bloodGroup=${encodeURIComponent(selectedGroup)}${exactOnly ? '&exact=1' : ''}`);
   };
 
   const handleTryDemo = async () => {
@@ -199,18 +201,24 @@ export default function HomePage({ publicConfig }: HomePageProps) {
     <div className="relative left-1/2 w-screen -translate-x-1/2 -mt-4 sm:-mt-8 -mb-12 sm:-mb-16 bg-night text-blush">
       <div className="max-w-[1160px] mx-auto px-4 sm:px-6 pb-20 sm:pb-28">
       {/* Hero */}
-      <section data-tour="home-hero" className="text-blush">
-        <div className="py-10 sm:py-16 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-center">
+      <section data-tour="home-hero" className="relative text-blush">
+        <div
+          aria-hidden="true"
+          className="hidden lg:block absolute top-0 bottom-0 left-[calc(58.333%+16px)] right-[calc((100%-100vw)/2)]"
+        >
+          <BloodDrop className="h-full cursor-crosshair" />
+        </div>
+        <div className="py-8 sm:py-12 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-center">
           <div className="lg:col-span-7">
-            <h1 className="font-display font-semibold text-[44px] sm:text-[64px] lg:text-[84px] leading-[0.95]">
+            <h1 className="font-display font-semibold text-[44px] sm:text-[60px] lg:text-[72px] leading-[0.95]">
               A bridge of blood, built in minutes
             </h1>
-            <p className="mt-5 text-lg text-blush-muted max-w-[52ch] leading-relaxed">
+            <p className="mt-4 text-[17px] text-blush-muted max-w-[52ch] leading-relaxed">
               Pick the patient&apos;s blood group. Eligible donors within {firstWaveRadiusKm} km of the hospital are alerted first. If
               nobody accepts, the circle grows to {waves[1]?.radiusKm ?? 15}, {waves[2]?.radiusKm ?? 30} and then {maxRadiusKm} km.
             </p>
 
-            <div className="mt-8 max-w-[520px]">
+            <div className="mt-6 max-w-[520px]">
               <p id="picker-label" className="text-sm font-semibold text-blush-muted mb-2">
                 Patient&apos;s blood group
               </p>
@@ -233,7 +241,7 @@ export default function HomePage({ publicConfig }: HomePageProps) {
                       aria-pressed={isSelected}
                       aria-label={`Blood group ${group}`}
                       onClick={() => handleSelectGroup(group)}
-                      className={`h-14 rounded-lg font-display font-semibold text-xl border-2 ${
+                      className={`chip-night h-12 rounded-lg font-bold text-xl border-2 transition-all duration-200 ${
                         isSelected
                           ? 'bg-haem border-haem text-night'
                           : 'bg-night-2 border-night-line text-blush hover:border-blush-muted'
@@ -256,13 +264,18 @@ export default function HomePage({ publicConfig }: HomePageProps) {
                 </div>
               )}
 
-              <p id="blood-group-compatibility" aria-live="polite" className="mt-3 text-sm text-blush-muted min-h-[20px]">
-                {selectedGroup
-                  ? `Donors with ${compatibleGroups.join(', ')} can also give to this patient.`
-                  : 'Compatible donor groups are included automatically.'}
+              <p id="blood-group-compatibility" aria-live="polite" className="mt-2.5 text-sm text-blush-muted min-h-[20px]">
+                {!selectedGroup
+                  ? 'Donors from compatible groups are asked too, unless you turn that off.'
+                  : exactOnly
+                  ? `Only ${selectedGroup} donors will be asked.`
+                  : `Donors with ${compatibleGroups.join(', ')} can give to this patient.`}
               </p>
+              <div className="mt-2.5">
+                <ExactMatchToggle tone="night" compact group={selectedGroup} checked={exactOnly} onChange={setExactOnly} />
+              </div>
 
-              <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2">
+              <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2">
                 <button
                   type="button"
                   data-tour="find-blood-cta"
@@ -281,11 +294,9 @@ export default function HomePage({ publicConfig }: HomePageProps) {
             </div>
           </div>
 
-          <div className="lg:col-span-5">
-            <BloodDrop className="h-[300px] sm:h-[420px] lg:h-[500px] cursor-crosshair" />
-            <p className="mt-2 text-center text-sm text-blush-muted">
-              Move across the drop, or tap it.
-            </p>
+          {/* Mobile and tablet: the drop sits below the form. */}
+          <div className="lg:hidden">
+            <BloodDrop className="h-[320px] sm:h-[420px] cursor-crosshair" />
           </div>
         </div>
       </section>
@@ -388,7 +399,7 @@ export default function HomePage({ publicConfig }: HomePageProps) {
                       className="sr-only"
                     />
                     <span>
-                      <span className="block text-lg font-display font-semibold">{option.title}</span>
+                      <span className="block text-lg font-display font-semibold"><BloodText>{option.title}</BloodText></span>
                       <span className="block mt-0.5 text-sm text-blush-muted">{option.summary}</span>
                     </span>
                   </label>
@@ -427,12 +438,15 @@ export default function HomePage({ publicConfig }: HomePageProps) {
           </dl>
         )}
         <p className="mt-6 text-base text-blush-muted">
-          Want proof the numbers are real?{' '}
-          <Link to="/live-data" className="font-semibold text-blush underline underline-offset-4 decoration-haem">
-            Watch the database update live
-          </Link>
-          .
+          Want proof the numbers are real?
         </p>
+        <Link
+          to="/live-data"
+          className="mt-3 inline-flex items-center gap-2 rounded-lg border-[1.5px] border-night-line px-4 min-h-[48px] font-semibold text-blush hover:border-plasma hover:text-plasma transition-colors"
+        >
+          <Database className="w-4 h-4" aria-hidden="true" />
+          <span>Live data: watch the database update</span>
+        </Link>
       </section>
 
       {/* Guarantees */}

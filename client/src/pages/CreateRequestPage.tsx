@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AlertTriangle, Ambulance, Building, ChevronLeft, ChevronRight, LocateFixed, MapPin, PhoneCall, User } from 'lucide-react';
 import OtpVerification from '../components/OtpVerification';
-import { PageHeader, SectionTitle, Stepper } from '../components/ui';
+import { ExactMatchToggle, PageHeader, SectionTitle, Stepper } from '../components/ui';
 import {
   ApiError,
   NearbyFacility,
@@ -36,7 +36,7 @@ export default function CreateRequestPage({ publicConfig }: CreateRequestPagePro
   const [age, setAge] = useState<number>(35);
   const [gender, setGender] = useState<'male' | 'female' | 'other'>('male');
   const [urgency, setUrgency] = useState<'critical' | 'urgent' | 'planned'>('critical');
-  const [exactMatchOnly, setExactMatchOnly] = useState<boolean>(false);
+  const [exactMatchOnly, setExactMatchOnly] = useState<boolean>(searchParams.get('exact') === '1');
   const [hospitalName, setHospitalName] = useState<string>('');
   const [hospitalAddress, setHospitalAddress] = useState<string>('');
   // [lng, lat]. Defaults to central Hyderabad until a hospital is picked from the nearby list.
@@ -189,14 +189,12 @@ export default function CreateRequestPage({ publicConfig }: CreateRequestPagePro
                     </button>
                   ))}
                 </div>
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-                  <p className="field-hint" aria-live="polite">
-                    Donors with <strong className="text-[#2A0A12]">{compatibleGroups.join(', ')}</strong> will be asked.
-                  </p>
-                  <label htmlFor="req-exact-match" className="flex items-center gap-2 text-[14px] text-[#4A1E28] cursor-pointer">
-                    <input id="req-exact-match" type="checkbox" checked={exactMatchOnly} onChange={(e) => setExactMatchOnly(e.target.checked)} className="w-4 h-4 accent-[#FF3B4E]" />
-                    Only {bloodGroup}
-                  </label>
+                <p className="field-hint mt-3" aria-live="polite">
+                  {exactMatchOnly ? 'Only donors with ' : 'Donors with '}
+                  <strong className="text-[#2A0A12]">{compatibleGroups.join(', ')}</strong> will be asked.
+                </p>
+                <div className="mt-3">
+                  <ExactMatchToggle group={bloodGroup} checked={exactMatchOnly} onChange={setExactMatchOnly} />
                 </div>
               </fieldset>
 

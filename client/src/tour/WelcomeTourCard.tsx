@@ -145,20 +145,20 @@ export default function WelcomeTourCard() {
     <aside
       role="region"
       aria-label="Site tour invitation"
-      className="tour-card-enter fixed z-[70] bottom-0 inset-x-0 sm:bottom-6 sm:right-6 sm:left-auto sm:w-[390px] bg-white border border-blood-200 shadow-2xl rounded-t-2xl sm:rounded-2xl p-4 sm:p-5"
+      className="tour-card-enter fixed z-[70] bottom-0 inset-x-0 sm:bottom-6 sm:right-6 sm:left-auto sm:w-[390px] bg-night-2 border border-night-line text-blush shadow-[0_40px_80px_-30px_rgba(0,0,0,0.9)] rounded-t-2xl sm:rounded-2xl p-4 sm:p-5"
     >
       <div className="flex items-start gap-3">
-        <div className="w-10 h-10 rounded-xl bg-blood-50 border border-blood-200 flex items-center justify-center shrink-0">
-          <Compass className="w-5 h-5 text-blood-700" aria-hidden="true" />
+        <div className="w-10 h-10 rounded-xl bg-plasma/15 border border-plasma/30 flex items-center justify-center shrink-0">
+          <Compass className="w-5 h-5 text-plasma" aria-hidden="true" />
         </div>
         <div className="flex-1 min-w-0">
           <div className="flex items-start justify-between gap-2">
             <div>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 text-[11px] font-bold text-amber-900 mb-1">
-                <span className="w-1.5 h-1.5 rounded-full bg-amber-500 live-dot" aria-hidden="true" />
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-plasma/15 border border-plasma/30 px-2 py-0.5 text-[11px] font-semibold text-plasma mb-1">
+                <span className="w-1.5 h-1.5 rounded-full bg-plasma live-dot" aria-hidden="true" />
                 Need help? Try this
               </span>
-              <h2 className="text-base font-bold text-slate-900 leading-snug">
+              <h2 className="font-display font-semibold text-xl text-blush leading-tight">
                 New to RaktSetu?
               </h2>
             </div>
@@ -166,12 +166,12 @@ export default function WelcomeTourCard() {
               type="button"
               onClick={handleMaybeLater}
               aria-label="Close tour prompt"
-              className="min-w-[44px] min-h-[44px] -mt-2 -mr-2 inline-flex items-center justify-center rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100"
+              className="min-w-[44px] min-h-[44px] -mt-2 -mr-2 inline-flex items-center justify-center rounded-lg text-blush-muted hover:text-blush hover:bg-white/5"
             >
               <X className="w-4 h-4" aria-hidden="true" />
             </button>
           </div>
-          <p className="mt-1 text-sm text-slate-600 leading-relaxed">
+          <p className="mt-1 text-[15px] text-blush-muted leading-relaxed">
             Take a 60-second tour of how emergency blood matching works. You can skip any time.
           </p>
 
@@ -179,14 +179,14 @@ export default function WelcomeTourCard() {
             <button
               type="button"
               onClick={handleTakeTour}
-              className="min-h-[44px] px-4 py-2 rounded-xl bg-blood-700 hover:bg-blood-800 text-white text-sm font-semibold shadow-sm"
+              className="min-h-[44px] px-4 py-2 rounded-xl bg-haem hover:bg-[#FF5464] text-night text-sm font-semibold shadow-sm"
             >
               Take the tour
             </button>
             <button
               type="button"
               onClick={handleMaybeLater}
-              className="min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-sm font-medium"
+              className="min-h-[44px] px-3.5 py-2 rounded-xl border border-night-line hover:border-blush-muted text-blush text-sm font-medium"
             >
               Maybe later
             </button>
@@ -196,7 +196,7 @@ export default function WelcomeTourCard() {
             <button
               type="button"
               onClick={handleDontShowAgain}
-              className="text-xs text-slate-500 hover:text-slate-800 underline underline-offset-2 py-1"
+              className="text-xs text-blush-muted hover:text-blush underline underline-offset-2 py-1"
             >
               Don&apos;t show again
             </button>

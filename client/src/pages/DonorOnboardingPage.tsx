@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertTriangle, ChevronLeft, ChevronRight, Droplets, Heart, LocateFixed, MapPin, ShieldCheck, User } from 'lucide-react';
+import { AlertTriangle, ChevronLeft, ChevronRight, Heart, LocateFixed, MapPin } from 'lucide-react';
 import OtpVerification from '../components/OtpVerification';
-import { PageHeader, SectionTitle, Stepper } from '../components/ui';
+import { FormIntro, Stepper } from '../components/ui';
 import {
   ApiError,
   PublicOtpConfig,
@@ -14,6 +14,11 @@ import {
 
 const BLOOD_GROUPS = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'] as const;
 const STEPS = ['You', 'Your details', 'Confirm'];
+const STEP_HINTS = [
+  { label: 'You', hint: 'Name, blood group and a quick email check' },
+  { label: 'Your details', hint: 'Age, weight and roughly where you are' },
+  { label: 'Confirm', hint: 'Check everything and agree to alerts' }
+];
 
 /** City centres used when someone prefers not to share their location. [lng, lat] */
 const CITIES: Array<{ name: string; coords: [number, number] }> = [
@@ -182,20 +187,25 @@ export default function DonorOnboardingPage({ publicConfig }: DonorOnboardingPag
   );
 
   return (
-    <div className="max-w-2xl mx-auto">
-      <PageHeader
-        title="Become a blood donor"
-        subtitle="Takes about two minutes. You’re alerted only when someone nearby needs your blood group, and you choose whether to go."
-      />
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-12 items-start">
+      <div className="lg:col-span-5 lg:sticky lg:top-24 lg:pt-4">
+        <FormIntro
+          title="Become a blood donor"
+          subtitle="About two minutes. You’re alerted only when someone nearby needs your blood group, and you decide whether to go."
+          steps={STEP_HINTS}
+          current={step}
+          footnote="Your number stays hidden until you accept a request. You can pause alerts or delete your data at any time."
+        />
+      </div>
 
-      <div data-tour="donor-onboarding-card" className="paper p-5 sm:p-9">
-        <Stepper steps={STEPS} current={step} />
+      <div data-tour="donor-onboarding-card" className="lg:col-span-7 paper p-5 sm:p-7">
+        <div className="lg:hidden">
+          <Stepper steps={STEPS} current={step} />
+        </div>
 
         <form onSubmit={handleSubmit} noValidate>
           {step === 1 && (
-            <div key="s1" className="space-y-6 step-enter">
-              <SectionTitle icon={<User className="w-5 h-5" aria-hidden="true" />}>About you</SectionTitle>
-
+            <div key="s1" className="space-y-5 step-enter">
               <div>
                 <label htmlFor="donor-full-name" className="field-label">Full name</label>
                 <input
@@ -211,14 +221,14 @@ export default function DonorOnboardingPage({ publicConfig }: DonorOnboardingPag
 
               <fieldset>
                 <legend className="field-label">Blood group</legend>
-                <div className="grid grid-cols-4 gap-2">
+                <div className="grid grid-cols-4 sm:grid-cols-8 gap-2">
                   {BLOOD_GROUPS.map((bg) => (
                     <button
                       key={bg}
                       type="button"
                       aria-pressed={bloodGroup === bg}
                       onClick={() => setBloodGroup(bg)}
-                      className="chip h-12 text-base"
+                      className="chip h-11 text-base"
                     >
                       {bg}
                     </button>
@@ -244,45 +254,43 @@ export default function DonorOnboardingPage({ publicConfig }: DonorOnboardingPag
                   setOtpVerified(false);
                 }}
                 verifyButtonLabel="Verify"
+                layout="split"
               />
 
               {errorBox}
 
-              <button type="button" onClick={goToDetails} className="btn btn-primary w-full">
-                <span>Continue</span>
-                <ChevronRight className="w-5 h-5" aria-hidden="true" />
-              </button>
+              {otpVerified && (
+                <button type="button" onClick={goToDetails} className="btn btn-primary w-full step-enter">
+                  <span>Continue</span>
+                  <ChevronRight className="w-5 h-5" aria-hidden="true" />
+                </button>
+              )}
             </div>
           )}
 
           {step === 2 && (
-            <div key="s2" className="space-y-6 step-enter">
-              <SectionTitle icon={<Droplets className="w-5 h-5" aria-hidden="true" />}>Your details</SectionTitle>
-
-              <fieldset>
-                <legend className="field-label">Sex</legend>
-                <div className="grid grid-cols-3 gap-2" role="radiogroup">
-                  {(['male', 'female', 'other'] as const).map((g) => (
-                    <button
-                      key={g}
-                      type="button"
-                      role="radio"
-                      aria-checked={gender === g}
-                      onClick={() => setGender(g)}
-                      className="chip h-12 capitalize"
-                    >
-                      {g}
-                    </button>
-                  ))}
-                </div>
-                <p className="field-hint mt-1.5">Used for the gap between donations: 90 days for men, 120 for women.</p>
-              </fieldset>
-
+            <div key="s2" className="space-y-4 step-enter">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <fieldset>
+                  <legend className="field-label">Sex</legend>
+                  <div className="grid grid-cols-3 gap-2" role="radiogroup">
+                    {(['male', 'female', 'other'] as const).map((g) => (
+                      <button
+                        key={g}
+                        type="button"
+                        role="radio"
+                        aria-checked={gender === g}
+                        onClick={() => setGender(g)}
+                        className="chip h-[50px] capitalize text-[14px]"
+                      >
+                        {g}
+                      </button>
+                    ))}
+                  </div>
+                </fieldset>
                 <div>
                   <label htmlFor="donor-dob" className="field-label">Date of birth</label>
                   <input id="donor-dob" type="date" value={dob} onChange={(e) => setDob(e.target.value)} className="field" />
-                  <p className="field-hint mt-1.5">Donors must be 18 to 65.</p>
                 </div>
                 <div>
                   <label htmlFor="donor-weight" className="field-label">Weight</label>
@@ -299,80 +307,69 @@ export default function DonorOnboardingPage({ publicConfig }: DonorOnboardingPag
                     />
                     <span className="absolute right-4 top-1/2 -translate-y-1/2 text-[#7A5A60]">kg</span>
                   </div>
-                  <p className="field-hint mt-1.5">At least 45 kg to donate.</p>
+                </div>
+                <div>
+                  <label htmlFor="donor-last-donation" className="field-label">Last donation <span className="font-normal text-[#7A5A60]">(optional)</span></label>
+                  <input id="donor-last-donation" type="date" value={lastDonationAt} onChange={(e) => setLastDonationAt(e.target.value)} className="field" />
                 </div>
               </div>
+              <p className="field-hint -mt-1">Donors must be 18 to 65 and at least 45 kg. Men wait 90 days between donations, women 120.</p>
 
               {/* Location */}
-              <div className="rounded-2xl bg-[#F3E7E3] p-4 sm:p-5">
-                <div className="flex items-start gap-3">
-                  <MapPin className="w-5 h-5 text-[#E8283C] flex-shrink-0 mt-0.5" aria-hidden="true" />
-                  <div className="flex-1 min-w-0">
-                    <h3 className="font-semibold text-[#2A0A12]">Where are you usually?</h3>
-                    <p className="field-hint mt-1">
-                      Requests are matched by distance, so we need a rough idea of where you are. We save a point accurate to about
-                      1 km, never your address, and nobody else sees it.
-                    </p>
-
-                    {location.status === 'gps' ? (
-                      <div className="notice notice-ok mt-4 step-enter">
-                        <LocateFixed className="w-4 h-4 flex-shrink-0 mt-0.5" aria-hidden="true" />
-                        <span>
-                          Location saved{location.near ? `, near ${location.near}` : ''}.{' '}
-                          <button type="button" onClick={() => setLocation({ status: 'none' })} className="underline underline-offset-2 font-semibold">
-                            Change
-                          </button>
-                        </span>
-                      </div>
-                    ) : (
-                      <div className="mt-4 space-y-3">
-                        <button
-                          type="button"
-                          onClick={askForLocation}
-                          disabled={location.status === 'asking'}
-                          className="btn btn-dark w-full sm:w-auto"
-                        >
-                          {location.status === 'asking' ? (
-                            <span className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" aria-hidden="true" />
-                          ) : (
-                            <LocateFixed className="w-4 h-4" aria-hidden="true" />
-                          )}
-                          <span>{location.status === 'asking' ? 'Waiting for your browser…' : 'Use my current location'}</span>
-                        </button>
-                        {location.status === 'asking' && (
-                          <p className="field-hint step-enter">Your browser will ask for permission. Choose “Allow” to continue.</p>
-                        )}
-                        {location.status === 'denied' && (
-                          <p className="field-hint step-enter">Location is off for this site. Choose your city below instead.</p>
-                        )}
-                        <div>
-                          <label htmlFor="donor-city-pick" className="field-hint">Or choose your city</label>
-                          <select
-                            id="donor-city-pick"
-                            value={location.status === 'city' ? location.city : ''}
-                            onChange={(e) => {
-                              const picked = CITIES.find((c) => c.name === e.target.value);
-                              if (picked) {
-                                setLocation({ status: 'city', coords: picked.coords, city: picked.name });
-                                setCity(picked.name);
-                                setError('');
-                              } else setLocation({ status: 'none' });
-                            }}
-                            className="field mt-1"
-                          >
-                            <option value="">Select a city</option>
-                            {CITIES.map((c) => (
-                              <option key={c.name} value={c.name}>{c.name}</option>
-                            ))}
-                          </select>
-                        </div>
-                      </div>
+              <div className="rounded-2xl bg-[#F3E7E3] p-4">
+                <div className="flex items-start gap-2.5">
+                  <MapPin className="w-4 h-4 text-[#E8283C] flex-shrink-0 mt-1" aria-hidden="true" />
+                  <p className="text-[14px] text-[#4A1E28] leading-snug">
+                    <strong className="font-semibold text-[#2A0A12]">Where are you usually?</strong> We match by distance, so we save a
+                    point accurate to about 1 km. Never your address, and nobody else sees it.
+                  </p>
+                </div>
+                {location.status === 'gps' ? (
+                  <div className="notice notice-ok mt-3 step-enter">
+                    <LocateFixed className="w-4 h-4 flex-shrink-0 mt-0.5" aria-hidden="true" />
+                    <span>
+                      Location saved{location.near ? `, near ${location.near}` : ''}.{' '}
+                      <button type="button" onClick={() => setLocation({ status: 'none' })} className="underline underline-offset-2 font-semibold">
+                        Change
+                      </button>
+                    </span>
+                  </div>
+                ) : (
+                  <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <button type="button" onClick={askForLocation} disabled={location.status === 'asking'} className="btn btn-dark min-h-[48px]">
+                      {location.status === 'asking' ? (
+                        <span className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" aria-hidden="true" />
+                      ) : (
+                        <LocateFixed className="w-4 h-4" aria-hidden="true" />
+                      )}
+                      <span>{location.status === 'asking' ? 'Allow it in your browser…' : 'Use my location'}</span>
+                    </button>
+                    <select
+                      aria-label="Or choose your city"
+                      value={location.status === 'city' ? location.city : ''}
+                      onChange={(e) => {
+                        const picked = CITIES.find((c) => c.name === e.target.value);
+                        if (picked) {
+                          setLocation({ status: 'city', coords: picked.coords, city: picked.name });
+                          setCity(picked.name);
+                          setError('');
+                        } else setLocation({ status: 'none' });
+                      }}
+                      className="field"
+                    >
+                      <option value="">Or choose your city</option>
+                      {CITIES.map((c) => (
+                        <option key={c.name} value={c.name}>{c.name}</option>
+                      ))}
+                    </select>
+                    {location.status === 'denied' && (
+                      <p className="field-hint sm:col-span-2 step-enter">Location is off for this site. Choose your city instead.</p>
                     )}
                   </div>
-                </div>
+                )}
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-2 sm:grid-cols-[1fr_0.8fr_1.2fr] gap-4">
                 <div>
                   <label htmlFor="donor-city" className="field-label">City</label>
                   <input id="donor-city" type="text" autoComplete="address-level2" value={city} onChange={(e) => setCity(e.target.value)} className="field" />
@@ -391,28 +388,21 @@ export default function DonorOnboardingPage({ publicConfig }: DonorOnboardingPag
                     placeholder="500033"
                   />
                 </div>
-              </div>
-
-              <div>
-                <div className="flex items-baseline justify-between">
-                  <label htmlFor="donor-max-travel" className="field-label">How far would you travel?</label>
-                  <span className="font-display font-semibold text-xl text-[#2A0A12] tabular-nums">{maxTravelKm} km</span>
+                <div className="col-span-2 sm:col-span-1">
+                  <div className="flex items-baseline justify-between">
+                    <label htmlFor="donor-max-travel" className="field-label">Travel up to</label>
+                    <span className="font-display font-semibold text-lg text-[#2A0A12] tabular-nums">{maxTravelKm} km</span>
+                  </div>
+                  <input
+                    id="donor-max-travel"
+                    type="range"
+                    min={1}
+                    max={50}
+                    value={maxTravelKm}
+                    onChange={(e) => setMaxTravelKm(parseInt(e.target.value, 10))}
+                    className="w-full accent-[#FF3B4E] mt-3"
+                  />
                 </div>
-                <input
-                  id="donor-max-travel"
-                  type="range"
-                  min={1}
-                  max={50}
-                  value={maxTravelKm}
-                  onChange={(e) => setMaxTravelKm(parseInt(e.target.value, 10))}
-                  className="w-full accent-[#FF3B4E]"
-                />
-              </div>
-
-              <div>
-                <label htmlFor="donor-last-donation" className="field-label">Last time you gave blood <span className="font-normal text-[#7A5A60]">(optional)</span></label>
-                <input id="donor-last-donation" type="date" value={lastDonationAt} onChange={(e) => setLastDonationAt(e.target.value)} className="field" />
-                <p className="field-hint mt-1.5">We won’t alert you until enough time has passed since then.</p>
               </div>
 
               {errorBox}
@@ -431,9 +421,7 @@ export default function DonorOnboardingPage({ publicConfig }: DonorOnboardingPag
           )}
 
           {step === 3 && (
-            <div key="s3" className="space-y-6 step-enter">
-              <SectionTitle icon={<ShieldCheck className="w-5 h-5" aria-hidden="true" />}>Check and confirm</SectionTitle>
-
+            <div key="s3" className="space-y-5 step-enter">
               <dl className="grid grid-cols-2 gap-x-6 gap-y-3 rounded-2xl bg-[#F3E7E3] p-5 text-[15px]">
                 {[
                   ['Name', name],

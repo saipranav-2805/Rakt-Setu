@@ -56,10 +56,10 @@ export default function DonorResponsePage() {
     return (
       <div className="max-w-md mx-auto">
         <div className={`rounded-3xl shadow-lg border p-10 text-center space-y-5 ${
-          isAccepted   ? 'bg-gradient-to-br from-emerald-50 to-teal-50 border-emerald-200' :
-          isWaitlisted ? 'bg-amber-50 border-amber-200' :
-          isDeclined   ? 'bg-slate-50 border-slate-200' :
-                         'bg-red-50 border-red-200'
+          isAccepted   ? 'bg-gradient-to-br from-emerald-50 to-teal-50 border-emerald-400/40' :
+          isWaitlisted ? 'bg-plasma/10 border-plasma/40' :
+          isDeclined   ? 'bg-night border-night-line' :
+                         'bg-haem/10 border-haem/40'
         }`}>
           <div className={`w-20 h-20 rounded-full flex items-center justify-center mx-auto shadow-lg ${
             isAccepted ? 'bg-emerald-500' : isWaitlisted ? 'bg-amber-400' : 'bg-slate-400'
@@ -76,17 +76,17 @@ export default function DonorResponsePage() {
           </div>
 
           <div>
-            <h2 className="text-2xl font-black text-slate-800 mb-2">
+            <h2 className="text-2xl font-black text-blush mb-2">
               {isAccepted ? '🩸 Commitment Confirmed!' :
                isWaitlisted ? 'You\'re on Standby' :
                isDeclined ? 'Request Declined' : 'Error'}
             </h2>
-            <p className="text-sm text-slate-600 leading-relaxed">{responseResult.message}</p>
+            <p className="text-sm text-blush-muted leading-relaxed">{responseResult.message}</p>
           </div>
 
           {isAccepted && (
-            <div className="bg-white rounded-xl border border-emerald-200 p-4 text-xs text-emerald-800 text-left space-y-1">
-              <div className="font-bold text-emerald-700 mb-2">Next steps:</div>
+            <div className="bg-night-2 rounded-xl border border-emerald-400/40 p-4 text-xs text-emerald-300 text-left space-y-1">
+              <div className="font-bold text-emerald-300 mb-2">Next steps:</div>
               <div>✓ The hospital team will contact you shortly</div>
               <div>✓ Bring a valid photo ID when you arrive</div>
               <div>✓ Eat a light meal and stay hydrated before donating</div>
@@ -95,7 +95,7 @@ export default function DonorResponsePage() {
 
           <button
             onClick={() => navigate('/')}
-            className="w-full bg-slate-800 hover:bg-slate-900 text-white font-bold py-3.5 rounded-xl"
+            className="w-full bg-haem hover:bg-haem text-night font-bold py-3.5 rounded-xl"
           >
             {isDeclined ? 'Back to Home' : 'Done'}
           </button>
@@ -107,12 +107,12 @@ export default function DonorResponsePage() {
   return (
     <div className="max-w-md mx-auto space-y-5">
       {/* Hero */}
-      <div className="bg-gradient-to-br from-blood-800 to-blood-950 rounded-2xl p-6 text-center text-white space-y-3">
-        <div className="w-14 h-14 bg-white/15 rounded-2xl flex items-center justify-center mx-auto">
+      <div className="bg-night-2 border border-night-line rounded-2xl p-6 text-center text-white space-y-3">
+        <div className="w-14 h-14 bg-night-2/15 rounded-2xl flex items-center justify-center mx-auto">
           <Droplets className="w-7 h-7 text-blood-200 heartbeat" />
         </div>
         <div>
-          <span className="text-xs bg-white/10 text-blood-200 font-bold px-3 py-1 rounded-full uppercase tracking-wide border border-white/10">
+          <span className="text-xs bg-night-2/10 text-blood-200 font-bold px-3 py-1 rounded-full uppercase tracking-wide border border-white/10">
             Emergency Donor Action
           </span>
           <h1 className="text-2xl font-black mt-3">Blood Needed Nearby</h1>
@@ -124,14 +124,14 @@ export default function DonorResponsePage() {
       </div>
 
       {/* Screening checklist */}
-      <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-4">
-        <h2 className="font-black text-slate-800 flex items-center space-x-2">
-          <div className="w-8 h-8 bg-emerald-100 rounded-xl flex items-center justify-center">
+      <div className="bg-night-2 rounded-2xl shadow-[0_24px_48px_-28px_rgba(0,0,0,0.85)] border border-night-line p-4 sm:p-6 space-y-4">
+        <h2 className="font-black text-blush flex items-center space-x-2">
+          <div className="w-8 h-8 bg-emerald-400/15 rounded-xl flex items-center justify-center">
             <ShieldCheck className="w-4 h-4 text-emerald-600" aria-hidden="true" />
           </div>
           <span>Same-Day Health Checklist</span>
         </h2>
-        <p className="text-xs text-slate-600">All 4 checks are required to accept (NBTC same-day screening guidelines)</p>
+        <p className="text-xs text-blush-muted">All 4 checks are required to accept (NBTC same-day screening guidelines)</p>
 
         <div className="space-y-3">
           {SCREENING_ITEMS.map(({ key, label }) => {
@@ -142,8 +142,8 @@ export default function DonorResponsePage() {
                 htmlFor={inputId}
                 className={`flex items-start space-x-3 p-3.5 rounded-xl border cursor-pointer transition-all ${
                   screening[key]
-                    ? 'bg-emerald-50 border-emerald-300'
-                    : 'bg-slate-50 border-slate-200 hover:border-slate-300'
+                    ? 'bg-emerald-400/10 border-emerald-400/50'
+                    : 'bg-night border-night-line hover:border-night-line'
                 }`}
               >
                 <div className="mt-0.5">
@@ -155,7 +155,7 @@ export default function DonorResponsePage() {
                     className="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-600"
                   />
                 </div>
-                <span className="text-sm text-slate-700 leading-relaxed">{label}</span>
+                <span className="text-sm text-blush-muted leading-relaxed">{label}</span>
                 {screening[key] && <CheckCircle2 className="w-4 h-4 text-emerald-500 mt-0.5 flex-shrink-0 ml-auto" aria-hidden="true" />}
               </label>
             );
@@ -166,7 +166,7 @@ export default function DonorResponsePage() {
           <div
             id="screening-warning"
             role="alert"
-            className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-900 font-medium flex items-center space-x-2"
+            className="bg-plasma/10 border border-plasma/40 rounded-xl p-3 text-xs text-plasma font-medium flex items-center space-x-2"
           >
             <AlertTriangle className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
             <span>All health checks must be confirmed before you can accept.</span>
@@ -181,7 +181,7 @@ export default function DonorResponsePage() {
           onClick={handleAccept}
           disabled={loading || !allChecked}
           aria-describedby={!allChecked ? 'screening-warning' : undefined}
-          className="flex-1 bg-emerald-600 hover:bg-emerald-700 disabled:bg-[#E5DEDC] disabled:text-[#4B5563] disabled:border disabled:border-[#CFC4C1] disabled:cursor-not-allowed text-white font-black py-4 px-5 rounded-2xl shadow-lg flex items-center justify-center space-x-2 text-sm"
+          className="flex-1 bg-emerald-600 hover:bg-emerald-700 disabled:bg-[#E5DEDC] disabled:text-blush-muted disabled:border disabled:border-[#CFC4C1] disabled:cursor-not-allowed text-white font-black py-4 px-5 rounded-2xl shadow-lg flex items-center justify-center space-x-2 text-sm"
         >
           {loading ? (
             <>
@@ -199,13 +199,13 @@ export default function DonorResponsePage() {
           type="button"
           onClick={handleDecline}
           disabled={loading}
-          className="bg-slate-100 hover:bg-red-50 hover:border-red-200 hover:text-red-700 text-slate-700 font-semibold px-5 py-4 rounded-2xl border border-slate-200 text-sm transition-all"
+          className="bg-night hover:bg-haem/10 hover:border-haem/40 hover:text-red-700 text-blush-muted font-semibold px-5 py-4 rounded-2xl border border-night-line text-sm transition-all"
         >
           Decline
         </button>
       </div>
 
-      <p className="text-center text-xs text-slate-600">
+      <p className="text-center text-xs text-blush-muted">
         Your decision is completely voluntary. Declining has no negative consequences.
       </p>
     </div>

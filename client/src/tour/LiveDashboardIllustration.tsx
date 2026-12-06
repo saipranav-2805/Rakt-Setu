@@ -1,73 +1,63 @@
-import { Bell, CheckCircle2, Clock, Phone, Radio } from 'lucide-react';
+import { Bell, CheckCircle2, Clock, Lock, Radio } from 'lucide-react';
 
+/** A small, static picture of the live request page, drawn in the site's own colours. */
 export default function LiveDashboardIllustration() {
   return (
     <div
-      className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700 space-y-2.5"
-      aria-label="Static illustration of the live request dashboard"
+      className="mt-4 rounded-2xl border border-night-line bg-night p-3.5 text-[13px] text-blush space-y-3"
+      aria-label="Example of the live request page"
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-1 rounded-full bg-slate-200/80 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-700">
-          Illustration
-        </span>
-        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-blood-700">
+        <span className="text-[12px] text-blush-muted">Example</span>
+        <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-plasma">
           <Radio className="w-3.5 h-3.5" aria-hidden="true" />
           Wave 2 · 15 km
         </span>
       </div>
 
-      {/* Wave & notified summary */}
-      <div className="grid grid-cols-3 gap-1.5 text-center">
-        <div className="rounded-lg bg-white border border-slate-200 px-2 py-1.5">
-          <div className="text-[10px] text-slate-500">Wave</div>
-          <div className="font-bold text-slate-900">2 of 4</div>
+      <dl className="grid grid-cols-3 gap-2 text-center">
+        <div className="rounded-xl bg-night-2 border border-night-line px-2 py-2">
+          <dt className="text-[11px] text-blush-muted">Wave</dt>
+          <dd className="font-display font-semibold text-lg">2 of 4</dd>
         </div>
-        <div className="rounded-lg bg-white border border-slate-200 px-2 py-1.5">
-          <div className="text-[10px] text-slate-500 inline-flex items-center gap-0.5">
-            <Bell className="w-2.5 h-2.5" aria-hidden="true" />
-            Notified
-          </div>
-          <div className="font-bold text-slate-900">12 donors</div>
+        <div className="rounded-xl bg-night-2 border border-night-line px-2 py-2">
+          <dt className="text-[11px] text-blush-muted inline-flex items-center gap-1">
+            <Bell className="w-3 h-3" aria-hidden="true" />
+            Alerted
+          </dt>
+          <dd className="font-display font-semibold text-lg">12</dd>
         </div>
-        <div className="rounded-lg bg-white border border-slate-200 px-2 py-1.5">
-          <div className="text-[10px] text-slate-500">Units</div>
-          <div className="font-bold text-blood-700">1 / 1 met</div>
+        <div className="rounded-xl bg-night-2 border border-night-line px-2 py-2">
+          <dt className="text-[11px] text-blush-muted">Units</dt>
+          <dd className="font-display font-semibold text-lg text-haem">1 of 1</dd>
         </div>
-      </div>
+      </dl>
 
-      {/* Acceptance + waitlist cards */}
-      <div className="space-y-1.5">
-        <div className="flex items-center justify-between gap-2 rounded-lg bg-white border border-emerald-200 px-2.5 py-2">
+      <ul className="space-y-2">
+        <li className="flex items-center justify-between gap-2 rounded-xl bg-night-2 border-l-4 border-haem px-3 py-2.5">
           <div className="min-w-0">
-            <div className="flex items-center gap-1.5 font-semibold text-slate-900">
-              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" aria-hidden="true" />
-              <span>Aarav S. (O-)</span>
+            <div className="flex items-center gap-1.5 font-semibold">
+              <CheckCircle2 className="w-4 h-4 text-haem shrink-0" aria-hidden="true" />
+              Aarav S. · O<span className="font-sans">−</span>
             </div>
-            <div className="text-[11px] text-slate-500 inline-flex items-center gap-1 mt-0.5">
-              <Phone className="w-3 h-3 text-slate-400" aria-hidden="true" />
-              <span>+91 ••••••4210 (masked until accepted)</span>
+            <div className="mt-0.5 text-[12px] text-blush-muted inline-flex items-center gap-1">
+              <Lock className="w-3 h-3" aria-hidden="true" />
+              Number unlocks once he accepts
             </div>
           </div>
-          <span className="shrink-0 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
-            Accepted
-          </span>
-        </div>
-
-        <div className="flex items-center justify-between gap-2 rounded-lg bg-white border border-amber-200 px-2.5 py-2">
+          <span className="shrink-0 rounded-full bg-haem/15 px-2.5 py-0.5 text-[11px] font-semibold text-haem">Confirmed</span>
+        </li>
+        <li className="flex items-center justify-between gap-2 rounded-xl bg-night-2 border-l-4 border-plasma px-3 py-2.5">
           <div className="min-w-0">
-            <div className="flex items-center gap-1.5 font-semibold text-slate-900">
-              <Clock className="w-3.5 h-3.5 text-amber-600 shrink-0" aria-hidden="true" />
-              <span>Meera K. (O+)</span>
+            <div className="flex items-center gap-1.5 font-semibold">
+              <Clock className="w-4 h-4 text-plasma shrink-0" aria-hidden="true" />
+              Meera K. · O+
             </div>
-            <div className="text-[11px] text-slate-500 mt-0.5">
-              Backup donor if primary cancels
-            </div>
+            <div className="mt-0.5 text-[12px] text-blush-muted">Steps in if a confirmed donor can’t come</div>
           </div>
-          <span className="shrink-0 rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 text-[10px] font-semibold text-amber-700">
-            Waitlisted
-          </span>
-        </div>
-      </div>
+          <span className="shrink-0 rounded-full bg-plasma/15 px-2.5 py-0.5 text-[11px] font-semibold text-plasma">Standby</span>
+        </li>
+      </ul>
     </div>
   );
 }
