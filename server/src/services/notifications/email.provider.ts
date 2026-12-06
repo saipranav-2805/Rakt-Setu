@@ -1,3 +1,4 @@
+import { logger } from '../../utils/logger.js';
 import { getEmailSender, maskEmail } from '../email/EmailSender.js';
 import { otpEmail } from '../email/templates.js';
 import { env } from '../../config/env.js';
@@ -16,7 +17,8 @@ export class EmailOtpProvider implements OtpSender {
         otpEmail(ctx.email, code, Math.round(env.otpTtlSeconds / 60))
       );
       return { providerMessageId: result.providerMessageId };
-    } catch {
+    } catch (err: any) {
+      logger.error('[otp:email] delivery failed', { error: err?.message ?? String(err) });
       throw new OtpDeliveryError(
         'DELIVERY_FAILED',
         `Could not send the code to ${maskEmail(ctx.email)}. Please try again.`,
