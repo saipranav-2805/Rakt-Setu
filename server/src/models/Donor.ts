@@ -155,7 +155,7 @@ const DonorSchema = new Schema<IDonor>(
   }
 );
 
-// Blueprint Section 9 Required Indexes:
+// Required Indexes:
 // 1. 2dsphere geospatial index on location
 DonorSchema.index({ location: '2dsphere' });
 

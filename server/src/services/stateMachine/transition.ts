@@ -12,7 +12,7 @@ export interface TransitionResult {
 
 /**
  * Single state transition engine
- * Strictly implements Section 11 of RaktSetu Blueprint:
+ * Request state machine rules:
  * - Transitions are performed only by a single transition(request, event) function
  * - Validates allowed moves
  * - Written with an optimistic version check

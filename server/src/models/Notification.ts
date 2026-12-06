@@ -79,7 +79,7 @@ const NotificationSchema = new Schema<INotification>(
   }
 );
 
-// Blueprint Section 9 Required Index:
+// Required index:
 // notifications (requestId, donorId) unique
 NotificationSchema.index({ requestId: 1, donorId: 1 }, { unique: true });
 NotificationSchema.index({ demoExpiresAt: 1 }, { expireAfterSeconds: 0 });

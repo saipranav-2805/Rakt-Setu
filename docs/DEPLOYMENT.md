@@ -121,7 +121,7 @@ Step 1: MongoDB Atlas M0  ──►  Step 2: Render Free API  ──►  Step 3:
    - **Root Directory**: `client`
    - **Build Command**: `npm run build`
    - **Output Directory**: `dist`
-3. SPA routing is already handled by `client/vercel.json` (rewrites `/(.*)` → `/index.html` so direct links like `/r/RS-XXXXXX` and `/admin` never 404 on reload).
+3. SPA routing is already handled by `client/vercel.json` (rewrites `/(.*)` → `/index.html` so direct links like `/r/RS-XXXXXX` and `/live-data` never 404 on reload).
 4. Add Vercel **Environment Variables**:
    - `VITE_API_URL` = `https://<your-render-service>.onrender.com` *(exact Render URL, no trailing slash)*
 5. Deploy and copy your production Vercel URL (e.g. `https://raktsetu.vercel.app`).
@@ -135,15 +135,23 @@ Step 1: MongoDB Atlas M0  ──►  Step 2: Render Free API  ──►  Step 3:
 
 ---
 
-### Step 4: OTP Mode (Hosted Demo)
+### Step 4: Email delivery (login codes and alerts)
 
-RaktSetu does not yet include a real WhatsApp/SMS sender. In production the OTP is therefore shown on screen by the `demo` provider, which is intended for hosted demos and portfolio use, **not** for real donors.
+Login codes, donor alerts and requester updates go out by email. There is no SMS or WhatsApp sender: that needs a paid provider.
 
-Add these variables in **Render → Environment**:
-- `OTP_PROVIDER=demo`
-- `DEMO_ENABLED=true`
+1. Create a free [Brevo](https://www.brevo.com) account, verify one sender address, and create an API key. (Resend also works, but it needs a verified domain to reach arbitrary recipients.)
+2. In **Render → Environment** set:
+   - `OTP_PROVIDER=email`
+   - `EMAIL_PROVIDER=brevo`
+   - `EMAIL_FROM=<your verified sender address>`
+   - `BREVO_API_KEY=<key>`
+   - `DEMO_ENABLED=true` (turns on the interactive demo; demo runs never send real email)
 
-`OTP_PROVIDER=console` is refused at boot in production, and the legacy values `twilio_whatsapp` / `meta_cloud` silently fall back to `console`, so the server will not start with them.
+The server refuses to boot in production if `OTP_PROVIDER=email` is set without a real `EMAIL_PROVIDER`, its API key, and `EMAIL_FROM`.
+
+Phone numbers are collected as contact details only. The email address is what proves an account, because there is no SMS provider to verify a phone.
+
+`OTP_PROVIDER=demo` (code shown on screen) still exists for private demos, and `OTP_PROVIDER=console` is refused in production.
 
 ---
 
@@ -174,7 +182,10 @@ Add these variables in **Render → Environment**:
 | `JWT_REFRESH_EXPIRES_IN` | No | `7d` | Refresh token & cookie lifetime |
 | `OTP_HMAC_SECRET` | **Yes (Prod)** | `openssl rand -hex 32` | ≥ 32-char pepper for HMAC-SHA-256 OTP hashes in MongoDB TTL |
 | `OTP_TTL_SECONDS` | No | `300` | OTP challenge expiry in seconds (default 5 min) |
-| `OTP_PROVIDER` | **Yes (Prod)** | `demo` (prod) / `console` (dev) | `console` \| `demo` (`console` fails boot in production; `demo` needs `DEMO_ENABLED=true`) |
+| `OTP_PROVIDER` | **Yes (Prod)** | `email` (prod) / `console` (dev) | `email` \| `demo` \| `console` (`console` fails boot in production; `demo` needs `DEMO_ENABLED=true`) |
+| `EMAIL_PROVIDER` | With `OTP_PROVIDER=email` | `brevo` | `brevo` \| `resend` \| `console` |
+| `EMAIL_FROM` / `EMAIL_FROM_NAME` | With `OTP_PROVIDER=email` | `you@example.com` / `RaktSetu` | Verified sender address and display name |
+| `BREVO_API_KEY` / `RESEND_API_KEY` | With the matching provider | secret | Email API key |
 | `NOTIFY_PROVIDER` | No | `mock` | Donor alert channel. Only `mock` is implemented. |
 | `ALLOW_REAL_SEND_TO_SEEDED` | No | `false` | Safety guard: keeps `isSeeded: true` donors isolated to `MockProvider` unless explicitly `true` |
 | `DEMO_MODE` | No | `false` | Enables isolated `/api/v1/demo/*` sandbox tour and fast wave timers |
@@ -230,7 +241,10 @@ For single-VPS / self-hosted production (DigitalOcean, Hetzner, AWS EC2) with au
    OTP_HMAC_SECRET=<openssl rand -hex 32>
    JWT_ACCESS_SECRET=<openssl rand -hex 32>
    JWT_REFRESH_SECRET=<openssl rand -hex 32>
-   OTP_PROVIDER=demo
+   OTP_PROVIDER=email
+   EMAIL_PROVIDER=brevo
+   EMAIL_FROM=you@example.com
+   BREVO_API_KEY=<your key>
    DEMO_ENABLED=true
    NOTIFY_PROVIDER=mock
    ```

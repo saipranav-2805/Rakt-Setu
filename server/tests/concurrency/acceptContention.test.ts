@@ -6,7 +6,7 @@ import { User } from '../../src/models/User.js';
 import { Acceptance } from '../../src/models/Acceptance.js';
 
 /**
- * SHOWPIECE CONCURRENCY TEST (Blueprint Section 18)
+ * SHOWPIECE CONCURRENCY TEST
  * Fires 50 simultaneous accept calls at a request needing exactly 2 units.
  * Asserts:
  * - Exactly 2 confirmed (status: 'ACCEPTED')

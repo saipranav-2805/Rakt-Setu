@@ -32,7 +32,7 @@ export interface RankedDonorResult {
 
 /**
  * Calculate multi-factor ranking score
- * Strictly follows Section 12.2 of RaktSetu Blueprint:
+ * Ranking weights:
  * score = 0.40 * proximityScore
  *       + 0.25 * responseScore
  *       + 0.15 * exactMatchBonus

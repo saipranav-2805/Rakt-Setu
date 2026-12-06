@@ -2,7 +2,7 @@ import { BloodGroup } from '../types/index.js';
 
 /**
  * Pure lookup table for red cell and whole blood compatibility
- * Based strictly on Section 10 of RaktSetu Blueprint
+ * (recipient group -> donor groups it can receive from).
  */
 export const COMPATIBILITY_MATRIX: Record<BloodGroup, readonly BloodGroup[]> = {
   'O-': ['O-'],

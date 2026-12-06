@@ -19,7 +19,7 @@ function buildSseUrl(baseUrl: string, lastEventId: string | null): string {
 }
 
 /**
- * Resilient EventSource Hook for Real-Time SSE live streams (Blueprint Section 7 & 17)
+ * Resilient EventSource Hook for Real-Time SSE live streams
  * Tracks lastEventId, reconnects with ?lastEventId=<id> on drops, and notifies onReconnect.
  */
 export function useEventSource(url: string | null, options?: UseEventSourceOptions) {

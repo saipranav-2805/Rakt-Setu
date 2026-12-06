@@ -176,7 +176,7 @@ const RequestSchema = new Schema<IRequest>(
   }
 );
 
-// Blueprint Section 9 Required Index:
+// Required index:
 // requests.state + expiresAt for the expiry sweeps
 RequestSchema.index({ state: 1, expiresAt: 1 });
 // In-process scheduler reconciliation & backup cron sweep

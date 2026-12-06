@@ -6,7 +6,7 @@ import {
 } from '../../src/constants/bloodCompatibility.js';
 import { BloodGroup } from '../../src/types/index.js';
 
-describe('Blood Group Compatibility Matrix (Blueprint Section 10)', () => {
+describe('Blood Group Compatibility Matrix', () => {
   it('O- should only receive from O-', () => {
     expect(getCompatibleBloodGroups('O-')).toEqual(['O-']);
     expect(isBloodCompatible('O-', 'O-')).toBe(true);

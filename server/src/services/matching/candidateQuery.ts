@@ -19,7 +19,7 @@ export interface CandidateWithDistance {
 
 /**
  * Geospatial Candidate Selection Algorithm
- * Strictly implements Section 12.1 of the Blueprint:
+ * Candidate selection rules:
  * 1. Query donors with $geoNear on location within R km
  * 2. Filter by bloodGroup in G, availability = available, nextEligibleAt <= now, status = active, consent granted
  * 3. Exclude donors already notified for this request

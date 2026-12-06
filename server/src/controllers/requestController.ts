@@ -111,7 +111,7 @@ export async function createEmergencyRequest(
     const user = req.user!;
     const body = req.body;
 
-    // Auto-expand compatible blood groups based on Section 10
+    // Auto-expand compatible blood groups
     const compatibleGroups = getCompatibleBloodGroups(body.patient.bloodGroup, body.exactMatchOnly);
 
     // Short public tracking code (e.g. RS-8X2F9A)
@@ -177,7 +177,7 @@ export async function createEmergencyRequest(
 }
 
 /**
- * Public Request View (Masked Donor Data according to Section 14.1)
+ * Public Request View (masked donor data)
  */
 export async function getPublicRequestByCode(
   req: AuthenticatedRequest,

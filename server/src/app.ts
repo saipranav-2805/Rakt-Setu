@@ -136,7 +136,7 @@ app.get('/api/v1/live/overview', globalLimiter, async (_req, res, next) => {
   }
 });
 
-// Versioned API Routes (Blueprint Section 15) with targeted rate limiters
+// Versioned API Routes with targeted rate limiters
 app.use('/api/v1/auth', authLimiter, authRoutes);
 app.use('/api/v1/donors', globalLimiter, donorRoutes);
 app.use('/api/v1/requests', globalLimiter, requestRoutes);

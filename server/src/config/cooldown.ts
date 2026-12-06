@@ -2,7 +2,7 @@ import { Gender } from '../types/index.js';
 
 /**
  * Cooldown & Legal Guidelines (National Blood Transfusion Council - NBTC India)
- * Blueprint Section 13.4
+ * Cooldown rules for repeat donors.
  */
 export const COOLDOWN_CONFIG = {
   // Whole-blood donation intervals
@@ -15,7 +15,7 @@ export const COOLDOWN_CONFIG = {
   MAX_DONOR_AGE: 65,
   MIN_WEIGHT_KG: 45,
 
-  // Fatigue protection (Section 12.1): exclude if notified in last 24h
+  // Fatigue protection: exclude if notified in last 24h
   FATIGUE_LIMIT_HOURS: 24
 };
 

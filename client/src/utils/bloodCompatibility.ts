@@ -1,6 +1,6 @@
 /**
  * Canonical ABO/Rh blood compatibility lookup for the client.
- * Keep in sync with `server/src/constants/bloodCompatibility.ts` (Section 10 of RaktSetu Blueprint).
+ * Keep in sync with `server/src/constants/bloodCompatibility.ts`.
  */
 export const ALL_BLOOD_GROUPS = [
   'A+',

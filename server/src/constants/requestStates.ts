@@ -29,7 +29,7 @@ export const ACTIVE_STATES: readonly RequestState[] = [
 
 /**
  * Valid state transitions mapping
- * Based strictly on Section 11 of the Blueprint
+ * Allowed transitions between request states.
  */
 export const ALLOWED_TRANSITIONS: Record<RequestState, readonly RequestState[]> = {
   DRAFT: ['VERIFYING', 'CANCELLED', 'REJECTED'],

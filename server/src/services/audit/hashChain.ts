@@ -31,7 +31,7 @@ export const GENESIS_HASH = '0'.repeat(64);
 
 /**
  * Append a tamper-evident hash-chained audit event
- * Based on Section 9 & 13.1 of the Blueprint
+ * Each event hashes the previous one, so tampering is detectable.
  */
 export async function appendAuditEvent(params: {
   requestId?: any;
