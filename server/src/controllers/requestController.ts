@@ -16,6 +16,7 @@ import { triggerWave, scheduleRequestExpiry, cancelRequestTimers } from '../serv
 import { sseManager } from '../services/sse/sseManager.js';
 import { appendAuditEvent } from '../services/audit/hashChain.js';
 import { acceptRequestForDonor } from '../services/acceptance/acceptService.js';
+import { verifyRespondToken } from '../services/acceptance/respondToken.js';
 import { TERMINAL_STATES } from '../constants/requestStates.js';
 import { env } from '../config/env.js';
 import { logger } from '../utils/logger.js';
@@ -44,14 +45,13 @@ export const streamQuerySchema = z.object({
 });
 
 export const acceptRequestQuerySchema = z.object({
-  donor: z.string().trim().regex(OBJECT_ID_REGEX, 'Invalid donor query parameter').optional()
+  t: z.string().trim().min(20).max(1024).optional()
 });
 
 export const acceptRequestSchema = z.object({
   screeningAnswers: z
     .record(z.string().max(64), z.union([z.boolean(), z.string().max(200), z.number()]))
-    .optional(),
-  donorId: z.string().trim().regex(OBJECT_ID_REGEX, 'Invalid donorId').optional()
+    .optional()
 });
 
 export const closeRequestSchema = z.object({
@@ -237,8 +237,9 @@ export async function getPublicRequestByCode(
 }
 
 /**
- * Concurrency-Safe Donor Acceptance & Unit Accounting
- * Blueprint Section 13.1 Showpiece Algorithm
+ * Donor acceptance. The donor is identified either by a logged-in donor account or by the
+ * signed token in the respond link they were sent. In both cases the donor must actually
+ * have been notified for this request, so nobody can accept on someone else's behalf.
  */
 export async function acceptRequest(
   req: AuthenticatedRequest,
@@ -247,9 +248,9 @@ export async function acceptRequest(
 ): Promise<void> {
   try {
     const idOrCode = req.params.id as string;
-    const { screeningAnswers, donorId } = req.body;
+    const { screeningAnswers } = req.body;
+    const token = typeof req.query.t === 'string' ? req.query.t : undefined;
 
-    // 1. Resolve target request by ObjectId or Code
     const targetReq = mongoose.isValidObjectId(idOrCode)
       ? await RequestModel.findById(idOrCode)
       : await RequestModel.findOne({ code: idOrCode });
@@ -260,29 +261,31 @@ export async function acceptRequest(
     }
     const id = targetReq._id.toString();
 
-    // 2. Resolve responding donor (authenticated user or via query/body parameter)
     let donor = null;
     let donorUser: any = null;
 
-    if (req.user) {
+    if (token) {
+      const payload = verifyRespondToken(token);
+      if (!payload || payload.requestId !== id) {
+        res.status(403).json({
+          success: false,
+          error: 'This response link is invalid or has expired',
+          code: 'INVALID_RESPOND_TOKEN'
+        });
+        return;
+      }
+      donor = await Donor.findById(payload.donorId).populate('userId');
+      if (donor) donorUser = donor.userId;
+    } else if (req.user) {
       donor = await Donor.findOne({ userId: req.user._id });
       donorUser = req.user;
-    }
-
-    if (!donor) {
-      const candidateDonorId = donorId || req.query.donor;
-      if (candidateDonorId && mongoose.isValidObjectId(candidateDonorId as string)) {
-        donor = await Donor.findById(candidateDonorId).populate('userId');
-        if (donor) donorUser = donor.userId;
-      }
-    }
-
-    // Fallback for demo: find an active seeded donor matching the compatible groups
-    if (!donor) {
-      donor = await Donor.findOne({
-        bloodGroup: { $in: targetReq.compatibleGroups }
-      }).populate('userId');
-      if (donor) donorUser = donor.userId;
+    } else {
+      res.status(401).json({
+        success: false,
+        error: 'Sign in or use the link you were sent to respond',
+        code: 'AUTH_REQUIRED'
+      });
+      return;
     }
 
     if (!donor || !donorUser) {
@@ -290,6 +293,16 @@ export async function acceptRequest(
         success: false,
         error: 'Donor profile required to accept',
         code: 'DONOR_NOT_FOUND'
+      });
+      return;
+    }
+
+    const wasNotified = await NotificationModel.exists({ requestId: targetReq._id, donorId: donor._id });
+    if (!wasNotified) {
+      res.status(403).json({
+        success: false,
+        error: 'You were not notified about this request',
+        code: 'NOT_NOTIFIED'
       });
       return;
     }
@@ -359,7 +372,7 @@ export async function closeRequest(
         });
         return;
       }
-    } else if (request.requesterId.toString() !== user._id.toString() && user.role !== 'admin') {
+    } else if (request.requesterId.toString() !== user._id.toString()) {
       res.status(403).json({
         success: false,
         error: 'Only the requester can close this request',
@@ -448,7 +461,8 @@ export async function streamRequestUpdates(
 }
 
 /**
- * Execute simulated acceptance for a request (used by demo mode auto-response and simulate button)
+ * Demo-only: let one seeded donor who was already notified accept the request, so a visitor
+ * can watch the real acceptance pipeline run without waiting for scripted behaviour.
  */
 export async function executeSimulatedAcceptance(requestIdOrCode: string): Promise<any> {
   const targetReq = mongoose.isValidObjectId(requestIdOrCode)
@@ -456,97 +470,42 @@ export async function executeSimulatedAcceptance(requestIdOrCode: string): Promi
     : await RequestModel.findOne({ code: requestIdOrCode });
 
   if (!targetReq) return { success: false, statusCode: 404, error: 'Request not found' };
+  if (targetReq.isDemo !== true) {
+    return { success: false, statusCode: 403, error: 'Simulation is only available for demo requests' };
+  }
   if (targetReq.unitsConfirmed >= targetReq.unitsNeeded || TERMINAL_STATES.includes(targetReq.state)) {
     return { success: false, statusCode: 400, error: 'Request already filled or in terminal state' };
   }
 
-  const id = targetReq._id.toString();
+  const notified = await NotificationModel.find({ requestId: targetReq._id }).select('donorId').lean();
+  const alreadyResponded = await Acceptance.find({ requestId: targetReq._id }).select('donorId').lean();
+  const responded = new Set(alreadyResponded.map((a) => String(a.donorId)));
+  const candidateIds = notified.map((n) => n.donorId).filter((d) => !responded.has(String(d)));
 
-  // Find an eligible donor matching compatible groups
-  const donor = await Donor.findOne({
-    bloodGroup: { $in: targetReq.compatibleGroups },
-    availability: 'available'
-  }).populate('userId');
-
-  if (!donor) return { success: false, statusCode: 404, error: 'No matching donor found' };
+  const donor = await Donor.findOne({ _id: { $in: candidateIds }, isSeeded: true }).populate('userId');
+  if (!donor) return { success: false, statusCode: 404, error: 'No notified donor left to respond' };
   const donorUser = donor.userId as any;
 
-  // 1. Atomic conditional update
-  const updatedRequest = await RequestModel.findOneAndUpdate(
-    {
-      _id: id,
-      unitsConfirmed: { $lt: targetReq.unitsNeeded },
-      state: { $in: ['OPEN', 'MATCHING', 'PARTIALLY_FULFILLED'] }
-    },
-    { $inc: { unitsConfirmed: 1 } },
-    { new: true }
-  );
-
-  let acceptanceStatus: 'ACCEPTED' | 'WAITLISTED' = 'ACCEPTED';
-  if (updatedRequest) {
-    if (updatedRequest.unitsConfirmed >= updatedRequest.unitsNeeded) {
-      updatedRequest.state = 'FULFILLED';
-      await updatedRequest.save();
-    } else {
-      updatedRequest.state = 'PARTIALLY_FULFILLED';
-      await updatedRequest.save();
-    }
-  } else {
-    acceptanceStatus = 'WAITLISTED';
-  }
-
-  // 2. Record acceptance
-  const acceptance = await Acceptance.findOneAndUpdate(
-    { requestId: id, donorId: donor._id },
-    {
-      status: acceptanceStatus,
-      acceptedAt: new Date(),
-      screeningAnswers: { feelingWell: true, noFever: true, noMeds: true, weightOk: true },
-      contactRevealedAt: new Date()
-    },
-    { upsert: true, new: true }
-  );
-
-  // 3. Update notification record
-  await NotificationModel.findOneAndUpdate(
-    { requestId: id, donorId: donor._id },
-    { response: 'ACCEPTED', respondedAt: new Date(), status: 'READ' }
-  );
-
-  await Donor.findByIdAndUpdate(donor._id, { $inc: { 'stats.accepted': 1 } });
-
-  // 4. Broadcast live update to requester dashboard via SSE and Redis
-  sseManager.broadcastToRequest(id, {
-    type: 'DONOR_ACCEPTED',
-    payload: {
-      acceptanceId: acceptance._id,
-      donorFirstName: (donorUser?.name || 'Verified Donor').split(' ')[0],
-      bloodGroup: donor.bloodGroup,
-      status: acceptanceStatus,
-      unitsConfirmed: updatedRequest ? updatedRequest.unitsConfirmed : undefined
-    }
+  const result = await acceptRequestForDonor({
+    requestIdOrCode: targetReq._id.toString(),
+    donor,
+    donorUser,
+    screeningAnswers: { feelingWell: true, noFever: true, noMeds: true, weightOk: true }
   });
-
-  // 5. Append audit event
-  await appendAuditEvent({
-    requestId: id,
-    actor: donorUser?._id ? donorUser._id.toString() : 'DEMO_SIMULATOR',
-    type: `DONOR_${acceptanceStatus}`,
-    payload: { donorId: donor._id, status: acceptanceStatus }
-  });
+  if (!result.success) return result;
 
   return {
     success: true,
-    status: acceptanceStatus,
+    status: result.status,
     donorFirstName: (donorUser?.name || 'Verified Donor').split(' ')[0],
     bloodGroup: donor.bloodGroup,
-    unitsConfirmed: updatedRequest?.unitsConfirmed,
-    requestState: updatedRequest?.state
+    unitsConfirmed: result.unitsConfirmed,
+    requestState: result.requestState
   };
 }
 
 /**
- * Endpoint to manually simulate donor WhatsApp acceptance in demo mode
+ * Endpoint behind the "simulate a donor response" button. Requires the demo requester who owns the request.
  */
 export async function simulateDonorAcceptance(
   req: AuthenticatedRequest,
@@ -555,12 +514,23 @@ export async function simulateDonorAcceptance(
 ): Promise<void> {
   try {
     const idOrCode = req.params.id as string;
+    const target = mongoose.isValidObjectId(idOrCode)
+      ? await RequestModel.findById(idOrCode).select('requesterId isDemo')
+      : await RequestModel.findOne({ code: idOrCode }).select('requesterId isDemo');
+    if (!target) {
+      res.status(404).json({ success: false, error: 'Request not found', code: 'REQUEST_NOT_FOUND' });
+      return;
+    }
+    if (!req.user || target.requesterId.toString() !== req.user._id.toString()) {
+      res.status(403).json({ success: false, error: 'Only the requester can simulate responses', code: 'FORBIDDEN' });
+      return;
+    }
     const result = await executeSimulatedAcceptance(idOrCode);
     if (!result.success) {
       res.status(result.statusCode || 400).json({
         success: false,
         error: result.error || 'Simulation failed',
-        code: result.statusCode === 404 ? 'REQUEST_NOT_FOUND' : 'SIMULATION_FAILED'
+        code: result.statusCode === 404 ? 'NO_DONOR_AVAILABLE' : 'SIMULATION_FAILED'
       });
       return;
     }

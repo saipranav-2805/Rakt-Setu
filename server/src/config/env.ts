@@ -169,7 +169,6 @@ export interface ValidatedEnv {
   readonly demoWaveSeconds: number;
   readonly demoMaxConcurrentScenarios: number;
   readonly fastForwardWaveSeconds: number;
-  readonly adminPhones: string[];
 }
 
 /**
@@ -276,9 +275,6 @@ export const env: ValidatedEnv = {
   get fastForwardWaveSeconds(): number {
     return env.demoWaveSeconds;
   },
-  get adminPhones(): string[] {
-    return parseCommaList(process.env.ADMIN_PHONES);
-  }
 };
 
 export function getEnv(): ValidatedEnv {

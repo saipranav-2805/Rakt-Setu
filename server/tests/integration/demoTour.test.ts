@@ -278,7 +278,7 @@ describe('API Integration: Interactive Demo Tour, Isolation & Scripted Progressi
       expect(cappedRes.body.code).toBe('DEMO_CONCURRENCY_LIMIT');
     });
 
-    it('blocks Demo JWT from admin/production mutation routes and hides real unlocked donor phones', async () => {
+    it('blocks Demo JWT from production mutation routes and hides real unlocked donor phones', async () => {
       const sessionRes = await request(app)
         .post('/api/v1/demo/session')
         .set('X-Forwarded-For', '198.51.100.13')
@@ -286,12 +286,6 @@ describe('API Integration: Interactive Demo Tour, Isolation & Scripted Progressi
       expect(sessionRes.status).toBe(201);
       const demoToken = sessionRes.body.accessToken as string;
       const scenarioId = sessionRes.body.scenarioId as string;
-
-      // 1. Admin queue blocked
-      const adminRes = await request(app)
-        .get('/api/v1/admin/requests')
-        .set('Authorization', `Bearer ${demoToken}`);
-      expect(adminRes.status).toBe(403);
 
       // 2. Production request creation blocked
       const createReqRes = await request(app)
@@ -434,92 +428,7 @@ describe('API Integration: Interactive Demo Tour, Isolation & Scripted Progressi
     });
   });
 
-  describe('3. Admin Queue Filtering & Real-Provider Isolation', () => {
-    it('excludes demo requests from GET /api/v1/admin/requests by default and shows them with includeDemo/demoOnly', async () => {
-      const adminUser = await User.create({
-        phone: TEST_PHONES[3],
-        name: 'Admin User',
-        role: 'admin',
-        status: 'active',
-        phoneVerifiedAt: new Date()
-      });
-      const adminToken = signAccessToken({
-        userId: String(adminUser._id),
-        role: 'admin'
-      });
-
-      await RequestModel.create({
-        code: 'RS-DTEST2',
-        requesterId: adminUser._id,
-        patient: { age: 52, gender: 'male', bloodGroup: 'A+' },
-        unitsNeeded: 1,
-        unitsConfirmed: 0,
-        hospital: {
-          name: 'Flagged Real Hospital',
-          address: 'Somajiguda, Hyderabad',
-          location: { type: 'Point', coordinates: [78.458, 17.425] }
-        },
-        urgency: 'urgent',
-        compatibleGroups: ['A+', 'A-', 'O+', 'O-'],
-        state: 'VERIFYING',
-        riskScore: 80,
-        currentWave: 0,
-        radiusKm: 5,
-        expiresAt: new Date(Date.now() + 3_600_000),
-        isDemo: false
-      });
-
-      const sessionRes = await request(app)
-        .post('/api/v1/demo/session')
-        .set('X-Forwarded-For', '198.51.100.14')
-        .send({});
-      expect(sessionRes.status).toBe(201);
-      const demoToken = sessionRes.body.accessToken as string;
-      const scenarioId = sessionRes.body.scenarioId as string;
-
-      const startRes = await request(app)
-        .post(`/api/v1/demo/scenarios/${scenarioId}/start`)
-        .set('Authorization', `Bearer ${demoToken}`)
-        .send({});
-      expect(startRes.status).toBe(201);
-      expect(startRes.body.request.isDemo).toBe(true);
-
-      // Flag the demo request so it matches admin moderation queue criteria
-      await RequestModel.updateOne(
-        { _id: startRes.body.request.id },
-        { $set: { riskScore: 85 } }
-      );
-
-      // Default: real only
-      const defaultRes = await request(app)
-        .get('/api/v1/admin/requests')
-        .set('Authorization', `Bearer ${adminToken}`);
-      expect(defaultRes.status).toBe(200);
-      const defaultCodes = defaultRes.body.requests.map((r: any) => r.code);
-      expect(defaultCodes).toContain('RS-DTEST2');
-      expect(defaultCodes).not.toContain(startRes.body.request.code);
-      expect(defaultRes.body.requests.every((r: any) => r.isDemo !== true)).toBe(true);
-
-      // includeDemo=true: both real and demo
-      const includeRes = await request(app)
-        .get('/api/v1/admin/requests?includeDemo=true')
-        .set('Authorization', `Bearer ${adminToken}`);
-      expect(includeRes.status).toBe(200);
-      const includeCodes = includeRes.body.requests.map((r: any) => r.code);
-      expect(includeCodes).toContain('RS-DTEST2');
-      expect(includeCodes).toContain(startRes.body.request.code);
-
-      // demoOnly=true: demo only
-      const demoOnlyRes = await request(app)
-        .get('/api/v1/admin/requests?demoOnly=true')
-        .set('Authorization', `Bearer ${adminToken}`);
-      expect(demoOnlyRes.status).toBe(200);
-      const demoOnlyCodes = demoOnlyRes.body.requests.map((r: any) => r.code);
-      expect(demoOnlyCodes).toContain(startRes.body.request.code);
-      expect(demoOnlyCodes).not.toContain('RS-DTEST2');
-      expect(demoOnlyRes.body.requests.every((r: any) => r.isDemo === true)).toBe(true);
-    });
-
+  describe('3. Real-Provider Isolation', () => {
     it('never calls injected real INotificationProvider during demo scenario execution (MockProvider only)', async () => {
       const spyProvider: INotificationProvider = {
         sendBloodRequestAlert: vi.fn(async () => ({

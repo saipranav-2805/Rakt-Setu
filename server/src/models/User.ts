@@ -26,7 +26,7 @@ const UserSchema = new Schema<IUser>(
     },
     role: {
       type: String,
-      enum: ['requester', 'donor', 'admin'],
+      enum: ['requester', 'donor'],
       default: 'donor'
     },
     name: {

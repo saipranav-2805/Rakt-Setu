@@ -46,7 +46,7 @@ export interface AuthUser {
   id: string;
   phone: string;
   name: string;
-  role: 'requester' | 'donor' | 'admin';
+  role: 'requester' | 'donor';
   status: string;
 }
 
@@ -563,15 +563,3 @@ export const demoAPI = {
     )
 };
 
-export type AdminRequestFilter = 'real' | 'all' | 'demo';
-
-export const adminAPI = {
-  getStats: () => api.get('/admin/stats'),
-  getFlaggedRequests: (filter: AdminRequestFilter = 'real') => {
-    const params = new URLSearchParams({ flagged: 'true' });
-    if (filter === 'all') params.set('includeDemo', 'true');
-    if (filter === 'demo') params.set('demoOnly', 'true');
-    return api.get(`/admin/requests?${params.toString()}`);
-  },
-  banUser: (userId: string, reason?: string) => api.post(`/admin/users/${userId}/ban`, { reason })
-};

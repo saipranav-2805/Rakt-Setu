@@ -6,6 +6,8 @@ import { User } from '../../src/models/User.js';
 import { Donor } from '../../src/models/Donor.js';
 import { RequestModel } from '../../src/models/Request.js';
 import { Acceptance } from '../../src/models/Acceptance.js';
+import { NotificationModel } from '../../src/models/Notification.js';
+import { signRespondToken } from '../../src/services/acceptance/respondToken.js';
 import { OtpChallenge } from '../../src/models/OtpChallenge.js';
 import { RateLimitBucket } from '../../src/models/RateLimitBucket.js';
 import { OtpSender, setOtpSender } from '../../src/services/notifications/index.js';
@@ -82,7 +84,8 @@ describe('API Integration: End-to-End Request Lifecycle & Business Rules', () =>
         }
       }),
       RequestModel.deleteMany({ code: /^RS-TEST/ }),
-      Acceptance.deleteMany({ requestId: { $in: [createdRequestId] } })
+      Acceptance.deleteMany({ requestId: { $in: [createdRequestId] } }),
+      NotificationModel.deleteMany({ requestId: { $in: [createdRequestId] } })
     ]);
     await mongoose.disconnect();
   });
@@ -293,11 +296,53 @@ describe('API Integration: End-to-End Request Lifecycle & Business Rules', () =>
   });
 
   describe('5. Concurrency & Donor Acceptance', () => {
-    it('records donor acceptance and advances request to FULFILLED', async () => {
+    it('rejects an accept with no login and no respond token (401)', async () => {
+      const res = await request(app).post(`/api/v1/requests/${createdRequestId}/accept`).send({});
+      expect(res.status).toBe(401);
+      expect(res.body.code).toBe('AUTH_REQUIRED');
+    });
+
+    it('rejects a logged-in donor who was never notified for this request (403)', async () => {
       const res = await request(app)
         .post(`/api/v1/requests/${createdRequestId}/accept`)
         .set('Authorization', `Bearer ${donorToken}`)
-        .send({ donorId });
+        .send({});
+      expect(res.status).toBe(403);
+      expect(res.body.code).toBe('NOT_NOTIFIED');
+      const reqDoc = await RequestModel.findById(createdRequestId);
+      expect(reqDoc?.unitsConfirmed).toBe(0);
+    });
+
+    it('rejects a forged token and a token issued for a different request (403)', async () => {
+      const forged = await request(app)
+        .post(`/api/v1/requests/${createdRequestId}/accept?t=${'x'.repeat(40)}`)
+        .send({});
+      expect(forged.status).toBe(403);
+      expect(forged.body.code).toBe('INVALID_RESPOND_TOKEN');
+
+      const otherReqToken = signRespondToken({
+        requestId: new mongoose.Types.ObjectId().toString(),
+        donorId
+      });
+      const wrongRequest = await request(app)
+        .post(`/api/v1/requests/${createdRequestId}/accept?t=${otherReqToken}`)
+        .send({});
+      expect(wrongRequest.status).toBe(403);
+      expect(wrongRequest.body.code).toBe('INVALID_RESPOND_TOKEN');
+    });
+
+    it('records donor acceptance and advances request to FULFILLED', async () => {
+      await NotificationModel.create({
+        requestId: createdRequestId,
+        donorId,
+        wave: 1,
+        channel: 'whatsapp',
+        status: 'SENT'
+      });
+      const res = await request(app)
+        .post(`/api/v1/requests/${createdRequestId}/accept`)
+        .set('Authorization', `Bearer ${donorToken}`)
+        .send({});
 
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
@@ -330,10 +375,22 @@ describe('API Integration: End-to-End Request Lifecycle & Business Rules', () =>
         consent: { contact: true, whatsapp: true, version: '1.0' }
       });
 
-      // Simulate second donor attempting to accept the already-fulfilled 1-unit request
+      await NotificationModel.create({
+        requestId: createdRequestId,
+        donorId: secondDonor._id,
+        wave: 1,
+        channel: 'whatsapp',
+        status: 'SENT'
+      });
+      const respondToken = signRespondToken({
+        requestId: createdRequestId,
+        donorId: secondDonor._id.toString()
+      });
+
+      // Second donor answers through the signed link from their notification
       const res = await request(app)
-        .post(`/api/v1/requests/${createdRequestId}/accept`)
-        .send({ donorId: secondDonor._id });
+        .post(`/api/v1/requests/${createdRequestId}/accept?t=${respondToken}`)
+        .send({});
 
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
@@ -391,11 +448,19 @@ describe('API Integration: End-to-End Request Lifecycle & Business Rules', () =>
       expect(cancelRes.body.success).toBe(true);
       expect(cancelRes.body.request.state).toBe('CANCELLED');
 
+      await NotificationModel.create({
+        requestId: cancelRequestId,
+        donorId,
+        wave: 1,
+        channel: 'whatsapp',
+        status: 'SENT'
+      });
+
       // Attempt to accept on cancelled request
       const acceptRes = await request(app)
         .post(`/api/v1/requests/${cancelRequestId}/accept`)
         .set('Authorization', `Bearer ${donorToken}`)
-        .send({ donorId });
+        .send({});
 
       // Cannot accept cancelled request; returned waitlisted / not incremented
       expect(acceptRes.body.status).toBe('WAITLISTED');

@@ -177,7 +177,6 @@ Add these variables in **Render → Environment**:
 | `OTP_PROVIDER` | **Yes (Prod)** | `demo` (prod) / `console` (dev) | `console` \| `demo` (`console` fails boot in production; `demo` needs `DEMO_ENABLED=true`) |
 | `NOTIFY_PROVIDER` | No | `mock` | Donor alert channel. Only `mock` is implemented. |
 | `ALLOW_REAL_SEND_TO_SEEDED` | No | `false` | Safety guard: keeps `isSeeded: true` donors isolated to `MockProvider` unless explicitly `true` |
-| `ADMIN_PHONES` | No | `+919876543210` | Comma-separated E.164 phone allowlist allowed to hold the `admin` role |
 | `DEMO_MODE` | No | `false` | Enables isolated `/api/v1/demo/*` sandbox tour and fast wave timers |
 | `FAST_FORWARD_WAVE_SECONDS` | No | `6` | Wave interval in seconds when `DEMO_MODE=true` |
 

@@ -29,7 +29,7 @@ export interface OtpVerificationProps {
   onPhoneChange: (phone: string) => void;
   purpose: 'login' | 'register';
   name?: string;
-  role?: 'requester' | 'donor' | 'admin';
+  role?: 'requester' | 'donor';
   onVerified: (result: OtpVerifiedResult) => void;
   publicConfig?: PublicOtpConfig | null;
   verified?: boolean;

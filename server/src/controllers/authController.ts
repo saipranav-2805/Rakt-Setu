@@ -113,13 +113,6 @@ export const verifyOtpSchema = z.object({
   role: z.enum(['requester', 'donor']).optional()
 });
 
-function isAdminPhoneAllowlisted(phoneE164: string): boolean {
-  return env.adminPhones.some((raw) => {
-    const normalized = normalizePhoneE164(raw);
-    return normalized === phoneE164 || raw.trim() === phoneE164;
-  });
-}
-
 function respondOtpError(res: Response, err: OtpServiceError): void {
   res.status(err.statusCode).json({
     success: false,
@@ -157,14 +150,13 @@ export async function verifyOtp(req: Request, res: Response, next: NextFunction)
 
   try {
     const verified = await verifyOtpChallenge(phone, code, purpose);
-    const allowlistedAdmin = isAdminPhoneAllowlisted(verified.phoneE164);
 
     let user = await User.findOne({ phone: verified.phoneE164 }).exec();
     if (!user) {
       user = await User.create({
         phone: verified.phoneE164,
         name: name || 'Anonymous User',
-        role: allowlistedAdmin ? 'admin' : role || 'requester',
+        role: role || 'requester',
         phoneVerifiedAt: new Date(),
         status: 'active',
         trustScore: 100
@@ -179,9 +171,6 @@ export async function verifyOtp(req: Request, res: Response, next: NextFunction)
         return;
       }
       user.phoneVerifiedAt = new Date();
-      if (allowlistedAdmin && user.role !== 'admin') {
-        user.role = 'admin';
-      }
       if (name && (!user.name || user.name === 'Anonymous User')) {
         user.name = name;
       }

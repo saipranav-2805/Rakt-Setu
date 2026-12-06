@@ -41,8 +41,6 @@ export default function LoginPage({ publicConfig }: LoginPageProps) {
     setCurrentUser(result.user);
     if (safeRedirect) {
       navigate(safeRedirect, { replace: true });
-    } else if (result.user.role === 'admin') {
-      navigate('/admin', { replace: true });
     } else {
       navigate('/', { replace: true });
     }
@@ -104,14 +102,6 @@ export default function LoginPage({ publicConfig }: LoginPageProps) {
           </div>
 
           <div className="grid grid-cols-1 gap-2.5">
-            {currentUser.role === 'admin' && (
-              <Link
-                to="/admin"
-                className="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-3 rounded-xl text-sm text-center"
-              >
-                Open Admin Moderation
-              </Link>
-            )}
             <Link
               to="/request/new"
               className="w-full bg-blood-700 hover:bg-blood-800 text-white font-bold py-3 rounded-xl text-sm text-center flex items-center justify-center space-x-2"

@@ -1,6 +1,6 @@
 export type BloodGroup = 'A+' | 'A-' | 'B+' | 'B-' | 'AB+' | 'AB-' | 'O+' | 'O-';
 
-export type UserRole = 'requester' | 'donor' | 'admin';
+export type UserRole = 'requester' | 'donor';
 
 export type UserStatus = 'active' | 'banned';
 

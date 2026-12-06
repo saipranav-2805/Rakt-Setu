@@ -1,3 +1,4 @@
+import { signRespondToken } from './acceptance/respondToken.js';
 import cron, { ScheduledTask } from 'node-cron';
 import { RequestModel } from '../models/Request.js';
 import { NotificationModel } from '../models/Notification.js';
@@ -386,7 +387,7 @@ export async function triggerWave(requestId: string, waveNumber: number): Promis
               hospitalName: request.hospital.name,
               distanceKm: candidateMatch.distanceKm,
               requestCode: request.code,
-              requestLink: `${appBaseUrl}/respond/${request.code}?donor=${candidateMatch.donor._id}`,
+              requestLink: `${appBaseUrl}/respond/${request.code}?t=${signRespondToken({ requestId: request._id.toString(), donorId: candidateMatch.donor._id.toString() })}`,
               urgency: request.urgency
             };
 

@@ -8,7 +8,6 @@ import { env } from './config/env.js';
 import authRoutes from './routes/authRoutes.js';
 import donorRoutes from './routes/donorRoutes.js';
 import requestRoutes from './routes/requestRoutes.js';
-import adminRoutes from './routes/adminRoutes.js';
 import demoRoutes from './routes/demoRoutes.js';
 import { errorHandler } from './middlewares/errorHandler.js';
 import { sanitizeInput } from './middlewares/sanitize.js';
@@ -115,7 +114,6 @@ app.get('/api/v1/facilities/nearby', (req, res) => {
 app.use('/api/v1/auth', authLimiter, authRoutes);
 app.use('/api/v1/donors', globalLimiter, donorRoutes);
 app.use('/api/v1/requests', globalLimiter, requestRoutes);
-app.use('/api/v1/admin', globalLimiter, adminRoutes);
 app.use(
   '/api/v1/demo',
   (_req, res, next) => {

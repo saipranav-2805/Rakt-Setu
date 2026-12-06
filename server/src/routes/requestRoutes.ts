@@ -136,6 +136,7 @@ router.post(
 router.post(
   '/:id/simulate-accept',
   validate(requestIdParamSchema, 'params'),
+  requireAuth,
   validate(simulateAcceptSchema),
   simulateDonorAcceptance
 );
