@@ -23,7 +23,7 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
-import DemoTourOverlay from '../components/DemoTourOverlay';
+import DemoStory from '../components/DemoStory';
 import SimulationReport from '../components/SimulationReport';
 import { useEventSource } from '../hooks/useEventSource';
 import {
@@ -157,6 +157,7 @@ export default function DemoTourPage({ publicConfig }: DemoTourPageProps) {
   const [auditVerifyError, setAuditVerifyError] = useState('');
 
   const startedScenarioRef = useRef<string | null>(null);
+  const detailsRef = useRef<HTMLDivElement | null>(null);
   const prevHighestStepRef = useRef<number>(1);
 
   // Sync token when URL scenarioId changes
@@ -320,9 +321,7 @@ export default function DemoTourPage({ publicConfig }: DemoTourPageProps) {
   useEffect(() => {
     if (highestBackendStep > prevHighestStepRef.current) {
       prevHighestStepRef.current = highestBackendStep;
-      if (autoFollow) {
-        setActiveStep(highestBackendStep);
-      }
+      // The visitor moves through the story with Next; we never jump ahead for them.
     }
   }, [highestBackendStep, autoFollow]);
 
@@ -491,67 +490,19 @@ export default function DemoTourPage({ publicConfig }: DemoTourPageProps) {
 
   return (
     <div className="space-y-5">
-      {/* Top Status Strip */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm px-4 sm:px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center space-x-3 min-w-0">
-          <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${isFulfilled ? 'bg-emerald-500' : 'bg-blood-700'}`}>
-            <Ambulance className="w-5 h-5 text-white" aria-hidden="true" />
-          </div>
-          <div className="min-w-0">
-            <div className="flex items-center flex-wrap gap-2">
-              <h1 className="text-lg sm:text-xl font-black text-slate-900">
-                Interactive Demo {request?.code ? `· #${request.code}` : ''}
-              </h1>
-              <span className="inline-flex items-center bg-amber-100 text-amber-800 border border-amber-200 px-2.5 py-0.5 rounded-full text-[11px] font-bold">
-                Demo data is synthetic
-              </span>
-              {request?.state && (
-                <span
-                  className={`text-[11px] font-black px-2.5 py-0.5 rounded-full uppercase ${
-                    isFulfilled ? 'bg-emerald-100 text-emerald-800' : 'bg-blood-100 text-blood-800'
-                  }`}
-                >
-                  {request.state}
-                </span>
-              )}
-            </div>
-            <p aria-live="polite" className="text-xs text-slate-600 mt-0.5 break-words">
-              {request?.hospital?.name || 'Apollo Hospital, Jubilee Hills, Hyderabad'} ·{' '}
-              <strong className="text-blood-700">{request?.patient?.bloodGroup || 'B+'}</strong> ·{' '}
-              {request?.unitsConfirmed ?? 0}/{request?.unitsNeeded ?? 2} units confirmed · Wave {request?.currentWave || 1} ({currentRadiusKm} km)
-            </p>
-          </div>
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div>
+          <h1 className="font-display font-semibold text-[32px] sm:text-[44px] leading-tight text-blush">See a request, step by step</h1>
+          <p className="text-blush-muted mt-1">
+            A real run on the real server, with simulated donors. Nobody is contacted.
+          </p>
         </div>
-
         <div className="flex items-center gap-2 flex-wrap">
-          <div
-            className={`inline-flex items-center space-x-1.5 text-xs font-semibold px-2.5 py-1.5 rounded-lg border ${
-              connected
-                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                : 'bg-slate-50 text-slate-600 border-slate-200'
-            }`}
-          >
-            <span className={`w-2 h-2 rounded-full ${connected ? 'bg-emerald-500 live-dot' : 'bg-slate-400'}`} />
-            <Radio className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>{connected ? 'Live SSE' : 'Connecting'}</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setShowArchitectureModal(true)}
-            className="inline-flex items-center space-x-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-lg text-xs font-bold border border-slate-200"
-          >
-            <Layers className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Architecture</span>
-          </button>
-          <button
-            type="button"
-            onClick={handleRestartDemo}
-            disabled={restarting}
-            className="inline-flex items-center space-x-1.5 bg-slate-900 hover:bg-slate-800 text-white px-3 py-1.5 rounded-lg text-xs font-bold disabled:opacity-60"
-          >
-            <RotateCcw className={`w-3.5 h-3.5 ${restarting ? 'animate-spin' : ''}`} aria-hidden="true" />
-            <span>Restart</span>
-          </button>
+          <span className="inline-flex items-center gap-1.5 text-[13px] text-blush-muted">
+            <span className={`w-2 h-2 rounded-full ${connected ? 'bg-emerald-400 live-dot' : 'bg-blush-muted'}`} aria-hidden="true" />
+            {connected ? 'Live connection' : 'Connecting…'}
+          </span>
         </div>
       </div>
 
@@ -629,35 +580,41 @@ export default function DemoTourPage({ publicConfig }: DemoTourPageProps) {
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          {/* Side Panel Overlay (shows on top on mobile, sticky right column on desktop) */}
-          <div className={`${tourSkipped ? 'lg:col-span-12' : 'lg:col-span-4 lg:order-2 lg:sticky lg:top-20'} min-w-0`}>
-            <DemoTourOverlay
-              scenarioId={scenarioId}
-              activeStep={activeStep}
-              maxUnlockedStep={maxUnlockedStep}
-              skipped={tourSkipped}
-              onSelectStep={handleSelectStep}
-              onSkip={() => setTourSkipped(true)}
-              onResume={() => setTourSkipped(false)}
-              onRestart={handleRestartDemo}
-              restarting={restarting}
+          <div className="lg:col-span-12 min-w-0">
+            <DemoStory
+              step={activeStep}
+              maxUnlocked={maxUnlockedStep}
               request={request}
-              rankedCandidates={rankedCandidates}
               notifications={notifications}
               acceptances={acceptances}
               auditEvents={auditEvents}
-              auditVerifyResult={auditVerifyResult}
-              verifyingAudit={verifyingAudit}
-              auditVerifyError={auditVerifyError}
-              onVerifyAudit={handleVerifyAudit}
-              onOpenArchitecture={() => setShowArchitectureModal(true)}
-              contactRevealOverride={contactRevealOverride}
-              onChangeContactRevealOverride={setContactRevealOverride}
+              onStep={(n) => setActiveStep(Math.max(1, Math.min(8, n)))}
+              onRestart={handleRestartDemo}
+              restarting={restarting}
+              onShowDetails={() => detailsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
             />
           </div>
 
+          <div ref={detailsRef} className="lg:col-span-12 pt-10 scroll-mt-24">
+            <h2 className="font-display font-semibold text-[28px] sm:text-[36px] text-blush">How it works underneath</h2>
+            <p className="text-blush-muted mt-1 max-w-[62ch]">
+              The same run in full detail: the live map, how donors were ranked, who replied, and the tamper-evident log of
+              every change.
+            </p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button type="button" onClick={() => setShowArchitectureModal(true)} className="btn border-[1.5px] border-night-line text-blush hover:border-blush-muted min-h-[44px]">
+                <Layers className="w-4 h-4" aria-hidden="true" />
+                <span>Architecture</span>
+              </button>
+              <button type="button" onClick={handleRestartDemo} disabled={restarting} className="btn border-[1.5px] border-night-line text-blush hover:border-blush-muted min-h-[44px]">
+                <RotateCcw className={`w-4 h-4 ${restarting ? 'animate-spin' : ''}`} aria-hidden="true" />
+                <span>Run it again</span>
+              </button>
+            </div>
+          </div>
+
           {/* Main Live Visualization Column */}
-          <div className={`${tourSkipped ? 'lg:col-span-12' : 'lg:col-span-8 lg:order-1'} space-y-5 min-w-0`}>
+          <div className="lg:col-span-12 space-y-5 min-w-0">
             {/* 1. Live Interactive Leaflet Map */}
             <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
               <div className="px-4 sm:px-5 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">

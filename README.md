@@ -12,10 +12,10 @@ The API runs on a free Render instance that sleeps after 15 idle minutes. The fi
 
 ## What you can do on the site
 
-- **Guided demo** (`/` → "Try the demo"). Pick a scenario (standard, rare blood group, mass casualty), log in, and step through a simulated request: matching, wave-by-wave alerts, donors accepting, and the audit trail. Demo donors are generated and nothing is sent to real people. Demo data is isolated and deleted after 24 hours.
+- **Guided demo** (`/` → "Run the demo"). Pick a scenario and step through a simulated request one screen at a time: the search circle grows, donors are alerted, two of them accept on a phone mock-up, and the family's phone unlocks their numbers. Each step is one plain sentence; the map, ranking scores and audit log sit underneath for anyone who wants the detail. Demo donors are generated and nothing is sent to real people. Demo data is isolated and deleted after 24 hours.
 - **Simulation report.** At the end of a demo you get numbers for that run: donors alerted, declined, confirmed, waitlisted, and time per wave. It compares dispatch time against phoning donors by hand. The minutes-per-call figure is an adjustable assumption, labelled as one.
 - **Live data** (`/live-data`). Read-only view of the actual database: document counts per collection, the latest requests, and the most recent audit events with their hashes. It polls every 3 seconds, so you can start a demo in one tab and watch rows appear in another. It exposes no personal data.
-- **Real requests and registration.** Create a request, register as a donor, and see live status on `/r/:code`. The hospital field searches OpenStreetMap for nearby hospitals and blood banks and uses their real coordinates.
+- **Real requests and registration.** Create a request, register as a donor, and see live status on `/r/:code`. The hospital field searches OpenStreetMap for nearby hospitals and blood banks and uses their real coordinates. Donors share their location once at sign-up (rounded to about 1 km, or a city if they decline), so a later request near them alerts them by email. A requester is never alerted about their own request.
 - **Email.** Login codes, donor alerts and requester updates are real emails when an email provider is configured (see [Delivery](#delivery-what-is-real-and-what-is-not)).
 
 ## How it works

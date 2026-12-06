@@ -277,7 +277,7 @@ export default function App() {
 
   return (
     <TourProvider>
-      <div className="flex flex-col min-h-screen w-full overflow-x-hidden bg-[#F8F5F4] text-[#1B1F2A]">
+      <div className="flex flex-col min-h-screen w-full overflow-x-hidden bg-night text-blush">
         <ServerWakeOverlay onAwake={handleServerAwake} />
         <ScrollToTop />
         <Header />
@@ -289,11 +289,11 @@ export default function App() {
               <Route path="/login" element={<LoginPage publicConfig={publicConfig} />} />
               <Route path="/demo/:scenarioId" element={<DemoTourPage publicConfig={publicConfig} />} />
               <Route path="/request/new" element={<CreateRequestPage publicConfig={publicConfig} />} />
-              <Route path="/r/:code" element={<LiveDashboardPage />} />
+              <Route path="/r/:code" element={<div className="paper p-4 sm:p-8"><LiveDashboardPage /></div>} />
               <Route path="/register-donor" element={<DonorOnboardingPage publicConfig={publicConfig} />} />
-              <Route path="/respond/:code" element={<DonorResponsePage />} />
+              <Route path="/respond/:code" element={<div className="paper p-4 sm:p-8"><DonorResponsePage /></div>} />
               <Route path="/live-data" element={<LiveDataPage />} />
-              <Route path="/disclaimer" element={<DisclaimerPage />} />
+              <Route path="/disclaimer" element={<div className="paper p-4 sm:p-8"><DisclaimerPage /></div>} />
             </Routes>
           </div>
         </main>
