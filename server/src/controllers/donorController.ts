@@ -5,7 +5,11 @@ import {
   DEMO_FORBIDDEN_MESSAGE,
   isDemoRequestUser
 } from '../middlewares/auth.js';
+import mongoose from 'mongoose';
 import { Donor } from '../models/Donor.js';
+import { RequestModel } from '../models/Request.js';
+import { NotificationModel } from '../models/Notification.js';
+import { Acceptance } from '../models/Acceptance.js';
 import { calculateNextEligibleDate, isDemographicallyEligible } from '../config/cooldown.js';
 
 export const registerDonorSchema = z.object({
@@ -200,5 +204,104 @@ export async function deleteDonorData(
     });
   } catch (err) {
     forwardError(err, next);
+  }
+}
+
+// ── Requests near you ───────────────────────────────────────────────────────
+
+
+const OPEN_FOR_DONORS = new Set(['OPEN', 'MATCHING', 'PARTIALLY_FULFILLED']);
+
+function kmBetween(a?: number[], b?: number[]): number | null {
+  if (!a || !b || a.length < 2 || b.length < 2) return null;
+  const toRad = (d: number) => (d * Math.PI) / 180;
+  const dLat = toRad(b[1] - a[1]);
+  const dLng = toRad(b[0] - a[0]);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(a[1])) * Math.cos(toRad(b[1])) * Math.sin(dLng / 2) ** 2;
+  return Math.round(6371 * 2 * Math.asin(Math.sqrt(h)) * 10) / 10;
+}
+
+/**
+ * The real (non-demo) requests this donor has been alerted to, newest first, with where each
+ * stands and how the donor replied. Lets a donor who signs in later see and answer requests
+ * near them even if they missed the email.
+ */
+export async function listMyAlerts(req: AuthenticatedRequest, res: Response, next?: NextFunction): Promise<void> {
+  try {
+    const donor = await Donor.findOne({ userId: req.user!._id }).lean().exec();
+    if (!donor) {
+      res.json({ success: true, isDonor: false, alerts: [] });
+      return;
+    }
+    const notifications = await NotificationModel.find({ donorId: donor._id, isDemo: { $ne: true } })
+      .sort({ createdAt: -1 })
+      .limit(30)
+      .lean()
+      .exec();
+    const requestIds = notifications.map((n) => n.requestId);
+    const [requests, acceptances] = await Promise.all([
+      RequestModel.find({ _id: { $in: requestIds }, isDemo: { $ne: true } }).lean().exec(),
+      Acceptance.find({ donorId: donor._id, requestId: { $in: requestIds } }).lean().exec()
+    ]);
+    const requestById = new Map(requests.map((r) => [String(r._id), r]));
+    const acceptanceByRequest = new Map(acceptances.map((a) => [String(a.requestId), a]));
+
+    const seen = new Set<string>();
+    const alerts = [];
+    for (const n of notifications) {
+      const key = String(n.requestId);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const r = requestById.get(key);
+      if (!r) continue;
+      const acceptance = acceptanceByRequest.get(key);
+      alerts.push({
+        requestId: key,
+        code: r.code,
+        bloodGroup: r.patient?.bloodGroup,
+        unitsNeeded: r.unitsNeeded,
+        unitsConfirmed: r.unitsConfirmed,
+        urgency: r.urgency,
+        state: r.state,
+        open: OPEN_FOR_DONORS.has(r.state as string),
+        hospitalName: r.hospital?.name,
+        hospitalAddress: r.hospital?.address,
+        distanceKm: kmBetween(donor.location?.coordinates as number[] | undefined, r.hospital?.location?.coordinates as number[] | undefined),
+        alertedAt: n.createdAt,
+        myResponse: acceptance?.status ?? n.response ?? null
+      });
+    }
+    res.json({ success: true, isDonor: true, alerts });
+  } catch (err) {
+    if (next) next(err);
+    else res.status(500).json({ success: false, error: 'Could not load your requests' });
+  }
+}
+
+/** Record "not this time" for a request the donor was alerted to. */
+export async function declineAlert(req: AuthenticatedRequest, res: Response, next?: NextFunction): Promise<void> {
+  try {
+    if (!mongoose.isValidObjectId(req.params.requestId)) {
+      res.status(400).json({ success: false, error: 'Invalid request id', code: 'INVALID_ID' });
+      return;
+    }
+    const donor = await Donor.findOne({ userId: req.user!._id }).select('_id').lean().exec();
+    if (!donor) {
+      res.status(404).json({ success: false, error: 'No donor profile', code: 'NOT_A_DONOR' });
+      return;
+    }
+    const updated = await NotificationModel.findOneAndUpdate(
+      { donorId: donor._id, requestId: req.params.requestId, isDemo: { $ne: true } },
+      { $set: { response: 'DECLINED', respondedAt: new Date() } },
+      { new: true }
+    ).exec();
+    if (!updated) {
+      res.status(404).json({ success: false, error: 'You were not alerted to this request', code: 'NOT_NOTIFIED' });
+      return;
+    }
+    res.json({ success: true });
+  } catch (err) {
+    if (next) next(err);
+    else res.status(500).json({ success: false, error: 'Could not record your reply' });
   }
 }

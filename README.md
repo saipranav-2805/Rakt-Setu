@@ -16,7 +16,8 @@ The API runs on a free Render instance that sleeps after 15 idle minutes. The fi
 - **Simulation report.** At the end of a demo you get numbers for that run: donors alerted, declined, confirmed, waitlisted, and time per wave. It compares dispatch time against phoning donors by hand. The minutes-per-call figure is an adjustable assumption, labelled as one.
 - **Live data** (`/live-data`). Read-only view of the actual database: document counts per collection, the latest requests, and the most recent audit events with their hashes. It polls every 3 seconds, so you can start a demo in one tab and watch rows appear in another. It exposes no personal data.
 - **Real requests and registration.** Create a request, register as a donor, and see live status on `/r/:code`. The hospital field searches OpenStreetMap for nearby hospitals and blood banks and uses their real coordinates. Donors share their location once at sign-up (rounded to about 1 km, or a city if they decline), so a later request near them alerts them by email. A requester is never alerted about their own request.
-- **Email.** Login codes, donor alerts and requester updates are real emails when an email provider is configured (see [Delivery](#delivery-what-is-real-and-what-is-not)).
+- **Email.** Login codes, donor alerts and requester updates are real emails when an email provider is configured (see [Delivery](#delivery-what-is-real-and-what-is-not)). Donors are alerted by email only.
+- **Accounts that last.** Real accounts and donor profiles are kept until the person deletes them. A number or email that already belongs to a member can't sign up again; the site sends them to sign in. A donor who signs in later sees **Requests near you**, the open requests they were alerted to, and can accept or decline there.
 
 ## How it works
 
@@ -92,7 +93,7 @@ Every state change appends an `AuditEvent` containing the hash of the previous e
 | Piece | Status |
 | --- | --- |
 | Login codes, donor alerts, requester updates | **Real email** via Brevo or Resend when `EMAIL_PROVIDER` is set |
-| WhatsApp / SMS | **Not implemented.** Needs a paid provider. Alerts to seeded and demo donors go to a mock provider and are never sent |
+| WhatsApp / SMS | **Not used.** Real donors are alerted by email. Alerts to simulated (seeded and demo) donors go to a mock provider and are never sent |
 | Donors and requests in the hosted demo | **Simulated.** Generated per scenario and clearly labelled |
 | Hospital lookup | **Real** OpenStreetMap data (cached 10 min); falls back to a manual entry when the service is down |
 | Database, scheduler, accept logic, audit chain | **Real**, the same code paths the demo uses |

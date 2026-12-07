@@ -9,6 +9,7 @@ import { appendAuditEvent } from '../audit/hashChain.js';
 import { getOtpSender, OtpDeliveryError } from '../notifications/index.js';
 import { maskEmail } from '../email/EmailSender.js';
 import { User } from '../../models/User.js';
+import { Donor } from '../../models/Donor.js';
 import { hashPhone, maskPhone, normalizePhoneE164 } from '../../utils/phone.js';
 
 export const OTP_MAX_ATTEMPTS = 5;
@@ -31,6 +32,7 @@ export type OtpServiceErrorCode =
   | 'PROVIDER_UNCONFIGURED'
   | 'EMAIL_REQUIRED'
   | 'EMAIL_IN_USE'
+  | 'ALREADY_REGISTERED'
   | 'DELIVERY_FAILED';
 
 export interface OtpServiceErrorOptions {
@@ -170,6 +172,19 @@ export async function sendOtpChallenge(
 
   // The email channel needs a destination. An existing account always receives the code at the
   // email on file (so knowing a phone number is not enough to hijack it); a new number must supply one.
+  // One person, one account: a number that already belongs to a donor can't sign up again, and
+  // an email already on an account can't be reused for a new number. Both point to sign in.
+  if (purpose === 'register') {
+    const member = await User.findOne({ phone: phoneE164 }).select('_id').lean().exec();
+    if (member && (await Donor.exists({ userId: member._id }))) {
+      throw new OtpServiceError(
+        'ALREADY_REGISTERED',
+        'You’re already registered as a donor with this number. Sign in instead.',
+        409
+      );
+    }
+  }
+
   const sender = getOtpSender();
   let deliveryEmail: string | undefined;
   if (sender.name === 'email') {
@@ -194,7 +209,11 @@ export async function sendOtpChallenge(
       }
       const taken = await User.exists({ email: deliveryEmail });
       if (taken) {
-        throw new OtpServiceError('EMAIL_IN_USE', 'That email is already linked to another account', 409);
+        throw new OtpServiceError(
+          'EMAIL_IN_USE',
+          'This email already belongs to a member. Sign in with the number you registered, or use another email.',
+          409
+        );
       }
     }
   }

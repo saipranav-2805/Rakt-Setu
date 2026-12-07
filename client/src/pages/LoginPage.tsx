@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { AlertCircle, Ambulance, CheckCircle2, LogOut, Play } from 'lucide-react';
 import OtpVerification, { OtpVerifiedResult } from '../components/OtpVerification';
 import { PageHeader } from '../components/ui';
+import RequestsNearYou from '../components/RequestsNearYou';
 import {
   ApiError,
   PublicOtpConfig,
@@ -25,6 +26,8 @@ export default function LoginPage({ publicConfig }: LoginPageProps) {
   const [launchingDemo, setLaunchingDemo] = useState(false);
   const [demoError, setDemoError] = useState('');
   const [currentUser, setCurrentUser] = useState(() => (getStoredToken() ? getStoredUser() : null));
+  const [isDonor, setIsDonor] = useState(true);
+  const markNotDonor = useCallback(() => setIsDonor(false), []);
 
   const showDemoEntry = publicConfig?.demoEnabled === true;
   const rawRedirect = searchParams.get('redirect');
@@ -33,7 +36,8 @@ export default function LoginPage({ publicConfig }: LoginPageProps) {
   const handleVerified = (result: OtpVerifiedResult) => {
     setVerified(true);
     setCurrentUser(result.user);
-    navigate(safeRedirect ?? '/', { replace: true });
+    // Members land on their account page (requests near them) unless they were sent here from elsewhere.
+    if (safeRedirect) navigate(safeRedirect, { replace: true });
   };
 
   const handleSignOut = () => {
@@ -73,7 +77,13 @@ export default function LoginPage({ publicConfig }: LoginPageProps) {
               </div>
             </div>
           </div>
+          {isDonor && <RequestsNearYou onNotDonor={markNotDonor} />}
           <div className="grid gap-3">
+            {!isDonor && (
+              <Link to="/register-donor" className="btn btn-ghost">
+                <span>Become a donor too</span>
+              </Link>
+            )}
             <Link to="/request/new" className="btn btn-primary">
               <Ambulance className="w-4 h-4" aria-hidden="true" />
               <span>Start emergency request</span>

@@ -340,7 +340,8 @@ export default function HomePage({ publicConfig }: HomePageProps) {
       {showDemoButton && (
         <section className="mt-16 sm:mt-24 rounded-2xl bg-night-2 text-blush px-5 py-8 sm:px-10 sm:py-12 grid grid-cols-1 lg:grid-cols-12 gap-8">
           <div className="lg:col-span-5">
-            <h2 className="font-display font-semibold text-3xl sm:text-4xl leading-tight">Run a request without an account</h2>
+            <span className="inline-block rounded bg-plasma px-1.5 py-0.5 text-[11px] font-bold tracking-wide text-night">IT IS SIMULATED</span>
+            <h2 className="mt-3 font-display font-semibold text-3xl sm:text-4xl leading-tight">Run a request without an account</h2>
             <p className="mt-4 text-blush-muted leading-relaxed max-w-[44ch]">
               The demo sends a simulated request through the real server: matching, waves, donors replying at the same
               moment, and the audit log. The donors are generated, and nobody is contacted.
@@ -420,7 +421,7 @@ export default function HomePage({ publicConfig }: HomePageProps) {
         ) : (
           <dl className="mt-6 grid grid-cols-2 lg:grid-cols-4 gap-x-8 gap-y-8 border-t-2 border-night-line pt-6">
             <div>
-              <dt className="text-sm text-blush-muted">Demo donors (synthetic)</dt>
+              <dt className="text-sm text-blush-muted">Simulated donors</dt>
               <dd className="mt-1 font-display font-semibold text-4xl">{stats.donors.seeded.toLocaleString()}</dd>
             </div>
             <div>

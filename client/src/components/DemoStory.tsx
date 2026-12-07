@@ -117,9 +117,9 @@ export default function DemoStory({
       done: `${facts.wave1.length || 'A few'} donors nearby are a match.`
     },
     {
-      title: `${facts.wave1.length || 'Nearby'} donors get an alert on their phone.`,
+      title: `${facts.wave1.length || 'Nearby'} donors get an email alert.`,
       busy: 'Sending alerts…',
-      done: 'Alerts sent. Each donor can accept or decline.'
+      done: 'Simulated here. Real donors get a real email with Accept and Decline.'
     },
     facts.maxWave > 1
       ? {
@@ -267,9 +267,9 @@ export default function DemoStory({
         >
           {/* Donor's phone */}
           <div className="story-phone">
-            <p className="story-phone-label">{donorName}’s phone</p>
+            <p className="story-phone-label">{donorName}’s inbox · simulated</p>
             <div className="rounded-2xl bg-white/95 text-night p-3 shadow-lg story-notif" style={{ transform: showPhones ? 'none' : 'translateY(-14px)' }}>
-              <p className="text-[11px] font-semibold text-[#7A5A60]">RaktSetu · now</p>
+              <p className="text-[11px] font-semibold text-[#7A5A60]">Email from RaktSetu · now</p>
               <p className="mt-1 text-[13px] font-semibold leading-snug">
                 {bloodGroup} needed at {hospital}
                 {distanceToDonor ? `, ${distanceToDonor} km away` : ''}
@@ -289,7 +289,7 @@ export default function DemoStory({
 
           {/* Family's phone */}
           <div className="story-phone">
-            <p className="story-phone-label">The family’s phone</p>
+            <p className="story-phone-label">The family’s phone · simulated</p>
             <div className="rounded-2xl bg-white/95 text-night p-3 shadow-lg">
               <p className="text-[12px] font-semibold">
                 {step >= 6 ? `${units} of ${units} donors confirmed` : `0 of ${units} confirmed`}
@@ -347,7 +347,7 @@ export default function DemoStory({
           <span>
             Step {step} of {STORY_STEPS}
           </span>
-          <span className="rounded-full bg-plasma/15 text-plasma px-2.5 py-0.5">Simulated donors</span>
+          <span className="rounded-full bg-plasma text-night font-bold tracking-wide px-2.5 py-0.5">SIMULATED</span>
         </div>
         <div className="mt-3 grid grid-cols-8 gap-1.5" aria-hidden="true">
           {Array.from({ length: STORY_STEPS }, (_, i) => (

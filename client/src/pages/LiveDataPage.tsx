@@ -100,7 +100,7 @@ export default function LiveDataPage() {
               ) : null}
             </div>
             {c.demoCount !== undefined && (
-              <div className="text-xs text-blush-muted mt-1">{c.demoCount} from demo runs</div>
+              <div className="text-xs text-blush-muted mt-1">{c.demoCount} simulated (demo runs)</div>
             )}
           </div>
         ))}
@@ -136,7 +136,7 @@ export default function LiveDataPage() {
                     )}
                     {r.isDemo && (
                       <span className="ml-2 rounded-full bg-plasma/15 text-plasma text-[11px] font-semibold px-2 py-0.5">
-                        demo
+                        simulated
                       </span>
                     )}
                   </td>

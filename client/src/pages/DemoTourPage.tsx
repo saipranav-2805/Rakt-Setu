@@ -495,7 +495,8 @@ export default function DemoTourPage({ publicConfig }: DemoTourPageProps) {
         <div>
           <h1 className="font-display font-semibold text-[26px] sm:text-[30px] leading-tight text-blush">See a request, step by step</h1>
           <p className="text-blush-muted text-[15px]">
-            A real run on the real server, with simulated donors. Nobody is contacted.
+            <span className="mr-2 inline-block rounded bg-plasma px-1.5 py-0.5 text-[11px] font-bold tracking-wide text-night align-[1px]">IT IS SIMULATED</span>
+            The server, matching and database are real. The donors, their replies and the alerts are not, and nobody is contacted.
           </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
