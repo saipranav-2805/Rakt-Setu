@@ -211,7 +211,7 @@ export default function App() {
 
   return (
     <TourProvider>
-      <div className="flex flex-col min-h-screen w-full overflow-x-hidden bg-night text-blush">
+      <div className="flex flex-col min-h-screen w-full overflow-x-clip bg-night text-blush">
         <ServerWakeOverlay onAwake={handleServerAwake} />
         <ScrollToTop />
         <Header demoEnabled={publicConfig?.demoEnabled !== false} />
