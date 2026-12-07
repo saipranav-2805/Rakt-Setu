@@ -1,68 +1,156 @@
+<div align="center">
+
 # RaktSetu
 
+**Emergency blood-donor matching that alerts the nearest eligible donors first, widens the search on a timer, and confirms exactly as many donors as the patient needs.**
+
 [![CI](https://github.com/saipranav-2805/Rakt-Setu/actions/workflows/ci.yml/badge.svg)](https://github.com/saipranav-2805/Rakt-Setu/actions/workflows/ci.yml)
+![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
+![React 19](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
+![Express](https://img.shields.io/badge/Express-API-000000?logo=express&logoColor=white)
+![MongoDB](https://img.shields.io/badge/MongoDB-2dsphere-47A248?logo=mongodb&logoColor=white)
 
-RaktSetu (रक्तसेतु, "blood bridge") is a web app for finding blood donors in an emergency. A requester describes what they need and where. The server alerts eligible donors in widening rings around the hospital (5 km, then 15, 30 and 50), and the requester watches acceptances arrive live. Donor contact details stay hidden until the donor accepts.
+[**Live site**](https://raktsetu-pranav.vercel.app) · [Architecture](#architecture) · [Engineering decisions](#engineering-decisions) · [Benchmarks](docs/benchmarks.md) · [Run locally](#run-locally)
 
-The interesting engineering is in the backend: geospatial matching, a scheduler that survives restarts without Redis, and a slot-claim that stays correct when dozens of donors reply at once. There is no real user base behind it, so the hosted version runs on simulated donors. That is stated in the app and below.
+<img src="docs/images/home.png" alt="RaktSetu home page: blood group picker and a particle blood drop" width="900">
 
-**Live site:** _add the Vercel URL after deploying_ · **API health:** `/health`
+</div>
 
-The API runs on a free Render instance that sleeps after 15 idle minutes. The first request can take 30-60 seconds; the UI shows a wake-up screen while it boots.
+## The problem
 
-## What you can do on the site
+When a patient in India needs blood urgently, the family usually forwards the same message through WhatsApp groups and phones strangers one by one. Nobody knows who has already been asked, nearby donors hear about it late, and once a donor says yes their number is out there for good.
 
-- **Guided demo** (`/` → "Run the demo"). Pick a scenario and step through a simulated request one screen at a time: the search circle grows, donors are alerted, two of them accept on a phone mock-up, and the family's phone unlocks their numbers. Each step is one plain sentence; the map, ranking scores and audit log sit underneath for anyone who wants the detail. Demo donors are generated and nothing is sent to real people. Demo data is isolated and deleted after 24 hours.
-- **Simulation report.** At the end of a demo you get numbers for that run: donors alerted, declined, confirmed, waitlisted, and time per wave. It compares dispatch time against phoning donors by hand. The minutes-per-call figure is an adjustable assumption, labelled as one.
-- **Live data** (`/live-data`). Read-only view of the actual database: document counts per collection, the latest requests, and the most recent audit events with their hashes. It polls every 3 seconds, so you can start a demo in one tab and watch rows appear in another. It exposes no personal data.
-- **Real requests and registration.** Create a request, register as a donor, and see live status on `/r/:code`. The hospital field searches OpenStreetMap for nearby hospitals and blood banks and uses their real coordinates. Donors share their location once at sign-up (rounded to about 1 km, or a city if they decline), so a later request near them alerts them by email. A requester is never alerted about their own request.
-- **Email.** Login codes, donor alerts and requester updates are real emails when an email provider is configured (see [Delivery](#delivery-what-is-real-and-what-is-not)). Donors are alerted by email only.
-- **Accounts that last.** Real accounts and donor profiles are kept until the person deletes them. A number or email that already belongs to a member can't sign up again; the site sends them to sign in. A donor who signs in later sees **Requests near you**, the open requests they were alerted to, and can accept or decline there.
+RaktSetu (रक्तसेतु, "blood bridge") turns that into one request:
 
-## How it works
+1. The requester picks the blood group, the units needed and the hospital.
+2. Eligible donors within **5 km** are emailed first. If the request is still short, the circle grows to **15, 30 and 50 km** on a timer.
+3. When donors accept, exactly as many as the patient needs are confirmed. Everyone else is put on standby.
+4. A donor's phone number is shown to the family only after that donor accepts.
+
+## Highlights
+
+| Area | What it does and how it was checked |
+| --- | --- |
+| **No over-booking under load** | 50 simultaneous accepts for 2 units gave **2 confirmed, 48 waitlisted, 0 over-allocated**, in 37 ms. This is done with single-document atomic updates and no transactions. |
+| **Fast geospatial matching** | Against **100,000 donors**, the 5 km first wave runs in **57 ms at p95**, and every wave stays under **320 ms**. The query uses `$geoNear` on a `2dsphere` index, confirmed with `explain()`. |
+| **Survives restarts** | The wave schedule is stored on the request itself. After the server sleeps or crashes, it picks up the next wave without Redis or a job queue. |
+| **Tamper-evident history** | Every change of state is appended to a SHA-256 hash chain, so editing any past record breaks the chain. |
+| **Real delivery** | Sign-in codes and donor alerts go out as real email through Brevo. Simulated donors can never be messaged. |
+| **Tested in CI** | 111 server test cases (unit, integration, a 50-way concurrency test) run against MongoDB 7, plus client tests, type checks, dependency audits and a secrets scan. |
+
+## See it working
+
+<div align="center">
+<img src="docs/images/demo.gif" alt="Guided demo: the search circle grows, donors get an email, two accept, and the family's phone unlocks their numbers" width="880">
+<br>
+<sub>The guided demo runs a real request through the production server, using generated donors. Nobody is contacted.</sub>
+</div>
+
+<br>
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/request.png" alt="Request form with blood group compatibility"><br><sub><b>Request flow.</b> It shows which donor groups are compatible, has an "only this group" option, and looks up hospitals from OpenStreetMap.</sub></td>
+    <td width="50%"><img src="docs/images/live-data.png" alt="Live database view with collection counts and recent requests"><br><sub><b>Live data.</b> A read-only view of the production database: record counts, the latest requests and the audit hash chain, refreshed every 3 seconds.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/images/tour.png" alt="Guided site tour highlighting the blood group picker"><br><sub><b>Site tour.</b> A 9-step walkthrough for first-time visitors. The highlight glides between parts of the page.</sub></td>
+    <td width="50%"><img src="docs/images/mobile.png" alt="Home page, demo and donor sign-up on mobile"><br><sub><b>Mobile.</b> Every screen works on a phone, with the emergency button fixed to the bottom of the screen.</sub></td>
+  </tr>
+</table>
+
+## Architecture
 
 ```mermaid
 flowchart LR
-    subgraph Client["Client (Vercel): React 19, Vite, Tailwind, Leaflet"]
-        WEB["Request flow, live dashboard, demo, /live-data"]
-    end
-    subgraph Server["API (Render): Express + TypeScript"]
-        API["REST + SSE (/api/v1)"]
-        SCHED["Wave scheduler\nnode-cron + persisted nextWaveAt"]
-        ACCEPT["Atomic slot claim"]
-        MAIL["Email sender\nBrevo / Resend / console"]
-    end
-    subgraph Data["MongoDB Atlas"]
-        DB[("users, donors, requests,\nacceptances, notifications")]
-        AUDIT[("audit events\nSHA-256 hash chain")]
-    end
-    OSM["OpenStreetMap Overpass"]
+    U["Browser<br/>React 19 SPA on Vercel"]
 
-    WEB -->|HTTPS| API
-    API -->|text/event-stream| WEB
-    API --> SCHED --> DB
-    API --> ACCEPT --> DB
-    ACCEPT --> AUDIT
-    SCHED --> MAIL
-    API --> OSM
+    subgraph API["Express + TypeScript API on Render"]
+        REST["REST /api/v1<br/>+ SSE stream"]
+        SCHED["Wave scheduler<br/>node-cron + nextWaveAt"]
+        MATCH["Matching<br/>$geoNear, eligibility, ranking"]
+        CLAIM["Atomic slot claim"]
+        NOTIFY["Notifier"]
+        REST --> MATCH
+        SCHED --> MATCH --> NOTIFY
+        REST --> CLAIM
+    end
+
+    subgraph DATA["MongoDB Atlas"]
+        DB[("users, donors, requests,<br/>notifications, acceptances")]
+        AUDIT[("audit events<br/>SHA-256 hash chain")]
+    end
+
+    U <-->|"HTTPS + live updates"| REST
+    MATCH --> DB
+    CLAIM --> DB
+    CLAIM --> AUDIT
+    NOTIFY --> BREVO["Brevo email"]
+    REST --> OSM["OpenStreetMap<br/>hospital lookup"]
 ```
 
-A request moves through `OPEN → MATCHING → PARTIALLY_FULFILLED → FULFILLED` (or `EXPIRED`/`CANCELLED`). Wave 1 alerts the closest, best-ranked eligible donors. If units are still missing when the wave timer fires, the next ring is alerted. Each alert carries a signed link, so a donor can accept without an account.
+### Life of a request
 
-## Design decisions
+```mermaid
+sequenceDiagram
+    autonumber
+    actor R as Requester
+    participant API as API
+    participant DB as MongoDB
+    participant E as Email (Brevo)
+    actor D as Donors
 
-### Scheduler without Redis
-Job queues like BullMQ need Redis, and the free Redis tiers don't fit: Render's is 25 MB and in-memory only, and Upstash's 500k commands/month is burned by idle workers polling. Plain `setTimeout` loses everything when a free instance sleeps.
+    R->>API: Create request (B+, 2 units, hospital)
+    API->>DB: Save request, schedule wave 1
+    API->>DB: $geoNear within 5 km, filter eligible, rank
+    API->>E: Alert top candidates
+    E-->>D: Email with signed accept link
+    Note over API,DB: Still short when the timer fires?<br/>Wave 2 at 15 km, then 30 km, then 50 km
+    D->>API: Accept (signed token, 24 h)
+    API->>DB: Atomic claim: $inc only if unitsConfirmed < unitsNeeded
+    alt slot available
+        API-->>D: Confirmed
+        API-->>R: SSE update, donor's number unlocked
+    else request full
+        API-->>D: On standby
+    end
+    API->>DB: Append audit event (hash of previous event)
+```
 
-Instead the schedule lives on the request document (`nextWaveAt`, `currentWave`, expiry). Timers are an optimisation; a `node-cron` sweep claims due waves with a conditional `findOneAndUpdate`, so two processes can't dispatch the same wave. On boot, `reconcileActiveRequests()` expires overdue requests and schedules only the next pending wave. Code: [`waveService.ts`](server/src/services/waveService.ts), [`scheduler.ts`](server/src/scheduler.ts).
+### Request states
 
-On a free host the process sleeps, so [`keepalive.yml`](.github/workflows/keepalive.yml) pings `/health` every 10 minutes from GitHub Actions (set the `API_URL` repository variable).
+```mermaid
+stateDiagram-v2
+    direction LR
+    [*] --> OPEN
+    OPEN --> MATCHING: wave 1 sent
+    MATCHING --> PARTIALLY_FULFILLED: some units confirmed
+    MATCHING --> FULFILLED
+    PARTIALLY_FULFILLED --> FULFILLED: all units confirmed
+    MATCHING --> EXPIRED
+    PARTIALLY_FULFILLED --> EXPIRED: time ran out
+    OPEN --> CANCELLED
+    MATCHING --> CANCELLED
+    PARTIALLY_FULFILLED --> CANCELLED
+    FULFILLED --> [*]
+    EXPIRED --> [*]
+    CANCELLED --> [*]
+```
 
-### Slot claim without transactions
-When 50 donors reply to a request that needs 2 units, exactly 2 must win. Multi-document transactions need a replica set and add retry logic; Atlas M0 is fine with single-document atomics, so:
+Requests start as `OPEN`; the internal `DRAFT`, `VERIFYING` and `REJECTED` states are left out of the diagram. Allowed transitions are enforced in one place ([`requestStates.ts`](server/src/constants/requestStates.ts), [`transition.ts`](server/src/services/stateMachine/transition.ts)). Any other move is rejected.
 
-1. Claim the `(request, donor)` pair in `Acceptance` with an upsert, so one donor can't count twice.
-2. Increment the counter only if there is room:
+## Engineering decisions
+
+<details open>
+<summary><b>Exactly N donors, without transactions</b></summary>
+
+<br>
+
+When 50 donors reply to a request that needs 2 units, exactly 2 must win. Multi-document transactions need a replica set and retry logic. Single-document atomic updates are enough here:
+
+1. Upsert the `(request, donor)` pair in `Acceptance`, so one donor can't be counted twice.
+2. Increment the counter only while there is room:
+
    ```ts
    RequestModel.findOneAndUpdate(
      { _id, unitsConfirmed: { $lt: unitsNeeded }, state: { $in: ['OPEN', 'MATCHING', 'PARTIALLY_FULFILLED'] } },
@@ -70,45 +158,111 @@ When 50 donors reply to a request that needs 2 units, exactly 2 must win. Multi-
      { new: true }
    );
    ```
-3. A non-null result means the donor is `ACCEPTED`; null means `WAITLISTED`.
+3. A document back means the donor is `ACCEPTED`. `null` means `WAITLISTED`.
 
-Code: [`acceptService.ts`](server/src/services/acceptance/acceptService.ts).
+Code: [`acceptService.ts`](server/src/services/acceptance/acceptService.ts) · Test: [`acceptContention.test.ts`](server/tests/concurrency/acceptContention.test.ts)
+</details>
 
-### Who may accept
-`POST /requests/:id/accept` needs either a signed respond token from the alert (JWT, 24 h, bound to one request and donor) or a logged-in donor, and that donor must actually have been notified for that request. Without one of these it returns 401/403. The demo's simulated accept is restricted to the demo request's owner and goes through the same accept code as a real one.
+<details>
+<summary><b>A scheduler that survives sleep, without Redis</b></summary>
 
-### Login and its limits
-Login is a six-digit code sent by email: HMAC-SHA256 stored in a TTL collection, constant-time compare, deleted on first use, 30 s resend cooldown, lockout after 5 wrong attempts, per-phone and per-IP hourly caps. Refresh tokens rotate, and reuse of an old one revokes the whole family.
+<br>
 
-**Phone numbers are not verified.** Free tiers have no SMS, so the email address is the verified identity and the phone is a contact number. Existing accounts get codes at the email on file; new numbers must supply an email. This is fine for a portfolio project and not enough for real clinical use.
+BullMQ-style queues need Redis, and free Redis tiers either lose their data when they restart or run out of commands to idle polling. A plain `setTimeout` is gone the moment a free instance sleeps.
 
-### Audit log
-Every state change appends an `AuditEvent` containing the hash of the previous event, so edits to history are detectable. Production and each demo run are separate chains. The `/live-data` page shows the latest links.
+So the schedule lives on the request document (`currentWave`, `nextWaveAt`, expiry). In-process timers are only a fast path. A `node-cron` sweep claims due waves with a conditional `findOneAndUpdate`, so two processes can never send the same wave. On boot, `reconcileActiveRequests()` expires overdue requests and schedules only the next pending wave.
 
-### Matching
-`$geoNear` on a `2dsphere` index, filtered by blood-group compatibility and donation-interval eligibility, then ranked on proximity (40%), past response rate (25%), exact blood-group match (15%), recent activity (10%) and how recently the donor was alerted (10%). Details in [`ranking.ts`](server/src/services/matching/ranking.ts) and [`candidateQuery.ts`](server/src/services/matching/candidateQuery.ts).
+Code: [`waveService.ts`](server/src/services/waveService.ts), [`scheduler.ts`](server/src/scheduler.ts) · Test: [`restartReconciliation.test.ts`](server/tests/integration/restartReconciliation.test.ts)
+</details>
 
-## Delivery: what is real and what is not
+<details>
+<summary><b>Matching and ranking</b></summary>
 
-| Piece | Status |
+<br>
+
+`$geoNear` on a `2dsphere` index, filtered by blood-group compatibility and the gap since a donor last gave blood (90 days for men, 120 for women). Candidates are ranked on:
+
+| Signal | Weight |
 | --- | --- |
-| Login codes, donor alerts, requester updates | **Real email** via Brevo or Resend when `EMAIL_PROVIDER` is set |
-| WhatsApp / SMS | **Not used.** Real donors are alerted by email. Alerts to simulated (seeded and demo) donors go to a mock provider and are never sent |
-| Donors and requests in the hosted demo | **Simulated.** Generated per scenario and clearly labelled |
-| Hospital lookup | **Real** OpenStreetMap data (cached 10 min); falls back to a manual entry when the service is down |
-| Database, scheduler, accept logic, audit chain | **Real**, the same code paths the demo uses |
+| Proximity | 40% |
+| Past response rate | 25% |
+| Exact blood-group match | 15% |
+| Recent activity | 10% |
+| How recently they were last alerted (to avoid alert fatigue) | 10% |
 
-Production boot refuses `OTP_PROVIDER=console` and any secret shorter than 32 characters. Seeded donors can never be sent real messages in production.
+The requester can limit the search to the identical group when a doctor asks for it.
+
+Code: [`candidateQuery.ts`](server/src/services/matching/candidateQuery.ts), [`ranking.ts`](server/src/services/matching/ranking.ts)
+</details>
+
+<details>
+<summary><b>Authentication and abuse limits</b></summary>
+
+<br>
+
+- Sign-in is a six-digit email code. It is stored as an HMAC-SHA256 hash in a TTL collection, compared in constant time, deleted on first use, limited to one resend every 30 s, and locked after 5 wrong attempts. There are hourly caps per phone and per IP.
+- Refresh tokens rotate. Reusing an old one revokes the whole token family.
+- Accepting a request needs either the signed link from the alert (JWT, 24 h, tied to one request and one donor) or a signed-in donor who was actually alerted for that request.
+- One account per person. A phone number or email that already belongs to a member is sent to sign in instead.
+- In production, the server refuses to start with console OTP or with any secret shorter than 32 characters.
+</details>
+
+<details>
+<summary><b>Tamper-evident audit log</b></summary>
+
+<br>
+
+Every change of state adds an `AuditEvent` that stores the hash of the event before it. Changing any past row breaks every hash after it. Production and each demo run keep separate chains, and the `/live-data` page shows the most recent links.
+
+Code: [`services/audit`](server/src/services/audit) · Test: [`hashChain.test.ts`](server/tests/unit/hashChain.test.ts)
+</details>
 
 ## Measured results
 
-Measured on Docker `mongo:7.0`; method and raw output in [`docs/benchmarks.md`](docs/benchmarks.md). Re-run with `npm run benchmark`.
+Measured on Docker `mongo:7.0`. Method and raw output are in [`docs/benchmarks.md`](docs/benchmarks.md); re-run with `npm run benchmark`.
 
-**50-way contention** ([`acceptContention.test.ts`](server/tests/concurrency/acceptContention.test.ts)): 50 simultaneous accepts for 2 units gave `confirmed=2, waitlisted=48, overAllocation=0` in 37 ms.
+| Benchmark | Result |
+| --- | --- |
+| 50 concurrent accepts for 2 units | `confirmed=2, waitlisted=48, overAllocation=0` in 37 ms |
+| 100k donors, 5 km wave | p50 51.5 ms · p95 57.1 ms |
+| 100k donors, 15 km wave | p50 177.5 ms · p95 191.2 ms |
+| 100k donors, all waves (100 runs) | p50 202.7 ms · p95 312.0 ms |
+| Query plan | `GEO_NEAR_2DSPHERE` on `location_2dsphere` |
 
-**100,000-donor matching** (`$geoNear` + eligibility + user `$lookup`, 100 timed runs): p50 203 ms, p95 312 ms overall; the 5 km wave has p95 57 ms. `explain` confirms `GEO_NEAR_2DSPHERE` on `location_2dsphere`.
+## Tech stack
 
-## Run it locally
+| Layer | Choices |
+| --- | --- |
+| Client | React 19, TypeScript, Vite, Tailwind CSS, React Router 7, Leaflet, Vitest |
+| API | Node 20, Express, TypeScript, Zod, Mongoose, node-cron, Server-Sent Events, JWT |
+| Data | MongoDB Atlas (`2dsphere` geo index, TTL collections) |
+| Email | Brevo (Resend also supported) |
+| Infrastructure | Vercel (client), Render (API), GitHub Actions (CI and a keep-alive ping), Docker Compose and Caddy for a single-VPS setup |
+
+## Project structure
+
+```text
+rakt-setu/
+├── client/                 React app
+│   └── src/
+│       ├── pages/          home, request, live dashboard, donor sign-up, demo, live data
+│       ├── components/     blood drop canvas, demo story, OTP, footer, form controls
+│       ├── tour/           guided site tour (steps, spotlight, runtime)
+│       └── services/api.ts typed API client
+├── server/                 Express API and scheduler
+│   ├── src/
+│   │   ├── services/       matching, waves, acceptance, audit, otp, email, sse, demo
+│   │   ├── models/         Mongoose schemas
+│   │   ├── routes/         REST routes
+│   │   └── scheduler.ts    standalone worker entry point
+│   └── tests/              unit, integration, concurrency
+├── docs/                   benchmarks, deployment guide, images
+└── docker-compose.yml      MongoDB, API, worker and client
+```
+
+## Run locally
+
+With Docker:
 
 ```bash
 cp .env.example .env
@@ -117,9 +271,9 @@ cp client/.env.example client/.env
 docker compose up -d
 ```
 
-This starts MongoDB 7 (27017), the API (5001), a separate scheduler worker, and the client on Nginx (3000). With the default `OTP_PROVIDER=console` and `EMAIL_PROVIDER=console`, login codes and emails are printed to the API log.
+This starts MongoDB 7 (port 27017), the API (5001), a separate scheduler worker, and the client on Nginx (3000). With the default `OTP_PROVIDER=console` and `EMAIL_PROVIDER=console`, sign-in codes and emails are printed to the API log.
 
-Without Docker (MongoDB running locally, Node 20+):
+Without Docker (Node 20+ and a local MongoDB):
 
 ```bash
 cd server && npm install && npm run dev      # API + in-process scheduler
@@ -127,42 +281,37 @@ cd client && npm install && npm run dev      # Vite on :5173
 cd server && npm run seed 5000               # optional: 5,000 synthetic donors
 ```
 
-Tests (the integration and concurrency suites need MongoDB):
+Tests:
 
 ```bash
-cd server && npm test
-cd server && npm run test:concurrency
+cd server && npm test                 # unit + integration (needs MongoDB)
+cd server && npm run test:concurrency # 50-way accept contention
 cd client && npm test
 ```
 
-CI ([`ci.yml`](.github/workflows/ci.yml)) typechecks and builds both packages, runs the server suite against `mongo:7.0`, runs the contention test as its own job, audits client dependencies, and scans for committed secrets.
+## Deployment
 
-## Deploy
+The free-tier setup is MongoDB Atlas M0, a Render web service for `server/`, and Vercel for `client/`. Step-by-step instructions, the email setup and a smoke-test checklist are in [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md). The full list of environment variables is in [`server/.env.example`](server/.env.example).
 
-Free-tier path: MongoDB Atlas M0, Render web service for `server/` (`RUN_WORKER_IN_API=true`, `COOKIE_SAME_SITE=none`), Vercel for `client/`. Step-by-step instructions, the email setup and a smoke-test checklist are in [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md). A single-VPS setup is in [`docker-compose.prod.yml`](docker-compose.prod.yml) with a [`Caddyfile`](Caddyfile).
+The API runs on a free Render instance that sleeps after 15 idle minutes, so the first request can take 30 to 60 seconds. The site shows a wake-up screen while it starts, and [`keepalive.yml`](.github/workflows/keepalive.yml) pings `/health` every 10 minutes.
 
-### Configuration
+## What is real and what is simulated
 
-The full list is in [`server/.env.example`](server/.env.example) and [`server/src/config/env.ts`](server/src/config/env.ts). The ones that matter most:
-
-| Variable | Notes |
+| Piece | Status |
 | --- | --- |
-| `MONGODB_URI` | Atlas or local |
-| `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `OTP_HMAC_SECRET` | ≥ 32 chars in production (`openssl rand -hex 32`) |
-| `CORS_ORIGIN`, `APP_BASE_URL` | Frontend origin; `APP_BASE_URL` is used in links inside emails |
-| `OTP_PROVIDER` | `email` for real codes, `demo` for on-screen codes (needs `DEMO_ENABLED=true`), `console` for dev only |
-| `EMAIL_PROVIDER`, `EMAIL_FROM`, `BREVO_API_KEY` / `RESEND_API_KEY` | Required when `OTP_PROVIDER=email` |
-| `DEMO_ENABLED` | Turns on `/api/v1/demo/*` |
-| `RUN_WORKER_IN_API` | `true` on Render; `false` when running `dist/scheduler.js` separately |
-| `VITE_API_URL` | Client build variable pointing at the API |
+| Database, matching, scheduler, accept logic, audit chain | **Real.** The demo goes through the same code. |
+| Sign-in codes, donor alerts, requester updates | **Real email** through Brevo |
+| Hospital lookup | **Real** OpenStreetMap data, with manual entry as a fallback |
+| Donors in the hosted demo | **Simulated**, labelled in the app, never contacted, deleted after 24 hours |
+| SMS and WhatsApp | Not used. Donors are alerted by email only. |
 
 ## Limitations
 
-- The hosted site has no real donors. Everything beyond the email channel is simulated, and the demo says so.
-- Phone numbers are unverified contact details (see above).
-- Eligibility checks use self-declared answers (90/120-day intervals, age 18-65, ≥ 45 kg). This is not a medical service; staff at a blood bank decide final eligibility.
-- Using it with real patients and donors would additionally need privacy-law review (India's DPDP Act), consent copy, and a verified SMS/WhatsApp channel.
+- The hosted site has no real donor base. The demo uses generated donors and says so on every screen.
+- Phone numbers are unverified contact details, because free tiers have no SMS. The email address is the verified identity.
+- Eligibility is self-declared (age 18 to 65, at least 45 kg, 90 or 120 days since the last donation). This is not a medical service. A blood bank or doctor makes the final decision.
+- Real clinical use would also need a privacy review under India's DPDP Act, consent wording, and a verified SMS or WhatsApp channel.
 
 ## Credits
 
-The idea comes from the Rakt Khoj pitch concept; this is an independent implementation.
+Inspired by the Rakt Khoj pitch concept; this is an independent implementation. Built by [Sai Pranav](https://github.com/saipranav-2805).
