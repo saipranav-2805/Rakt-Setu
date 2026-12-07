@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Routes, Route, Link, useLocation, useNavigate } from 'react-router-dom';
+import { Routes, Route, Link, useLocation } from 'react-router-dom';
 import LiveDataPage from './pages/LiveDataPage';
 import HomePage from './pages/HomePage';
 import CreateRequestPage from './pages/CreateRequestPage';
@@ -10,6 +10,9 @@ import LoginPage from './pages/LoginPage';
 import DemoTourPage from './pages/DemoTourPage';
 import DisclaimerPage from './pages/DisclaimerPage';
 import ServerWakeOverlay from './components/ServerWakeOverlay';
+import SiteFooter from './components/SiteFooter';
+import { useLaunchDemo } from './hooks/useLaunchDemo';
+import { useHomeSnap } from './hooks/useHomeSnap';
 import {
   AUTH_CHANGED_EVENT,
   AuthUser,
@@ -21,7 +24,7 @@ import {
   restoreSession,
   subscribeWakeState,
 } from './services/api';
-import { Heart, Users, Droplets, LogIn, UserCheck, Compass, CircleHelp } from 'lucide-react';
+import { Users, Droplets, LogIn, UserCheck, Compass, Play } from 'lucide-react';
 import { TourProvider, useSiteTour } from './tour/TourContext';
 
 function ScrollToTop() {
@@ -32,7 +35,7 @@ function ScrollToTop() {
   return null;
 }
 
-function Header() {
+function Header({ demoEnabled }: { demoEnabled: boolean }) {
   const headerRef = useRef<HTMLElement | null>(null);
   // Publish the header's real height so full-screen sections can size themselves to what's left.
   useEffect(() => {
@@ -44,10 +47,9 @@ function Header() {
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const location = useLocation();
-  const navigate = useNavigate();
-  const { restart } = useSiteTour();
-  const isHome = location.pathname === '/';
+  const { restart, active: tourActive } = useSiteTour();
+  const { pathname } = useLocation();
+  useHomeSnap(pathname === '/', tourActive);
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(() =>
     getStoredToken() ? getStoredUser() : null
   );
@@ -64,20 +66,12 @@ function Header() {
     };
   }, []);
 
-  const handleHowItWorks = () => {
-    const scrollTarget = () => {
-      const el = document.getElementById('how-it-works');
-      if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }
-    };
-    if (isHome) {
-      scrollTarget();
-    } else {
-      navigate('/');
-      window.setTimeout(scrollTarget, 120);
-    }
-  };
+  const { launch: launchDemo, launching: launchingDemo, error: demoError, clearError } = useLaunchDemo();
+  useEffect(() => {
+    if (!demoError) return;
+    const t = window.setTimeout(clearError, 6000);
+    return () => window.clearTimeout(t);
+  }, [demoError, clearError]);
 
   return (
     <header ref={headerRef} className="bg-night border-b border-night-line text-white sticky top-0 z-50">
@@ -103,14 +97,23 @@ function Header() {
 
           {/* Nav: mobile shows ONLY Tour & Sign in (44px); desktop shows full nav */}
           <nav aria-label="Primary navigation" className="flex items-center gap-1 md:gap-1.5 flex-shrink-0">
-            <button
-              type="button"
-              onClick={handleHowItWorks}
-              className="hidden md:inline-flex items-center gap-1.5 min-h-[44px] px-3 py-2 rounded-lg text-base font-medium text-white/95 hover:text-white hover:bg-white/10 whitespace-nowrap focus-visible:outline-white"
-            >
-              <CircleHelp className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
-              <span>How it works</span>
-            </button>
+{demoEnabled && (
+              <button
+                type="button"
+                onClick={() => void launchDemo()}
+                disabled={launchingDemo}
+                aria-label="Take a demo"
+                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-2.5 md:px-3 py-2 rounded-lg text-sm md:text-base font-medium text-white hover:bg-white/10 disabled:opacity-70 whitespace-nowrap focus-visible:outline-white"
+              >
+                {launchingDemo ? (
+                  <span aria-hidden="true" className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin flex-shrink-0" />
+                ) : (
+                  <Play className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
+                )}
+                <span className="hidden min-[400px]:inline md:hidden">Demo</span>
+                <span className="hidden md:inline">{launchingDemo ? 'Starting demo…' : 'Take a demo'}</span>
+              </button>
+            )}
 
             <button
               type="button"
@@ -119,7 +122,7 @@ function Header() {
               className="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-2.5 md:px-3 py-2 rounded-lg text-sm md:text-base font-medium text-white hover:bg-white/10 whitespace-nowrap focus-visible:outline-white"
             >
               <Compass className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
-              <span className="md:hidden">Tour</span>
+              <span className="hidden min-[400px]:inline md:hidden">Tour</span>
               <span className="hidden md:inline">Take a tour</span>
             </button>
 
@@ -151,85 +154,12 @@ function Header() {
           </nav>
         </div>
       </div>
+      {demoError && (
+        <div role="alert" className="absolute right-4 top-full mt-2 max-w-[340px] rounded-xl bg-night-2 border border-haem/60 px-4 py-3 text-sm text-blush shadow-[0_20px_40px_-20px_rgba(0,0,0,0.9)]">
+          {demoError}
+        </div>
+      )}
     </header>
-  );
-}
-
-function Footer({ extraBottomPadding }: { extraBottomPadding: boolean }) {
-  const { restart } = useSiteTour();
-  return (
-    <footer
-      className={`bg-night border-t border-night-line ${
-        extraBottomPadding ? 'pb-[calc(112px+env(safe-area-inset-bottom))] md:pb-0' : ''
-      }`}
-    >
-      <div className="max-w-[1160px] mx-auto px-4 py-8 sm:px-6">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 mb-6">
-          <div>
-            <div className="flex items-center space-x-2 mb-2">
-              <Droplets className="w-4 h-4 text-rose-400" aria-hidden="true" />
-              <span className="font-bold text-white text-base">RaktSetu</span>
-            </div>
-            <p className="text-sm text-slate-200 leading-relaxed">
-              Inspired by the Rakt Khoj pitch. Independent implementation. Demo data is synthetic. Not a medical service; final eligibility is decided by a blood bank or doctor.
-            </p>
-          </div>
-          <div>
-            <h4 className="text-xs font-bold text-slate-200 uppercase tracking-wider mb-2">Compliance &amp; Links</h4>
-            <ul className="text-sm text-slate-200 space-y-1">
-              <li>Delete-my-data supported (DPDP Act 2023 principles)</li>
-              <li>NBTC Voluntary Donation Guidelines</li>
-              <li>Donor cooldown: 90-day (M) / 120-day (F)</li>
-              <li>
-                <Link
-                  to="/disclaimer"
-                  className="inline-flex items-center min-h-[44px] text-rose-200 hover:text-white underline underline-offset-2 font-semibold focus-visible:outline-white"
-                >
-                  Medical &amp; Legal Disclaimer
-                </Link>
-              </li>
-              <li className="flex flex-wrap items-center gap-4">
-                <button
-                  type="button"
-                  onClick={(e) => restart(e.currentTarget)}
-                  className="inline-flex items-center min-h-[44px] text-rose-200 hover:text-white underline underline-offset-2 font-semibold focus-visible:outline-white"
-                >
-                  Take a tour
-                </button>
-                <Link
-                  to="/live-data"
-                  className="inline-flex items-center min-h-[44px] text-slate-300 hover:text-white underline underline-offset-2 text-xs font-medium focus-visible:outline-white"
-                >
-                  Live data
-                </Link>
-              </li>
-            </ul>
-          </div>
-          <div>
-            <h4 className="text-xs font-bold text-slate-200 uppercase tracking-wider mb-2">Architecture</h4>
-            <ul className="text-sm text-slate-200 space-y-1.5">
-              <li>MongoDB 2dsphere ($geoNear) · Atomic Updates</li>
-              <li>In-Process Wave Scheduler &amp; Boot Reconciliation</li>
-              <li>HMAC-SHA256 OTP · TTL Rate Limiting</li>
-              <li>Hash-Chained Audit Log · Server-Sent Events</li>
-            </ul>
-          </div>
-        </div>
-        <div className="border-t border-slate-800 pt-4 text-center">
-          <p className="text-sm text-slate-200 leading-relaxed max-w-2xl mx-auto">
-            <strong className="text-white">Medical Disclaimer:</strong> RaktSetu is a voluntary coordination platform.
-            We do not provide medical screening, diagnosis, or sell blood. Selling blood is illegal under Indian law.{' '}
-            <Link
-              to="/disclaimer"
-              className="text-rose-200 hover:text-white underline underline-offset-2 font-semibold focus-visible:outline-white"
-            >
-              Read Medical &amp; Legal Disclaimer
-            </Link>
-            .
-          </p>
-        </div>
-      </div>
-    </footer>
   );
 }
 
@@ -284,7 +214,7 @@ export default function App() {
       <div className="flex flex-col min-h-screen w-full overflow-x-hidden bg-night text-blush">
         <ServerWakeOverlay onAwake={handleServerAwake} />
         <ScrollToTop />
-        <Header />
+        <Header demoEnabled={publicConfig?.demoEnabled !== false} />
 
         <main className="flex-1 max-w-[1160px] w-full mx-auto px-4 pt-4 pb-12 sm:px-6 sm:pt-8 sm:pb-16 min-w-0">
           <div key={pathname} className="page-enter">
@@ -302,7 +232,7 @@ export default function App() {
           </div>
         </main>
 
-        <Footer extraBottomPadding={pathname === '/'} />
+        <SiteFooter extraBottomPadding={pathname === '/'} demoEnabled={publicConfig?.demoEnabled !== false} />
       </div>
     </TourProvider>
   );
