@@ -14,7 +14,7 @@ import { OVER_NOTIFICATION_MULTIPLIER } from '../config/ranking.js';
 import { env } from '../config/env.js';
 import { sseManager } from './sse/sseManager.js';
 import { appendAuditEvent } from './audit/hashChain.js';
-import { getMockNotificationProvider, sendAlertToDonor } from './notifications/index.js';
+import { getMockNotificationProvider } from './notifications/index.js';
 import {
   DemoNotifiedDonorEntry,
   DemoRankedCandidateSnapshot,
@@ -364,7 +364,7 @@ export async function triggerWave(requestId: string, waveNumber: number): Promis
             requestId: request._id,
             donorId: candidateMatch.donor._id,
             wave: waveNumber,
-            channel: 'whatsapp',
+            channel: 'email',
             status: 'QUEUED',
             ...(request.isDemo
               ? {
@@ -381,65 +381,54 @@ export async function triggerWave(requestId: string, waveNumber: number): Promis
           const donorUser: any = populatedDonor?.userId;
           const donorPhone = donorUser?.phone;
 
-          if (donorPhone) {
-            const alertPayload = {
-              toPhone: donorPhone,
+          const alertPayload = {
+            toPhone: donorPhone ?? '',
+            donorName: donorUser?.name,
+            bloodGroup: request.patient.bloodGroup,
+            hospitalName: request.hospital.name,
+            distanceKm: candidateMatch.distanceKm,
+            requestCode: request.code,
+            requestLink: `${appBaseUrl}/respond/${request.code}?t=${signRespondToken({ requestId: request._id.toString(), donorId: candidateMatch.donor._id.toString() })}`,
+            urgency: request.urgency
+          };
+
+          // Alerts go out by email only. Demo and seeded (synthetic) donors are never contacted:
+          // their alert is simulated by the mock provider and recorded like a real one.
+          const simulated = request.isDemo === true || targetDonor.isSeeded === true;
+          const donorEmail = (donorUser as { email?: string } | undefined)?.email;
+
+          if (simulated) {
+            const result = await getMockNotificationProvider().sendBloodRequestAlert(alertPayload);
+            notif.status = result.success ? 'SENT' : 'FAILED';
+            if (result.success) {
+              notif.sentAt = new Date();
+              if (result.providerMessageId) notif.providerMessageId = result.providerMessageId;
+            }
+          } else if (donorEmail) {
+            const emailResult = await emailDonorAlert({
+              to: donorEmail,
               donorName: donorUser?.name,
               bloodGroup: request.patient.bloodGroup,
               hospitalName: request.hospital.name,
               distanceKm: candidateMatch.distanceKm,
               requestCode: request.code,
-              requestLink: `${appBaseUrl}/respond/${request.code}?t=${signRespondToken({ requestId: request._id.toString(), donorId: candidateMatch.donor._id.toString() })}`,
+              requestLink: alertPayload.requestLink,
               urgency: request.urgency
-            };
-
-            const result =
-              request.isDemo === true
-                ? await getMockNotificationProvider().sendBloodRequestAlert(alertPayload)
-                : await sendAlertToDonor(targetDonor, alertPayload);
-
-            // Real (non-demo, non-seeded) donors who gave an email also get the alert by email,
-            // which is the one channel that works for real on a zero-cost deployment.
-            const donorEmail = (donorUser as { email?: string } | undefined)?.email;
-            const emailResult =
-              request.isDemo !== true && targetDonor.isSeeded !== true && donorEmail
-                ? await emailDonorAlert({
-                    to: donorEmail,
-                    donorName: donorUser?.name,
-                    bloodGroup: request.patient.bloodGroup,
-                    hospitalName: request.hospital.name,
-                    distanceKm: candidateMatch.distanceKm,
-                    requestCode: request.code,
-                    requestLink: alertPayload.requestLink,
-                    urgency: request.urgency
-                  })
-                : null;
-
+            });
             if (emailResult?.success) {
               notif.status = 'SENT';
-              notif.channel = 'email';
               notif.sentAt = new Date();
-              if (emailResult.providerMessageId) {
-                notif.providerMessageId = emailResult.providerMessageId;
-              }
-            } else if (result.success) {
-              notif.status = 'SENT';
-              notif.sentAt = new Date();
-              if (result.providerMessageId) {
-                notif.providerMessageId = result.providerMessageId;
-              }
+              if (emailResult.providerMessageId) notif.providerMessageId = emailResult.providerMessageId;
             } else {
               notif.status = 'FAILED';
-              const routed = 'routedProvider' in result ? result.routedProvider : result.provider;
-              console.warn(
-                `[WaveService] Notification skipped/failed for donor ${donorScore.donorId} (${routed}): ${result.error}`
-              );
+              console.warn(`[WaveService] Email alert failed for donor ${donorScore.donorId}`);
             }
-            await notif.save();
           } else {
+            // Without an email there is no way to reach the donor. They still see the request
+            // under "Requests near you" when they sign in.
             notif.status = 'FAILED';
-            await notif.save();
           }
+          await notif.save();
 
           if (request.isDemo === true && donorUser?._id) {
             notifiedDemoDonors.push({

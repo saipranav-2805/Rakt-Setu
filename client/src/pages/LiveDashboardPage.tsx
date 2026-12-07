@@ -114,17 +114,9 @@ function DonorCard({ acc }: { acc: any }) {
             className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 px-3 rounded-xl text-xs flex items-center justify-center space-x-1.5 transition-colors whitespace-nowrap"
           >
             <Phone className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Call Donor</span>
+            <span>Call donor</span>
           </a>
-          <a
-            href={`https://wa.me/${acc.phone.replace(/\D/g, '')}`}
-            target="_blank"
-            rel="noreferrer"
-            className="flex-1 bg-[#25D366] hover:bg-[#1db954] text-white font-bold py-2 px-3 rounded-xl text-xs flex items-center justify-center space-x-1.5 transition-colors whitespace-nowrap"
-          >
-            <MessageSquare className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>WhatsApp</span>
-          </a>
+
         </div>
       ) : (
         <p className="text-[11px] text-blush-muted italic bg-night-2/80 px-3 py-2 rounded-lg border border-night-line">

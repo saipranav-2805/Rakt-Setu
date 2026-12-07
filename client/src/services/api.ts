@@ -413,9 +413,27 @@ export const requestsAPI = {
   close: (id: string, reason: string) => api.post(`/requests/${id}/close`, { reason })
 };
 
+export interface DonorAlert {
+  requestId: string;
+  code: string;
+  bloodGroup: string;
+  unitsNeeded: number;
+  unitsConfirmed: number;
+  urgency?: string;
+  state: string;
+  open: boolean;
+  hospitalName?: string;
+  hospitalAddress?: string;
+  distanceKm: number | null;
+  alertedAt: string;
+  myResponse: 'ACCEPTED' | 'WAITLISTED' | 'DECLINED' | 'CANCELLED' | null;
+}
+
 export const donorsAPI = {
   register: (donorData: any) => api.post('/donors', donorData),
-  updateProfile: (profileData: any) => api.patch('/donors/me', profileData)
+  updateProfile: (profileData: any) => api.patch('/donors/me', profileData),
+  myAlerts: () => api.get<{ success: boolean; isDonor: boolean; alerts: DonorAlert[] }>('/donors/me/alerts'),
+  declineAlert: (requestId: string) => api.post(`/donors/me/alerts/${requestId}/decline`)
 };
 
 export interface DemoSessionResponse {

@@ -147,7 +147,7 @@ export default function DisclaimerPage() {
           <p className="text-xs sm:text-sm text-blush-muted leading-relaxed">
             RaktSetu is an independent implementation inspired by the <strong>Rakt Khoj</strong> pitch. All seeded
             donors and interactive guided demo tours use <strong>synthetic data</strong> and simulated notifications
-            isolated from real user accounts and production WhatsApp messages.
+            kept apart from real accounts. Simulated donors are never contacted. Real donors are alerted by email only.
           </p>
           <p className="text-xs text-blush-muted leading-relaxed">
             Public homepage metrics separately report seeded demo donors versus registered real donors and only show

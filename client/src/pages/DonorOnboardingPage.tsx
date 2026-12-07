@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useNavigate } from 'react-router-dom';
 import { AlertTriangle, ChevronLeft, ChevronRight, Heart, LocateFixed, MapPin } from 'lucide-react';
 import OtpVerification from '../components/OtpVerification';
@@ -81,6 +82,16 @@ export default function DonorOnboardingPage({ publicConfig }: DonorOnboardingPag
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState('');
 
+  // Someone already signed in may already be a donor: send them to their account instead of a second sign-up.
+  const [alreadyDonor, setAlreadyDonor] = useState(false);
+  useEffect(() => {
+    if (!getStoredToken()) return;
+    donorsAPI
+      .myAlerts()
+      .then((res) => setAlreadyDonor(Boolean(res.data.isDonor)))
+      .catch(() => undefined);
+  }, []);
+
   const locationCoords = location.status === 'gps' || location.status === 'city' ? location.coords : null;
 
   const askForLocation = () => {
@@ -159,6 +170,25 @@ export default function DonorOnboardingPage({ publicConfig }: DonorOnboardingPag
     }
   };
 
+  if (alreadyDonor && !success) {
+    return (
+      <div className="max-w-lg mx-auto">
+        <div className="paper p-8 sm:p-10 text-center step-enter">
+          <div className="w-16 h-16 mx-auto rounded-full bg-[#FF3B4E] flex items-center justify-center chip-pop-once">
+            <Heart className="w-8 h-8 text-[#2A0A12]" aria-hidden="true" />
+          </div>
+          <h1 className="mt-5 font-display font-semibold text-3xl">You’re already a donor</h1>
+          <p className="mt-3 text-[#4A1E28] leading-relaxed">
+            Your details are saved. Requests near you are on your account page.
+          </p>
+          <Link to="/login" className="btn btn-primary w-full mt-7">
+            Go to my account
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
   if (success) {
     return (
       <div className="max-w-lg mx-auto">
@@ -171,8 +201,8 @@ export default function DonorOnboardingPage({ publicConfig }: DonorOnboardingPag
             When a hospital within {maxTravelKm} km needs {bloodGroup} or a compatible group, we’ll email you a link to accept
             or decline. Your number is shared only if you accept.
           </p>
-          <button type="button" onClick={() => navigate('/')} className="btn btn-primary w-full mt-7">
-            Back to home
+          <button type="button" onClick={() => navigate('/login')} className="btn btn-primary w-full mt-7">
+            Go to my account
           </button>
         </div>
       </div>

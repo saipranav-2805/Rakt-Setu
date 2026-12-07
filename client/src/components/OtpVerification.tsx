@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -42,6 +43,7 @@ export interface OtpVerificationProps {
 }
 
 type ErrorKind =
+  | 'member'
   | 'cooldown'
   | 'rate_limit'
   | 'locked'
@@ -169,6 +171,13 @@ export default function OtpVerification({
 
   const applyApiError = (err: ApiError) => {
     const codeStr = err.code;
+    if (codeStr === 'ALREADY_REGISTERED' || codeStr === 'EMAIL_IN_USE') {
+      setAlert({
+        kind: 'member',
+        message: err.message || 'You’re already a member. Sign in instead.',
+      });
+      return;
+    }
     if (codeStr === 'OTP_LOCKED') {
       if (typeof err.retryAfterSeconds === 'number' && err.retryAfterSeconds > 0) {
         setLockSeconds(err.retryAfterSeconds);
@@ -635,6 +644,11 @@ export default function OtpVerification({
             )}
             {alert.kind === 'cooldown' && cooldown > 0 && (
               <div className="font-semibold">You can ask for a new code in {cooldown}s.</div>
+            )}
+            {alert.kind === 'member' && (
+              <Link to="/login" className="inline-flex items-center gap-1 font-semibold underline underline-offset-2">
+                Sign in instead
+              </Link>
             )}
             {alert.kind === 'expired' && (
               <button

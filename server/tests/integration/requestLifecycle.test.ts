@@ -500,4 +500,48 @@ describe('API Integration: End-to-End Request Lifecycle & Business Rules', () =>
       await RequestModel.findByIdAndDelete(cancelRequestId);
     });
   });
+
+  describe('7. Members and alerts', () => {
+    it('refuses a second donor sign-up with the same number and points to sign in (409)', async () => {
+      const res = await request(app)
+        .post('/api/v1/auth/otp/send')
+        .set('X-Forwarded-For', TEST_IP)
+        .send({ phone: donorPhone, purpose: 'register' });
+      expect(res.status).toBe(409);
+      expect(res.body.code).toBe('ALREADY_REGISTERED');
+      expect(res.body.error).toMatch(/sign in/i);
+    });
+
+    it('lists the requests a donor was alerted to, newest first', async () => {
+      const res = await request(app).get('/api/v1/donors/me/alerts').set('Authorization', `Bearer ${donorToken}`);
+      expect(res.status).toBe(200);
+      expect(res.body.isDonor).toBe(true);
+      const alert = res.body.alerts.find((a: any) => a.code === createdRequestCode);
+      expect(alert).toBeDefined();
+      expect(alert.bloodGroup).toBeDefined();
+      expect(alert.myResponse).toBe('ACCEPTED');
+    });
+
+    it('a requester without a donor profile gets an empty list', async () => {
+      const res = await request(app).get('/api/v1/donors/me/alerts').set('Authorization', `Bearer ${requesterToken}`);
+      expect(res.status).toBe(200);
+      expect(res.body.isDonor).toBe(false);
+      expect(res.body.alerts).toEqual([]);
+    });
+
+    it('records "not this time" only for requests the donor was alerted to', async () => {
+      const ok = await request(app)
+        .post(`/api/v1/donors/me/alerts/${createdRequestId}/decline`)
+        .set('Authorization', `Bearer ${donorToken}`);
+      expect(ok.status).toBe(200);
+      const missing = await request(app)
+        .post(`/api/v1/donors/me/alerts/${new mongoose.Types.ObjectId().toString()}/decline`)
+        .set('Authorization', `Bearer ${donorToken}`);
+      expect(missing.status).toBe(404);
+      const bad = await request(app)
+        .post('/api/v1/donors/me/alerts/not-an-id/decline')
+        .set('Authorization', `Bearer ${donorToken}`);
+      expect(bad.status).toBe(400);
+    });
+  });
 });

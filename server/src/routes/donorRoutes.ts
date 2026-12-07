@@ -3,6 +3,8 @@ import {
   registerDonor,
   updateDonorProfile,
   deleteDonorData,
+  listMyAlerts,
+  declineAlert,
   registerDonorSchema,
   updateDonorSchema,
   deleteDonorSchema
@@ -15,5 +17,7 @@ const router = Router();
 router.post('/', requireAuth, validate(registerDonorSchema), registerDonor);
 router.patch('/me', requireAuth, validate(updateDonorSchema), updateDonorProfile);
 router.delete('/me', requireAuth, validate(deleteDonorSchema), deleteDonorData);
+router.get('/me/alerts', requireAuth, listMyAlerts);
+router.post('/me/alerts/:requestId/decline', requireAuth, declineAlert);
 
 export default router;
