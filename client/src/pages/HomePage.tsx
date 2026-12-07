@@ -199,26 +199,27 @@ export default function HomePage({ publicConfig }: HomePageProps) {
 
   return (
     <div className="relative left-1/2 w-screen -translate-x-1/2 -mt-4 sm:-mt-8 -mb-12 sm:-mb-16 bg-night text-blush">
-      <div className="max-w-[1160px] mx-auto px-4 sm:px-6 pb-20 sm:pb-28">
-      {/* Hero */}
-      <section data-tour="home-hero" className="relative text-blush">
+      <div className="max-w-[1160px] mx-auto px-4 sm:px-6">
+      {/* Hero: one full screen. The drop's canvas spans the whole hero behind the text, so
+          splashes have room; particles fade out before they reach any text. */}
+      <section data-tour="home-hero" className="relative text-blush min-h-[calc(100svh-var(--header-h,73px))] flex items-center">
         <div
           aria-hidden="true"
-          className="hidden lg:block absolute top-0 bottom-0 left-[calc(58.333%+16px)] right-[calc((100%-100vw)/2)]"
+          className="hidden lg:block absolute inset-y-0 left-[calc((100%-100vw)/2)] right-[calc((100%-100vw)/2)]"
         >
-          <BloodDrop className="h-full cursor-crosshair" />
+          <BloodDrop className="h-full cursor-crosshair" anchorSelector="[data-drop-anchor]" avoidSelector="[data-drop-avoid]" />
         </div>
-        <div className="py-8 sm:py-12 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-center">
-          <div className="lg:col-span-7">
-            <h1 className="font-display font-semibold text-[44px] sm:text-[60px] lg:text-[72px] leading-[0.95]">
+        <div className="relative w-full py-8 sm:py-10 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-center lg:pointer-events-none">
+          <div className="lg:col-span-7 lg:pointer-events-auto">
+            <h1 data-drop-avoid className="font-display font-semibold text-[44px] sm:text-[60px] lg:text-[72px] leading-[0.95] tracking-[-0.02em] max-w-[13ch]">
               A bridge of blood, built in minutes
             </h1>
-            <p className="mt-4 text-[17px] text-blush-muted max-w-[52ch] leading-relaxed">
+            <p data-drop-avoid className="mt-4 text-[17px] text-blush-muted max-w-[52ch] leading-relaxed">
               Pick the patient&apos;s blood group. Eligible donors within {firstWaveRadiusKm} km of the hospital are alerted first. If
               nobody accepts, the circle grows to {waves[1]?.radiusKm ?? 15}, {waves[2]?.radiusKm ?? 30} and then {maxRadiusKm} km.
             </p>
 
-            <div className="mt-6 max-w-[520px]">
+            <div data-drop-avoid className="mt-6 max-w-[520px]">
               <p id="picker-label" className="text-sm font-semibold text-blush-muted mb-2">
                 Patient&apos;s blood group
               </p>
@@ -294,6 +295,9 @@ export default function HomePage({ publicConfig }: HomePageProps) {
             </div>
           </div>
 
+          {/* Desktop: the drop is centred in this empty column. */}
+          <div data-drop-anchor aria-hidden="true" className="hidden lg:block lg:col-span-5 h-[min(560px,calc(100svh-var(--header-h,73px)-80px))]" />
+
           {/* Mobile and tablet: the drop sits below the form. */}
           <div className="lg:hidden">
             <BloodDrop className="h-[320px] sm:h-[420px] cursor-crosshair" />
@@ -301,52 +305,55 @@ export default function HomePage({ publicConfig }: HomePageProps) {
         </div>
       </section>
 
-      {/* Escalation timeline */}
-      <section id="how-it-works" className="pt-16 sm:pt-24 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-            <div className="lg:col-span-5 lg:order-2">
-              <WaveRadar />
-              <p className="mt-3 text-center text-sm text-blush-muted">
-                Simulated donors. Ring sizes are not drawn to scale.
-              </p>
-              <ul className="mt-2 flex flex-wrap justify-center gap-x-5 gap-y-1 text-sm text-blush-muted">
-                <li className="flex items-center gap-2"><span aria-hidden="true" className="w-2.5 h-2.5 rounded-full bg-[#6A3040]" />Not alerted yet</li>
-                <li className="flex items-center gap-2"><span aria-hidden="true" className="w-2.5 h-2.5 rounded-full bg-plasma" />Alerted</li>
-                <li className="flex items-center gap-2"><span aria-hidden="true" className="w-2.5 h-2.5 rounded-full bg-haem" />Accepted</li>
-              </ul>
-            </div>
-        <div className="lg:col-span-7 lg:order-1">
-          <h2 className="font-display font-semibold text-3xl sm:text-5xl leading-tight max-w-[20ch]">
+      {/* How it works: one screen. Waves read in order, down the left column then the right. */}
+      <section id="how-it-works" className="min-h-[calc(100svh-var(--header-h,73px))] py-16 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center content-center">
+        <div className="lg:col-span-7">
+          <h2 className="font-display font-semibold text-3xl sm:text-5xl leading-tight tracking-[-0.015em] max-w-[20ch]">
             If nobody answers, the circle widens on a timer
           </h2>
-          <ol className="mt-10 grid grid-cols-2 gap-y-8 border-l-2 border-night-line">
-            {waves.map(({ waveNumber, radiusKm, delayMinutes }) => (
-              <li key={waveNumber} className="relative pl-6">
-                <span aria-hidden="true" className="absolute -left-[7px] top-3 w-3 h-3 rounded-full bg-haem" />
-                <p className="font-display font-semibold text-4xl sm:text-5xl text-blush">{radiusKm} km</p>
-                <p className="mt-1 text-base text-blush-muted">
-                  {delayMinutes === 0 ? 'Alerted immediately' : `Alerted after ${delayMinutes} minutes`}
-                </p>
-              </li>
+          <div className="mt-10 grid grid-cols-2 gap-x-6">
+            {[waves.slice(0, Math.ceil(waves.length / 2)), waves.slice(Math.ceil(waves.length / 2))].map((column, col) => (
+              <ol key={col} start={col * Math.ceil(waves.length / 2) + 1} className="relative space-y-8">
+                <span aria-hidden="true" className="absolute left-[5px] top-4 bottom-12 w-[2px] rounded-full bg-night-line" />
+                {column.map(({ waveNumber, radiusKm, delayMinutes }) => (
+                  <li key={waveNumber} className="relative pl-7">
+                    <span aria-hidden="true" className="absolute left-0 top-3.5 w-3 h-3 rounded-full bg-haem ring-4 ring-night" />
+                    <p className="font-display font-semibold text-4xl sm:text-5xl text-blush tabular-nums">{radiusKm} km</p>
+                    <p className="mt-1 text-base text-blush-muted">
+                      {delayMinutes === 0 ? 'Alerted immediately' : `Alerted after ${delayMinutes} minutes`}
+                    </p>
+                  </li>
+                ))}
+              </ol>
             ))}
-          </ol>
-          <p className="mt-6 text-base text-blush-muted max-w-[60ch] leading-relaxed">
+          </div>
+          <p className="mt-8 text-base text-blush-muted max-w-[60ch] leading-relaxed">
             These timings are for critical requests. Urgent requests wait longer between waves: 0, 20, 40 and 70 minutes.
-            Each wave alerts only donors who are eligible and have not been alerted for this request already.
+            Each wave alerts only donors who are eligible and haven’t been alerted for this request already.
           </p>
+        </div>
+        <div className="lg:col-span-5">
+          <WaveRadar />
+          <p className="mt-3 text-center text-sm text-blush-muted">Simulated donors. Ring sizes are not drawn to scale.</p>
+          <ul className="mt-2 flex flex-wrap justify-center gap-x-5 gap-y-1 text-sm text-blush-muted">
+            <li className="flex items-center gap-2"><span aria-hidden="true" className="w-2.5 h-2.5 rounded-full bg-[#6A3040]" />Not alerted yet</li>
+            <li className="flex items-center gap-2"><span aria-hidden="true" className="w-2.5 h-2.5 rounded-full bg-plasma" />Alerted</li>
+            <li className="flex items-center gap-2"><span aria-hidden="true" className="w-2.5 h-2.5 rounded-full bg-haem" />Accepted</li>
+          </ul>
         </div>
       </section>
 
       {/* Demo */}
       {showDemoButton && (
-        <section className="mt-16 sm:mt-24 rounded-2xl bg-night-2 text-blush px-5 py-8 sm:px-10 sm:py-12 grid grid-cols-1 lg:grid-cols-12 gap-8">
-          <div className="lg:col-span-5">
+        <section className="min-h-[calc(100svh-var(--header-h,73px))] py-16 flex items-center">
+          <div className="w-full max-w-[760px] mx-auto rounded-[26px] bg-night-2 border border-night-line shadow-[0_40px_80px_-40px_rgba(0,0,0,0.9)] text-blush px-6 py-10 sm:px-12 sm:py-14 text-center">
             <span className="inline-block rounded bg-plasma px-1.5 py-0.5 text-[11px] font-bold tracking-wide text-night">IT IS SIMULATED</span>
-            <h2 className="mt-3 font-display font-semibold text-3xl sm:text-4xl leading-tight">Run a request without an account</h2>
-            <p className="mt-4 text-blush-muted leading-relaxed max-w-[44ch]">
-              The demo sends a simulated request through the real server: matching, waves, donors replying at the same
-              moment, and the audit log. The donors are generated, and nobody is contacted.
+            <h2 className="mt-4 font-display font-semibold text-3xl sm:text-[44px] leading-tight tracking-[-0.015em]">Run a request without an account</h2>
+            <p className="mt-4 text-[17px] text-blush-muted leading-relaxed max-w-[48ch] mx-auto">
+              Watch a request for 2 units of B+ go through the real server, one step at a time: matching, waves, donors
+              replying at the same moment, and the audit log. The donors are generated and nobody is contacted.
             </p>
-            <div className="mt-6 flex flex-wrap gap-3">
+            <div className="mt-8 flex flex-wrap justify-center gap-3">
               <button
                 type="button"
                 onClick={handleTryDemo}
@@ -379,40 +386,12 @@ export default function HomePage({ publicConfig }: HomePageProps) {
             )}
           </div>
 
-          <fieldset className="lg:col-span-7">
-            <legend className="text-sm font-semibold text-blush-muted mb-3">Scenario</legend>
-            <div className="divide-y divide-night-line border-y border-night-line">
-              {DEMO_SCENARIO_OPTIONS.map((option) => {
-                const selected = demoScenario === option.key;
-                return (
-                  <label
-                    key={option.key}
-                    className={`flex cursor-pointer gap-4 px-4 py-4 border-l-4 ${
-                      selected ? 'border-plasma bg-night' : 'border-transparent hover:bg-night/60'
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="demo-scenario"
-                      value={option.key}
-                      checked={selected}
-                      onChange={() => setDemoScenario(option.key)}
-                      className="sr-only"
-                    />
-                    <span>
-                      <span className="block text-lg font-display font-semibold"><BloodText>{option.title}</BloodText></span>
-                      <span className="block mt-0.5 text-sm text-blush-muted">{option.summary}</span>
-                    </span>
-                  </label>
-                );
-              })}
-            </div>
-          </fieldset>
         </section>
       )}
 
       {/* Numbers */}
-      <section data-tour="home-stats" className="mt-16 sm:mt-24">
+      <div className="min-h-[calc(100svh-var(--header-h,73px))] py-16 flex flex-col justify-center gap-20">
+      <section data-tour="home-stats">
         <h2 className="font-display font-semibold text-3xl sm:text-4xl">Where the system stands</h2>
         {statsLoading ? (
           <p role="status" className="mt-6 text-blush-muted">Loading numbers…</p>
@@ -451,18 +430,19 @@ export default function HomePage({ publicConfig }: HomePageProps) {
       </section>
 
       {/* Guarantees */}
-      <section className="mt-16 sm:mt-24 grid grid-cols-1 md:grid-cols-3 gap-8 md:gap-0 md:divide-x divide-night-line">
+      <section className="grid grid-cols-1 md:grid-cols-3 gap-8 md:gap-0 md:divide-x divide-night-line">
         {[
           ['Contact details stay hidden', 'A donor’s phone number is masked until they accept. Nobody gets a broadcast message.'],
           ['One slot, one donor', 'When fifty donors reply at once for two units, exactly two are confirmed and the rest wait in order.'],
           ['History can’t be quietly edited', 'Every state change is hash-chained to the one before it, so a changed record breaks the chain.']
         ].map(([title, text]) => (
           <div key={title} className="md:px-8 first:md:pl-0 last:md:pr-0">
-            <h3 className="font-display font-semibold text-xl">{title}</h3>
+            <h3 className="text-[19px] font-semibold text-blush leading-snug">{title}</h3>
             <p className="mt-2 text-base text-blush-muted leading-relaxed max-w-[40ch]">{text}</p>
           </div>
         ))}
       </section>
+      </div>
 
       </div>
       {!tourActive && !waking && (

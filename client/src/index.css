@@ -183,11 +183,26 @@ button, a, input, select, textarea {
 }
 
 
-/* Headline face: Fraunces at display optical size */
+/* Headline face: Fraunces. Optical size follows the font size, so small headings get the sturdier
+   text cut instead of hairline display strokes; only large type is tracked in. */
 .font-display {
-  font-variation-settings: 'opsz' 144;
-  letter-spacing: -0.025em;
+  font-optical-sizing: auto;
+  letter-spacing: -0.01em;
 }
+
+/* Scrollbars: a slim pill in the theme colours, no track, both directions. */
+html { scrollbar-color: #6A3040 transparent; scrollbar-width: thin; }
+* { scrollbar-color: #6A3040 transparent; scrollbar-width: thin; }
+::-webkit-scrollbar { width: 10px; height: 10px; background: transparent; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background-color: #6A3040;
+  border-radius: 9999px;
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover { background-color: #8E4455; }
 
 /* Hero radar: one looping sequence. Rings open outward, donors turn amber when their ring is
    reached, then two of them turn red as they accept. 16s cycle, then it resets. */

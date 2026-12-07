@@ -33,6 +33,17 @@ function ScrollToTop() {
 }
 
 function Header() {
+  const headerRef = useRef<HTMLElement | null>(null);
+  // Publish the header's real height so full-screen sections can size themselves to what's left.
+  useEffect(() => {
+    const el = headerRef.current;
+    if (!el) return;
+    const publish = () => document.documentElement.style.setProperty('--header-h', `${el.offsetHeight}px`);
+    publish();
+    const ro = new ResizeObserver(publish);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const location = useLocation();
   const navigate = useNavigate();
   const { restart } = useSiteTour();
@@ -69,7 +80,7 @@ function Header() {
   };
 
   return (
-    <header className="bg-night border-b border-night-line text-white sticky top-0 z-50">
+    <header ref={headerRef} className="bg-night border-b border-night-line text-white sticky top-0 z-50">
       <div className="max-w-[1160px] mx-auto px-4">
         <div className="flex items-center justify-between h-[60px] md:h-[72px] gap-2">
           {/* Logo */}
