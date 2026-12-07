@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useNavigate } from 'react-router-dom';
 import { AlertTriangle, ChevronLeft, ChevronRight, Heart, LocateFixed, MapPin } from 'lucide-react';
 import OtpVerification from '../components/OtpVerification';
+import DateSelect from '../components/DateSelect';
 import { FormIntro, Stepper } from '../components/ui';
 import {
   ApiError,
@@ -320,7 +321,7 @@ export default function DonorOnboardingPage({ publicConfig }: DonorOnboardingPag
                 </fieldset>
                 <div>
                   <label htmlFor="donor-dob" className="field-label">Date of birth</label>
-                  <input id="donor-dob" type="date" value={dob} onChange={(e) => setDob(e.target.value)} className="field" />
+                  <DateSelect id="donor-dob" label="Date of birth" value={dob} onChange={setDob} fromYear={new Date().getFullYear() - 65} toYear={new Date().getFullYear() - 18} />
                 </div>
                 <div>
                   <label htmlFor="donor-weight" className="field-label">Weight</label>
@@ -340,7 +341,7 @@ export default function DonorOnboardingPage({ publicConfig }: DonorOnboardingPag
                 </div>
                 <div>
                   <label htmlFor="donor-last-donation" className="field-label">Last donation <span className="font-normal text-[#7A5A60]">(optional)</span></label>
-                  <input id="donor-last-donation" type="date" value={lastDonationAt} onChange={(e) => setLastDonationAt(e.target.value)} className="field" />
+                  <DateSelect id="donor-last-donation" label="Last donation" value={lastDonationAt} onChange={setLastDonationAt} fromYear={new Date().getFullYear() - 5} toYear={new Date().getFullYear()} />
                 </div>
               </div>
               <p className="field-hint -mt-1">Donors must be 18 to 65 and at least 45 kg. Men wait 90 days between donations, women 120.</p>

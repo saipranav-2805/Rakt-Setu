@@ -82,7 +82,7 @@ export function BloodText({ children }: { children: string }) {
 }
 
 /**
- * "Only this blood group" switch. Compatible groups are the default because they widen the donor
+ * "Only this blood group" tick box. Compatible groups are the default because they widen the donor
  * pool, but doctors prefer identical blood where possible and some patients need it (for example
  * RhD-negative women who may become pregnant), so the requester can narrow the search.
  */
@@ -100,45 +100,41 @@ export function ExactMatchToggle({
   compact?: boolean;
 }) {
   const night = tone === 'night';
+  const id = `exact-${tone}`;
   return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      onClick={() => onChange(!checked)}
-      className={`group w-full flex items-start gap-3 rounded-xl border-[1.5px] px-4 ${compact ? 'py-2.5' : 'py-3'} text-left transition-colors duration-200 ${
-        night
-          ? checked
-            ? 'border-plasma bg-plasma/10'
-            : 'border-night-line hover:border-blush-muted'
-          : checked
-          ? 'border-[#FF3B4E] bg-[#FFE8EA]'
-          : 'border-[#E7D6D1] bg-white hover:border-[#D6B8B1]'
-      }`}
+    <label
+      htmlFor={id}
+      className={`flex items-start gap-3 cursor-pointer select-none rounded-xl px-1 py-1.5 ${night ? 'text-blush' : 'text-[#2A0A12]'}`}
     >
+      <input id={id} type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="peer sr-only" />
       <span
         aria-hidden="true"
-        className={`mt-0.5 relative inline-flex h-5 w-9 flex-shrink-0 rounded-full transition-colors duration-300 ${
-          checked ? (night ? 'bg-plasma' : 'bg-[#FF3B4E]') : night ? 'bg-night-line' : 'bg-[#E7D6D1]'
+        className={`mt-0.5 flex h-[22px] w-[22px] flex-shrink-0 items-center justify-center rounded-md border-2 transition-all duration-200 peer-focus-visible:ring-4 ${
+          night ? 'peer-focus-visible:ring-plasma/30' : 'peer-focus-visible:ring-[#FF3B4E]/25'
+        } ${
+          checked
+            ? night
+              ? 'border-plasma bg-plasma'
+              : 'border-[#FF3B4E] bg-[#FF3B4E]'
+            : night
+            ? 'border-blush-muted/70 bg-transparent hover:border-blush'
+            : 'border-[#CDB3AD] bg-white hover:border-[#A68A8F]'
         }`}
       >
-        <span
-          className={`absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
-            checked ? 'translate-x-4' : ''
-          }`}
+        <Check
+          className={`h-3.5 w-3.5 text-night transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${checked ? 'scale-100' : 'scale-0'}`}
+          strokeWidth={3.5}
         />
       </span>
       <span className="min-w-0">
-        <span className={`block text-[15px] font-semibold ${night ? 'text-blush' : 'text-[#2A0A12]'}`}>
-          Only {group || 'the same group'} donors
-        </span>
+        <span className="block text-[15px] font-semibold leading-snug">Only {group || 'the same group'} donors</span>
         <span className={`block text-[13px] leading-snug mt-0.5 ${night ? 'text-blush-muted' : 'text-[#7A5A60]'}`}>
           {compact
-            ? 'Turn on if the doctor asked for the same group.'
-            : 'Turn on if the doctor asked for the same group. Identical blood is preferred, and some patients need it.'}
+            ? 'Tick if the doctor asked for the same group.'
+            : 'Tick if the doctor asked for the same group. Identical blood is preferred, and some patients need it.'}
         </span>
       </span>
-    </button>
+    </label>
   );
 }
 

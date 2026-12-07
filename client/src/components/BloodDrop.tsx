@@ -34,7 +34,22 @@ const SHADES = ['#9E0B22', '#C8192E', '#E8283C', '#FF3B4E', '#FF6B78', '#FFB3BB'
 const SPARK = '#F6E7E2';
 const MAX_PARTICLES = 1500;
 
-export default function BloodDrop({ className = '' }: { className?: string }) {
+interface BloodDropProps {
+  className?: string;
+  /** Element whose box the drop is centred in. Lets the canvas be much larger than the drop. */
+  anchorSelector?: string;
+  /** Elements particles must never be drawn over (headline, text, buttons). */
+  avoidSelector?: string;
+}
+
+interface Box {
+  l: number;
+  t: number;
+  r: number;
+  b: number;
+}
+
+export default function BloodDrop({ className = '', anchorSelector, avoidSelector }: BloodDropProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
@@ -55,6 +70,34 @@ export default function BloodDrop({ className = '' }: { className?: string }) {
     let restFrames = 0;
     let centerX = 0;
     let centerY = 0;
+    let dropR = 100;
+    let avoid: Box[] = [];
+    const scope = (canvas.closest('section') as HTMLElement | null) ?? document.body;
+
+    // Boxes of nearby text, relative to the canvas, with a little breathing room. Text can reflow
+    // when fonts load, so this is refreshed now and then as well as on resize.
+    const measureAvoid = () => {
+      if (!avoidSelector) return;
+      const c = canvas.getBoundingClientRect();
+      const pad = 14;
+      avoid = Array.from(scope.querySelectorAll<HTMLElement>(avoidSelector)).map((el) => {
+        const r = el.getBoundingClientRect();
+        return { l: r.left - c.left - pad, t: r.top - c.top - pad, r: r.right - c.left + pad, b: r.bottom - c.top + pad };
+      });
+    };
+
+    /** 1 well away from text, falling to 0 at its edge. */
+    const textClearance = (x: number, y: number) => {
+      let k = 1;
+      for (const a of avoid) {
+        const dx = Math.max(a.l - x, 0, x - a.r);
+        const dy = Math.max(a.t - y, 0, y - a.b);
+        const d = Math.hypot(dx, dy);
+        if (d === 0) return 0;
+        if (d < 28) k = Math.min(k, d / 28);
+      }
+      return k;
+    };
     const pointer = { x: -1e4, y: -1e4, active: false };
 
     const build = () => {
@@ -68,12 +111,24 @@ export default function BloodDrop({ className = '' }: { className?: string }) {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
       // Teardrop: a circle for the body and two cubic curves that pinch into a soft tip.
-      // The canvas may extend past its column to the screen edge so splashes fly freely; keep the
-      // drop itself centred on the column (its first ~480px), not on the whole canvas.
-      const anchorWidth = Math.min(width, 480);
-      const R = Math.min(anchorWidth * 0.25, height * 0.2);
-      const cx = anchorWidth / 2;
-      const cy = height * 0.6;
+      // The canvas can be far larger than the drop (so splashes have room to fly); the drop is
+      // centred in its anchor element when one is given.
+      let ax = 0;
+      let ay = 0;
+      let aw = width;
+      let ah = height;
+      const anchor = anchorSelector ? scope.querySelector<HTMLElement>(anchorSelector) : null;
+      if (anchor) {
+        const ar = anchor.getBoundingClientRect();
+        ax = ar.left - rect.left;
+        ay = ar.top - rect.top;
+        aw = ar.width;
+        ah = ar.height;
+      }
+      const R = Math.min(aw * 0.3, ah * 0.2);
+      const cx = ax + aw / 2;
+      const cy = ay + ah * 0.62;
+      dropR = R;
       const tipY = cy - R * 2.45;
       centerX = cx;
       centerY = cy - R * 0.3;
@@ -142,6 +197,7 @@ export default function BloodDrop({ className = '' }: { className?: string }) {
       particles = next;
       buckets = SHADES.map(() => []);
       for (const p of particles) buckets[p.shade].push(p);
+      measureAvoid();
     };
 
     const draw = () => {
@@ -158,12 +214,19 @@ export default function BloodDrop({ className = '' }: { className?: string }) {
         }
         ctx.fill();
       }
-      // Flying droplets are drawn one by one so they can stretch with speed and fade at the edges.
+      // Flying droplets are drawn one by one: they stretch with speed, thin out as they travel
+      // (so there is never a hard cut-off line), and vanish before they reach any text.
+      const travelStart = dropR * 0.7;
+      const travelFade = dropR * 1.4;
       for (const p of particles) {
         if (p.free <= 0) continue;
         const edge = Math.min(p.x, p.y, width - p.x, height - p.y);
         if (edge <= 0) continue;
-        ctx.globalAlpha = edge < fadeEdge ? edge / fadeEdge : 1;
+        const travelled = Math.hypot(p.x - p.hx, p.y - p.hy);
+        const travel = travelled < travelStart ? 1 : Math.max(0, 1 - (travelled - travelStart) / travelFade);
+        const alpha = travel * (edge < fadeEdge ? edge / fadeEdge : 1) * textClearance(p.x, p.y);
+        if (alpha <= 0.02) continue;
+        ctx.globalAlpha = alpha;
         ctx.fillStyle = p.shade >= 5 ? SPARK : SHADES[Math.max(2, p.shade)];
         const stretch = Math.min(3, Math.hypot(p.vx, p.vy) * 0.18);
         ctx.beginPath();
@@ -175,7 +238,7 @@ export default function BloodDrop({ className = '' }: { className?: string }) {
 
     const update = () => {
       tick += 1;
-      const pushRadius = Math.max(56, width * 0.15);
+      const pushRadius = Math.max(56, dropR * 0.85);
       const pushR2 = pushRadius * pushRadius;
       let moving = 0;
       for (const p of particles) {
@@ -218,6 +281,7 @@ export default function BloodDrop({ className = '' }: { className?: string }) {
 
     const loop = () => {
       if (!running) return;
+      if (tick % 90 === 0) measureAvoid();
       const moving = update();
       restFrames = moving < 4 && !pointer.active ? restFrames + 1 : 0;
       // At rest only the gentle breathing remains, which looks the same at half the frame rate.
@@ -233,15 +297,15 @@ export default function BloodDrop({ className = '' }: { className?: string }) {
     };
 
     const splash = (x: number, y: number) => {
-      const reach = Math.max(width, height);
+      const reach = dropR * 4;
       for (const p of particles) {
         const dx = p.x - x;
         const dy = p.y - y;
         const d = Math.hypot(dx, dy) || 1;
-        const strength = 5.2 * (1 - Math.min(1, d / reach)) + 1.4;
+        const strength = 3.6 * (1 - Math.min(1, d / reach)) + 1.1;
         const spread = 0.75 + Math.random() * 0.5;
         p.vx = (dx / d) * strength * spread + (Math.random() - 0.5) * 2;
-        p.vy = (dy / d) * strength * spread - 2.6 - Math.random() * 2.2;
+        p.vy = (dy / d) * strength * spread - 1.9 - Math.random() * 1.6;
         // Nearest particles come back first, so the drop re-forms from the centre out.
         p.free = 16 + Math.floor(Math.min(1, d / (width * 0.4)) * 22 + Math.random() * 8);
       }
@@ -301,7 +365,7 @@ export default function BloodDrop({ className = '' }: { className?: string }) {
       canvas.removeEventListener('pointerleave', onLeave);
       canvas.removeEventListener('pointerdown', onDown);
     };
-  }, []);
+  }, [anchorSelector, avoidSelector]);
 
   return <canvas ref={canvasRef} aria-hidden="true" className={`block w-full touch-none ${className}`} />;
 }

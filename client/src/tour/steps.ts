@@ -38,7 +38,7 @@ export const SITE_TOUR_STEPS: TourStep[] = [
     route: '/',
     selector: '[data-tour="blood-group-picker"]',
     title: 'Blood group and compatibility',
-    body: "Choose the patient's blood group. Donors from compatible groups are asked too, which widens the pool. If the doctor needs the same group, turn on \"Only this group\" below the picker.",
+    body: "Choose the patient's blood group. Donors from compatible groups are asked too, which widens the pool. If the doctor needs the same group, tick \"Only this group\" below the picker.",
     placement: 'top',
     waitForMs: 4000
   },
