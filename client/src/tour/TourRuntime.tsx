@@ -117,6 +117,13 @@ export default function TourRuntime() {
   const [targetEl, setTargetEl] = useState<HTMLElement | null>(null);
   const [targetRect, setTargetRect] = useState<SpotlightRect | null>(null);
   const [isScrolling, setIsScrolling] = useState<boolean>(false);
+  // The dialog moves only once the highlight has stopped moving, so it makes one glide to its new
+  // place instead of chasing the target while the page scrolls.
+  const [settledRect, setSettledRect] = useState<SpotlightRect | null>(null);
+  useEffect(() => {
+    const t = window.setTimeout(() => setSettledRect(targetRect), 140);
+    return () => window.clearTimeout(t);
+  }, [targetRect]);
   const [dialogSize, setDialogSize] = useState<{ width: number; height: number }>({
     width: 400,
     height: 260
@@ -200,7 +207,7 @@ export default function TourRuntime() {
   useEffect(() => {
     if (!active || waking || pathname !== step.route) {
       setTargetEl(null);
-      setTargetRect(null);
+      if (!active || waking) setTargetRect(null);
       return;
     }
 
@@ -240,8 +247,8 @@ export default function TourRuntime() {
       return;
     }
 
+    // Keep the previous highlight in place until the next target appears, so nothing flashes.
     setTargetEl(null);
-    setTargetRect(null);
 
     let observer: MutationObserver | null = null;
     let pollInterval: number | null = null;
@@ -321,7 +328,6 @@ export default function TourRuntime() {
   // Measure target element rect with ResizeObserver + scroll/resize listeners
   const updateRect = useCallback(() => {
     if (!targetEl || !document.contains(targetEl)) {
-      setTargetRect(null);
       return;
     }
     const r = targetEl.getBoundingClientRect();
@@ -329,13 +335,15 @@ export default function TourRuntime() {
       top: Math.max(0, r.top - SPOTLIGHT_PADDING),
       left: Math.max(0, r.left - SPOTLIGHT_PADDING),
       width: r.width + SPOTLIGHT_PADDING * 2,
-      height: r.height + SPOTLIGHT_PADDING * 2
+      height: r.height + SPOTLIGHT_PADDING * 2,
+      // Page coordinates, read in the same moment as the screen ones, for the spotlight.
+      pageTop: r.top + window.scrollY - SPOTLIGHT_PADDING,
+      pageLeft: r.left + window.scrollX - SPOTLIGHT_PADDING
     });
   }, [targetEl]);
 
   useEffect(() => {
     if (!targetEl) {
-      setTargetRect(null);
       setIsScrolling(false);
       return;
     }
@@ -507,7 +515,7 @@ export default function TourRuntime() {
 
       {active && !waking ? (
         <>
-          <TourSpotlight rect={targetRect} isScrolling={isScrolling} />
+          <TourSpotlight rect={targetRect} />
 
           <div
             ref={dialogRef}
@@ -520,7 +528,7 @@ export default function TourRuntime() {
               isMobile
                 ? undefined
                 : computeDialogStyle(
-                    targetRect,
+                    settledRect,
                     step.placement,
                     dialogSize.width,
                     dialogSize.height
@@ -529,11 +537,7 @@ export default function TourRuntime() {
             className={
               isMobile
                 ? 'tour-popover-enter fixed bottom-0 inset-x-0 z-[90] bg-night-2 border-t border-night-line text-blush rounded-t-2xl shadow-2xl p-4 pb-5 max-h-[75vh] overflow-y-auto focus:outline-none'
-                : `tour-popover-enter fixed z-[90] w-[min(420px,calc(100vw-2rem))] bg-night-2 border border-night-line text-blush rounded-[22px] shadow-[0_40px_80px_-30px_rgba(0,0,0,0.9)] p-6 focus:outline-none motion-reduce:transition-none ${
-                    isScrolling
-                      ? 'transition-none'
-                      : 'transition-[top,left] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]'
-                  }`
+                : 'tour-popover-enter fixed z-[90] w-[min(420px,calc(100vw-2rem))] bg-night-2 border border-night-line text-blush rounded-[22px] shadow-[0_40px_80px_-30px_rgba(0,0,0,0.9)] p-6 focus:outline-none motion-reduce:transition-none transition-[top,left] duration-[550ms] ease-[cubic-bezier(0.45,0,0.2,1)]'
             }
           >
             <div key={step.id} className="tour-content-enter">

@@ -1,17 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { AlertCircle, Compass, Database, Play } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { AlertCircle, Database } from 'lucide-react';
 import {
-  ApiError,
   PublicOtpConfig,
   PublicStatsResponse,
   PublicStatsWave,
   SERVER_AWAKE_EVENT,
-  demoAPI,
-  DEMO_SCENARIO_OPTIONS,
-  DemoScenarioKey,
   isServerWaking,
-  setDemoSession,
   statsAPI,
   subscribeWakeState
 } from '../services/api';
@@ -87,16 +83,13 @@ interface HomePageProps {
   publicConfig?: PublicOtpConfig | null;
 }
 
-export default function HomePage({ publicConfig }: HomePageProps) {
+export default function HomePage(_props: HomePageProps) {
   const navigate = useNavigate();
-  const { active: tourActive, restart } = useSiteTour();
+  const { active: tourActive } = useSiteTour();
 
   const [selectedGroup, setSelectedGroup] = useState<string>('');
   const [exactOnly, setExactOnly] = useState(false);
   const [selectionError, setSelectionError] = useState<boolean>(false);
-  const [launchingDemo, setLaunchingDemo] = useState(false);
-  const [demoError, setDemoError] = useState('');
-  const [demoScenario, setDemoScenario] = useState<DemoScenarioKey>('standard');
   const [stats, setStats] = useState<PublicStatsResponse | null>(null);
   const [statsLoading, setStatsLoading] = useState(true);
   const [statsError, setStatsError] = useState(false);
@@ -104,8 +97,6 @@ export default function HomePage({ publicConfig }: HomePageProps) {
 
   const pickerRef = useRef<HTMLDivElement | null>(null);
   const firstGroupBtnRef = useRef<HTMLButtonElement | null>(null);
-
-  const showDemoButton = publicConfig?.demoEnabled !== false;
 
   const fetchStats = useCallback(async () => {
     setStatsLoading(true);
@@ -160,23 +151,6 @@ export default function HomePage({ publicConfig }: HomePageProps) {
     navigate(`/request/new?bloodGroup=${encodeURIComponent(selectedGroup)}${exactOnly ? '&exact=1' : ''}`);
   };
 
-  const handleTryDemo = async () => {
-    setLaunchingDemo(true);
-    setDemoError('');
-    try {
-      const res = await demoAPI.createSession();
-      if (res.data?.success && res.data.scenarioId && res.data.accessToken) {
-        setDemoSession(res.data.scenarioId, res.data.accessToken);
-        navigate(`/demo/${res.data.scenarioId}?scenario=${demoScenario}`);
-      }
-    } catch (err) {
-      const apiErr = err as ApiError;
-      setDemoError(apiErr.message || 'Interactive demo is currently unavailable.');
-    } finally {
-      setLaunchingDemo(false);
-    }
-  };
-
   const waves = stats?.waveEngine?.waves?.length ? stats.waveEngine.waves : DEFAULT_WAVES;
   const waveCount = stats?.waveEngine?.waveCount ?? waves.length;
   const firstWaveRadiusKm = waves[0]?.radiusKm ?? 5;
@@ -202,7 +176,7 @@ export default function HomePage({ publicConfig }: HomePageProps) {
       <div className="max-w-[1160px] mx-auto px-4 sm:px-6">
       {/* Hero: one full screen. The drop's canvas spans the whole hero behind the text, so
           splashes have room; particles fade out before they reach any text. */}
-      <section data-tour="home-hero" className="relative text-blush min-h-[calc(100svh-var(--header-h,73px))] flex items-center">
+      <section data-snap data-tour="home-hero" className="relative text-blush min-h-[calc(100svh-var(--header-h,73px))] flex items-center">
         <div
           aria-hidden="true"
           className="hidden lg:block absolute inset-y-0 left-[calc((100%-100vw)/2)] right-[calc((100%-100vw)/2)]"
@@ -306,7 +280,7 @@ export default function HomePage({ publicConfig }: HomePageProps) {
       </section>
 
       {/* How it works: one screen. Waves read in order, down the left column then the right. */}
-      <section id="how-it-works" className="min-h-[calc(100svh-var(--header-h,73px))] py-16 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center content-center">
+      <section data-snap id="how-it-works" className="min-h-[calc(100svh-var(--header-h,73px))] py-16 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center content-center">
         <div className="lg:col-span-7">
           <h2 className="font-display font-semibold text-3xl sm:text-5xl leading-tight tracking-[-0.015em] max-w-[20ch]">
             If nobody answers, the circle widens on a timer
@@ -343,54 +317,8 @@ export default function HomePage({ publicConfig }: HomePageProps) {
         </div>
       </section>
 
-      {/* Demo */}
-      {showDemoButton && (
-        <section className="min-h-[calc(100svh-var(--header-h,73px))] py-16 flex items-center">
-          <div className="w-full max-w-[760px] mx-auto rounded-[26px] bg-night-2 border border-night-line shadow-[0_40px_80px_-40px_rgba(0,0,0,0.9)] text-blush px-6 py-10 sm:px-12 sm:py-14 text-center">
-            <span className="inline-block rounded bg-plasma px-1.5 py-0.5 text-[11px] font-bold tracking-wide text-night">IT IS SIMULATED</span>
-            <h2 className="mt-4 font-display font-semibold text-3xl sm:text-[44px] leading-tight tracking-[-0.015em]">Run a request without an account</h2>
-            <p className="mt-4 text-[17px] text-blush-muted leading-relaxed max-w-[48ch] mx-auto">
-              Watch a request for 2 units of B+ go through the real server, one step at a time: matching, waves, donors
-              replying at the same moment, and the audit log. The donors are generated and nobody is contacted.
-            </p>
-            <div className="mt-8 flex flex-wrap justify-center gap-3">
-              <button
-                type="button"
-                onClick={handleTryDemo}
-                disabled={launchingDemo}
-                className="h-[52px] px-6 rounded-lg bg-plasma hover:brightness-95 disabled:opacity-60 text-night font-bold text-base inline-flex items-center gap-2"
-              >
-                {launchingDemo ? (
-                  <span aria-hidden="true" className="w-4 h-4 border-2 border-night border-t-transparent rounded-full animate-spin" />
-                ) : (
-                  <Play className="w-4 h-4 fill-night" aria-hidden="true" />
-                )}
-                <span>{launchingDemo ? 'Starting demo…' : 'Run the demo'}</span>
-              </button>
-              <button
-                type="button"
-                onClick={(e) => restart(e.currentTarget)}
-                className="h-[52px] px-5 rounded-lg border-2 border-night-line hover:border-blush-muted text-blush font-semibold text-base inline-flex items-center gap-2"
-              >
-                <Compass className="w-4 h-4" aria-hidden="true" />
-                <span>Take the site tour</span>
-              </button>
-            </div>
-            {demoError && (
-              <div role="alert" className="mt-4 rounded-lg bg-haem/15 border border-haem/60 px-4 py-3 text-sm text-blush flex flex-wrap items-center justify-between gap-2">
-                <span>{demoError}</span>
-                <button type="button" onClick={handleTryDemo} disabled={launchingDemo} className="min-h-[40px] px-3 rounded-md bg-haem text-night text-sm font-bold">
-                  Try again
-                </button>
-              </div>
-            )}
-          </div>
-
-        </section>
-      )}
-
       {/* Numbers */}
-      <div className="min-h-[calc(100svh-var(--header-h,73px))] py-16 flex flex-col justify-center gap-20">
+      <div data-snap className="min-h-[calc(100svh-var(--header-h,73px))] py-16 flex flex-col justify-center gap-20">
       <section data-tour="home-stats">
         <h2 className="font-display font-semibold text-3xl sm:text-4xl">Where the system stands</h2>
         {statsLoading ? (
@@ -445,7 +373,10 @@ export default function HomePage({ publicConfig }: HomePageProps) {
       </div>
 
       </div>
-      {!tourActive && !waking && (
+      {/* Portalled to <body>: the page wrapper is transformed, which would pin a fixed bar to it
+          instead of to the screen. */}
+      {!tourActive && !waking &&
+        createPortal(
         <div className="md:hidden fixed bottom-0 inset-x-0 z-[60] bg-night border-t border-night-line px-4 pt-3 pb-[calc(10px+env(safe-area-inset-bottom))]">
           <button
             type="button"
@@ -454,8 +385,9 @@ export default function HomePage({ publicConfig }: HomePageProps) {
           >
             Start emergency request
           </button>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
     </div>
   );
 }

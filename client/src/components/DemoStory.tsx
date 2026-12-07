@@ -194,10 +194,10 @@ export default function DemoStory({
       className="rounded-[26px] bg-night-2 border border-night-line shadow-[0_40px_80px_-40px_rgba(0,0,0,0.9)] p-4 sm:p-7 grid grid-cols-1 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] gap-6 lg:gap-8 items-center"
     >
       <div className="min-w-0">
-      <div
-        className="story-stage grid gap-4 items-center"
-        style={{ gridTemplateColumns: showPhones ? 'minmax(0,0.9fr) minmax(0,1.1fr)' : 'minmax(0,1fr) minmax(0,0fr)' }}
-      >
+      {/* The stage never changes layout. Moving between the map-only and map-plus-phones views is
+          done with transform and opacity only, which the browser animates on the GPU. */}
+      <div className="story-stage relative" data-phones={showPhones ? 'on' : 'off'}>
+        <div className="story-map">
         <svg viewBox="0 0 400 380" className="w-full h-auto max-h-[min(440px,calc(100vh-260px))]" role="img" aria-label={current.title}>
           {/* Rings: each draws itself the first time its wave is reached */}
           {rings.map((km, i) => {
@@ -258,13 +258,10 @@ export default function DemoStory({
           <circle cx={200} cy={190} r={13} fill="#F6E7E2" />
           <path d="M194 190h12M200 184v12" stroke="#E8283C" strokeWidth={3.5} strokeLinecap="round" />
         </svg>
+        </div>
 
         {/* Phones */}
-        <div
-          className="story-phones grid grid-cols-2 gap-3 items-start overflow-hidden"
-          style={{ opacity: showPhones ? 1 : 0, transform: showPhones ? 'none' : 'translateX(24px)' }}
-          aria-hidden={!showPhones}
-        >
+        <div className="story-phones grid grid-cols-2 gap-3 items-start" aria-hidden={!showPhones}>
           {/* Donor's phone */}
           <div className="story-phone">
             <p className="story-phone-label">{donorName}’s inbox · simulated</p>
@@ -305,26 +302,27 @@ export default function DemoStory({
                   return (
                     <li
                       key={i}
-                      className="flex items-center justify-between gap-2 rounded-lg bg-[#FBF5F2] px-2 py-1.5 transition-all duration-500"
+                      className="rounded-lg bg-[#FBF5F2] px-2 py-1.5 transition-all duration-500"
                       style={{ opacity: step >= 6 ? 1 : 0, transform: step >= 6 ? 'none' : 'translateY(6px)', transitionDelay: `${i * 120}ms` }}
                     >
-                      <span className="min-w-0">
-                        <span className="block text-[12px] font-semibold truncate">{name}</span>
-                        <span className="grid text-[9.5px] sm:text-[10.5px] font-mono whitespace-nowrap">
-                          <span className="[grid-area:1/1] transition-opacity duration-500" style={{ opacity: step >= 7 ? 0 : 1 }}>
-                            <Lock className="inline w-3 h-3 -mt-0.5 mr-0.5" aria-hidden="true" />
-                            {masked}
-                          </span>
-                          <span className="[grid-area:1/1] transition-opacity duration-500 text-[#15803D] font-semibold" style={{ opacity: step >= 7 ? 1 : 0 }}>
-                            {phone}
-                          </span>
+                      {/* Name and call button on one line, the number on its own line so it is never covered. */}
+                      <span className="flex items-center justify-between gap-2">
+                        <span className="text-[12px] font-semibold truncate">{name}</span>
+                        <span
+                          className="w-6 h-6 rounded-full bg-[#15803D] text-white flex items-center justify-center flex-shrink-0 transition-transform duration-500"
+                          style={{ transform: step >= 7 ? 'scale(1)' : 'scale(0)' }}
+                        >
+                          <Phone className="w-3 h-3" aria-hidden="true" />
                         </span>
                       </span>
-                      <span
-                        className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-[#15803D] text-white flex items-center justify-center flex-shrink-0 transition-transform duration-500"
-                        style={{ transform: step >= 7 ? 'scale(1)' : 'scale(0)' }}
-                      >
-                        <Phone className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span className="grid mt-0.5 text-[10px] sm:text-[10.5px] font-mono whitespace-nowrap">
+                        <span className="[grid-area:1/1] transition-opacity duration-500" style={{ opacity: step >= 7 ? 0 : 1 }}>
+                          <Lock className="inline w-3 h-3 -mt-0.5 mr-0.5" aria-hidden="true" />
+                          {masked}
+                        </span>
+                        <span className="[grid-area:1/1] transition-opacity duration-500 text-[#15803D] font-semibold" style={{ opacity: step >= 7 ? 1 : 0 }}>
+                          {phone}
+                        </span>
                       </span>
                     </li>
                   );

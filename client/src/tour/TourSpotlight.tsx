@@ -1,49 +1,54 @@
+import { createPortal } from 'react-dom';
+
 export interface SpotlightRect {
   top: number;
   left: number;
   width: number;
   height: number;
+  /** Position on the page (not the screen). */
+  pageTop?: number;
+  pageLeft?: number;
 }
 
 interface TourSpotlightProps {
   rect: SpotlightRect | null;
-  isScrolling?: boolean;
 }
 
-export default function TourSpotlight({ rect, isScrolling = false }: TourSpotlightProps) {
-  if (!rect) {
-    return (
-      <div
-        aria-hidden="true"
-        className="fixed inset-0 z-[80] bg-slate-950/65 pointer-events-auto transition-opacity duration-200 ease-out motion-reduce:transition-none"
-      />
-    );
-  }
+/**
+ * One persistent cut-out for the whole tour, placed in page coordinates rather than screen
+ * coordinates. When the tour scrolls to the next target, the cut-out scrolls with the page like any
+ * other content, and its own move to the next target is a single 500ms glide. Nothing jumps,
+ * because the page scroll and the glide never fight over the same position.
+ */
+export default function TourSpotlight({ rect }: TourSpotlightProps) {
+  const vw = typeof window !== 'undefined' ? window.innerWidth : 1200;
+  const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
+  const sx = typeof window !== 'undefined' ? window.scrollX : 0;
+  const sy = typeof window !== 'undefined' ? window.scrollY : 0;
+  const r = rect
+    ? { top: rect.pageTop ?? rect.top + sy, left: rect.pageLeft ?? rect.left + sx, width: rect.width, height: rect.height }
+    : { top: sy + vh / 2, left: sx + vw / 2, width: 0, height: 0 };
 
-  return (
+  return createPortal(
     <>
-      {/* Click-swallowing backdrop so accidental clicks outside the dialog are ignored */}
+      {/* Swallows clicks outside the dialog */}
+      <div aria-hidden="true" className="fixed inset-0 z-[80] pointer-events-auto bg-transparent" />
       <div
         aria-hidden="true"
-        className="fixed inset-0 z-[80] pointer-events-auto bg-transparent"
-      />
-      {/* Spotlight cutout using outer box-shadow; lock 1:1 during scroll, glide smoothly between steps */}
-      <div
-        aria-hidden="true"
-        className={`fixed z-[80] pointer-events-none rounded-2xl ring-2 ring-blood-400/90 motion-reduce:transition-none ${
-          isScrolling
-            ? 'transition-none'
-            : 'transition-[top,left,width,height,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]'
-        }`}
+        data-tour-spotlight
+        className="absolute z-[80] pointer-events-none rounded-2xl transition-[top,left,width,height,box-shadow] duration-[600ms] ease-[cubic-bezier(0.45,0,0.2,1)] motion-reduce:transition-none"
         style={{
-          top: rect.top,
-          left: rect.left,
-          width: rect.width,
-          height: rect.height,
+          top: r.top,
+          left: r.left,
+          width: r.width,
+          height: r.height,
           willChange: 'top, left, width, height',
-          boxShadow: '0 0 0 9999px rgba(2, 6, 23, 0.65), 0 0 0 6px rgba(225, 29, 72, 0.16)'
+          boxShadow: rect
+            ? '0 0 0 2px rgba(244, 193, 93, 0.9), 0 0 0 8px rgba(244, 193, 93, 0.14), 0 0 0 9999px rgba(18, 4, 8, 0.7)'
+            : '0 0 0 0 rgba(244, 193, 93, 0), 0 0 0 0 rgba(244, 193, 93, 0), 0 0 0 9999px rgba(18, 4, 8, 0.7)'
         }}
       />
-    </>
+    </>,
+    document.body
   );
 }
