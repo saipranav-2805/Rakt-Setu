@@ -21,7 +21,7 @@ const IP_RATE_LIMIT_WINDOW_MS = 60 * 60 * 1000; // 1 hour
 const IP_RATE_LIMIT_MAX = 20;
 
 /**
- * Persistent MongoDB TTL-backed Store for express-rate-limit (replaces Redis in In-Process mode).
+ * Persistent MongoDB TTL-backed Store for express-rate-limit.
  */
 class MongoRateLimitStore implements Store {
   public readonly localKeys = false;

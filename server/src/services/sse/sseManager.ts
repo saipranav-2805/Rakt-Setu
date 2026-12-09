@@ -81,7 +81,7 @@ class SSEManager {
       'Content-Type': 'text/event-stream',
       'Cache-Control': 'no-cache, no-transform',
       Connection: 'keep-alive',
-      'X-Accel-Buffering': 'no' // Prevent proxy buffering in Nginx / Caddy / Render
+      'X-Accel-Buffering': 'no' // Stop reverse proxies (such as Render's) from buffering the stream
     });
 
     res.write(`data: ${JSON.stringify({ type: 'CONNECTED', timestamp: new Date() })}\n\n`);

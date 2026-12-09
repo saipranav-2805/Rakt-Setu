@@ -6,15 +6,12 @@
   "main": "dist/server.js",
   "scripts": {
     "dev": "tsx watch src/server.ts",
-    "worker": "tsx watch src/scheduler.ts",
     "build": "tsc",
     "start": "node dist/server.js",
-    "start:worker": "node dist/scheduler.js",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:concurrency": "vitest run tests/concurrency/acceptContention.test.ts",
     "seed": "tsx src/scripts/seedDonors.ts",
-    "migrate:seeded": "tsx src/scripts/backfillSeededDonors.ts",
     "benchmark": "tsx src/scripts/benchmarkMatching.ts",
     "lint": "tsc --noEmit"
   },

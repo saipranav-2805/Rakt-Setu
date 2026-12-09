@@ -247,14 +247,13 @@ describe('API Integration: Mid-Wave Restart Reconciliation & Health Check', () =
     expect(keys.expiryKeys).not.toContain(`expiry:${reqDoc._id.toString()}`);
   });
 
-  it('GET /health returns 200 with { ok: true, uptime, redis: "disabled", mongo: "connected" }', async () => {
+  it('GET /health returns 200 with { ok: true, uptime, mongo: "connected" }', async () => {
     const res = await request(app).get('/health');
 
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({
       ok: true,
       status: 'ok',
-      redis: 'disabled',
       mongo: 'connected'
     });
     expect(typeof res.body.uptime).toBe('number');
