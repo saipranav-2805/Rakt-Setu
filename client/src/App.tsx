@@ -108,7 +108,7 @@ function Header({ demoEnabled }: { demoEnabled: boolean }) {
                 {launchingDemo ? (
                   <span aria-hidden="true" className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin flex-shrink-0" />
                 ) : (
-                  <Play className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
+                  <Play className="w-4 h-4 flex-shrink-0 text-plasma" aria-hidden="true" />
                 )}
                 <span className="hidden min-[400px]:inline md:hidden">Demo</span>
                 <span className="hidden md:inline">{launchingDemo ? 'Starting demo…' : 'Take a demo'}</span>
@@ -121,14 +121,14 @@ function Header({ demoEnabled }: { demoEnabled: boolean }) {
               aria-label="Take a tour"
               className="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-2.5 md:px-3 py-2 rounded-lg text-sm md:text-base font-medium text-white hover:bg-white/10 whitespace-nowrap focus-visible:outline-white"
             >
-              <Compass className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
+              <Compass className="w-4 h-4 flex-shrink-0 text-plasma" aria-hidden="true" />
               <span className="hidden min-[400px]:inline md:hidden">Tour</span>
               <span className="hidden md:inline">Take a tour</span>
             </button>
 
             <Link
               to="/register-donor"
-              className="hidden md:inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 mx-1 rounded-xl text-base font-bold border-2 border-white/85 text-white hover:bg-white hover:text-night whitespace-nowrap focus-visible:outline-white"
+              className="hidden md:inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 mx-1 rounded-xl text-base font-bold border-2 border-white/85 text-white transition-colors duration-200 hover:border-plasma hover:bg-plasma hover:text-night whitespace-nowrap focus-visible:outline-white"
             >
               <Users className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
               <span>Become a donor</span>

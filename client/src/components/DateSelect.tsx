@@ -46,9 +46,9 @@ export default function DateSelect({ id, value, onChange, fromYear, toYear, labe
   for (let y = toYear; y >= fromYear; y--) years.push(y);
   const dayCount = month ? daysIn(year, month) : 31;
 
-  const select = 'field appearance-none pr-9 cursor-pointer';
+  const select = 'field appearance-none !pr-8 cursor-pointer';
   const wrap = 'relative';
-  const chevron = <ChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#A68A8F]" aria-hidden="true" />;
+  const chevron = <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#A68A8F]" aria-hidden="true" />;
 
   return (
     <div role="group" aria-labelledby={`${id}-label`} className="grid grid-cols-[0.8fr_1fr_1.2fr] gap-2">

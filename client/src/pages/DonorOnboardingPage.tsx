@@ -332,10 +332,6 @@ export default function DonorOnboardingPage({ publicConfig }: DonorOnboardingPag
                   </div>
                 </fieldset>
                 <div>
-                  <label htmlFor="donor-dob" className="field-label">Date of birth</label>
-                  <DateSelect id="donor-dob" label="Date of birth" value={dob} onChange={setDob} fromYear={new Date().getFullYear() - 65} toYear={new Date().getFullYear() - 18} />
-                </div>
-                <div>
                   <label htmlFor="donor-weight" className="field-label">Weight</label>
                   <div className="relative">
                     <input
@@ -351,7 +347,11 @@ export default function DonorOnboardingPage({ publicConfig }: DonorOnboardingPag
                     <span className="absolute right-4 top-1/2 -translate-y-1/2 text-[#7A5A60]">kg</span>
                   </div>
                 </div>
-                <div>
+                <div className="sm:col-span-2">
+                  <label htmlFor="donor-dob" className="field-label">Date of birth</label>
+                  <DateSelect id="donor-dob" label="Date of birth" value={dob} onChange={setDob} fromYear={new Date().getFullYear() - 65} toYear={new Date().getFullYear() - 18} />
+                </div>
+                <div className="sm:col-span-2">
                   <label htmlFor="donor-last-donation" className="field-label">Last donation <span className="font-normal text-[#7A5A60]">(optional)</span></label>
                   <DateSelect id="donor-last-donation" label="Last donation" value={lastDonationAt} onChange={setLastDonationAt} fromYear={new Date().getFullYear() - 5} toYear={new Date().getFullYear()} />
                 </div>

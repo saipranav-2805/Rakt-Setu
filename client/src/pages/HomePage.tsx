@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { createPortal } from 'react-dom';
-import { AlertCircle, Database } from 'lucide-react';
+import { Database } from 'lucide-react';
 import {
   PublicOtpConfig,
   PublicStatsResponse,
@@ -89,14 +89,11 @@ export default function HomePage(_props: HomePageProps) {
 
   const [selectedGroup, setSelectedGroup] = useState<string>('');
   const [exactOnly, setExactOnly] = useState(false);
-  const [selectionError, setSelectionError] = useState<boolean>(false);
   const [stats, setStats] = useState<PublicStatsResponse | null>(null);
   const [statsLoading, setStatsLoading] = useState(true);
   const [statsError, setStatsError] = useState(false);
   const [waking, setWaking] = useState<boolean>(() => isServerWaking());
 
-  const pickerRef = useRef<HTMLDivElement | null>(null);
-  const firstGroupBtnRef = useRef<HTMLButtonElement | null>(null);
 
   const fetchStats = useCallback(async () => {
     setStatsLoading(true);
@@ -136,18 +133,11 @@ export default function HomePage(_props: HomePageProps) {
   const handleSelectGroup = (group: string) => {
     const next = selectedGroup === group ? '' : group;
     setSelectedGroup(next);
-    if (next) {
-      setSelectionError(false);
-    }
   };
 
   const handleStartRequest = () => {
-    if (!selectedGroup) {
-      setSelectionError(true);
-      pickerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      (firstGroupBtnRef.current ?? pickerRef.current)?.focus();
-      return;
-    }
+    // The buttons are disabled until a group is chosen; this guard only covers stray calls.
+    if (!selectedGroup) return;
     navigate(`/request/new?bloodGroup=${encodeURIComponent(selectedGroup)}${exactOnly ? '&exact=1' : ''}`);
   };
 
@@ -181,7 +171,7 @@ export default function HomePage(_props: HomePageProps) {
           aria-hidden="true"
           className="hidden lg:block absolute inset-y-0 left-[calc((100%-100vw)/2)] right-[calc((100%-100vw)/2)]"
         >
-          <BloodDrop className="h-full cursor-crosshair" anchorSelector="[data-drop-anchor]" avoidSelector="[data-drop-avoid]" />
+          <BloodDrop className="h-full" anchorSelector="[data-drop-anchor]" avoidSelector="[data-drop-avoid]" />
         </div>
         <div className="relative w-full py-8 sm:py-10 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-center lg:pointer-events-none">
           <div className="lg:col-span-7 lg:pointer-events-auto">
@@ -198,12 +188,11 @@ export default function HomePage(_props: HomePageProps) {
                 Patient&apos;s blood group
               </p>
               <div
-                ref={pickerRef}
                 tabIndex={-1}
                 data-tour="blood-group-picker"
                 role="group"
                 aria-labelledby="picker-label"
-                aria-describedby={selectionError ? 'blood-group-error' : 'blood-group-compatibility'}
+                aria-describedby="blood-group-compatibility"
                 className="grid grid-cols-4 gap-2 focus:outline-none"
               >
                 {ALL_BLOOD_GROUPS.map((group, idx) => {
@@ -211,7 +200,6 @@ export default function HomePage(_props: HomePageProps) {
                   return (
                     <button
                       key={group}
-                      ref={idx === 0 ? firstGroupBtnRef : undefined}
                       type="button"
                       aria-pressed={isSelected}
                       aria-label={`Blood group ${group}`}
@@ -228,18 +216,7 @@ export default function HomePage(_props: HomePageProps) {
                 })}
               </div>
 
-              {selectionError && (
-                <div
-                  id="blood-group-error"
-                  role="alert"
-                  className="mt-3 flex items-center gap-2 rounded-lg bg-haem/15 border border-haem/60 px-3.5 py-2.5 text-sm font-semibold text-blush"
-                >
-                  <AlertCircle className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
-                  <span>Choose a blood group first</span>
-                </div>
-              )}
-
-              <p id="blood-group-compatibility" aria-live="polite" className="mt-2.5 text-sm text-blush-muted min-h-[20px]">
+              <p id="blood-group-compatibility" aria-live="polite" className="mt-2.5 text-sm text-blush-muted min-h-[40px]">
                 {!selectedGroup
                   ? 'Donors from compatible groups are asked too, unless you turn that off.'
                   : exactOnly
@@ -255,13 +232,15 @@ export default function HomePage(_props: HomePageProps) {
                   type="button"
                   data-tour="find-blood-cta"
                   onClick={handleStartRequest}
-                  className="h-[52px] px-7 rounded-lg bg-haem hover:bg-haem-deep text-night font-bold text-base"
+                  disabled={!selectedGroup}
+                  aria-describedby="blood-group-compatibility"
+                  className="h-[52px] px-7 rounded-lg bg-haem enabled:hover:bg-haem-deep text-night font-bold text-base transition-colors duration-200 disabled:bg-night-2 disabled:text-blush-muted disabled:border disabled:border-night-line disabled:cursor-not-allowed"
                 >
                   Start emergency request
                 </button>
                 <Link
                   to="/register-donor"
-                  className="min-h-[44px] inline-flex items-center text-base font-semibold text-blush underline underline-offset-4 decoration-blush-muted hover:decoration-blush"
+                  className="min-h-[44px] inline-flex items-center text-base font-semibold text-blush underline underline-offset-4 decoration-blush-muted hover:decoration-plasma"
                 >
                   Register as a donor
                 </Link>
@@ -274,7 +253,7 @@ export default function HomePage(_props: HomePageProps) {
 
           {/* Mobile and tablet: the drop sits below the form. */}
           <div className="lg:hidden">
-            <BloodDrop className="h-[320px] sm:h-[420px] cursor-crosshair" />
+            <BloodDrop className="h-[320px] sm:h-[420px]" />
           </div>
         </div>
       </section>
@@ -381,9 +360,10 @@ export default function HomePage(_props: HomePageProps) {
           <button
             type="button"
             onClick={handleStartRequest}
-            className="w-full h-[52px] rounded-lg bg-haem text-night font-bold text-base"
+            disabled={!selectedGroup}
+            className="w-full h-[52px] rounded-lg bg-haem text-night font-bold text-base transition-colors duration-200 disabled:bg-night-2 disabled:text-blush-muted disabled:border disabled:border-night-line"
           >
-            Start emergency request
+            {selectedGroup ? `Start emergency request for ${selectedGroup}` : 'Choose a blood group to start'}
           </button>
         </div>,
           document.body

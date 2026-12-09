@@ -14,14 +14,12 @@ import { sanitizeInput } from './middlewares/sanitize.js';
 import { getPublicOtpConfig } from './services/notifications/index.js';
 import { getPublicStats } from './services/stats/statsService.js';
 import { z } from 'zod';
-import { FacilitiesUnavailableError, findNearbyFacilities } from './services/facilities/overpass.js';
 import { reverseGeocode } from './services/geo/reverseGeocode.js';
 import { getLiveOverview } from './services/live/liveOverview.js';
 
-const facilitiesQuerySchema = z.object({
+const coordsQuerySchema = z.object({
   lat: z.coerce.number().min(-90).max(90),
-  lng: z.coerce.number().min(-180).max(180),
-  radiusKm: z.coerce.number().min(1).max(25).optional()
+  lng: z.coerce.number().min(-180).max(180)
 });
 
 export const app = express();
@@ -108,29 +106,9 @@ app.get('/api/v1/stats', async (_req, res, next) => {
   }
 });
 
-// Real nearby hospitals and blood donation points from OpenStreetMap
-app.get('/api/v1/facilities/nearby', globalLimiter, async (req, res, next) => {
-  const parsed = facilitiesQuerySchema.safeParse(req.query);
-  if (!parsed.success) {
-    res.status(400).json({ success: false, error: 'lat and lng are required', code: 'VALIDATION_ERROR' });
-    return;
-  }
-  try {
-    const { lat, lng, radiusKm } = parsed.data;
-    const facilities = await findNearbyFacilities(lat, lng, radiusKm);
-    res.status(200).json({ success: true, source: 'OpenStreetMap', facilities });
-  } catch (err) {
-    if (err instanceof FacilitiesUnavailableError) {
-      res.status(503).json({ success: false, error: err.message, code: 'FACILITIES_UNAVAILABLE' });
-      return;
-    }
-    next(err);
-  }
-});
-
 // City and pincode for a pair of coordinates, used to fill the donor sign-up form
 app.get('/api/v1/geo/reverse', globalLimiter, async (req, res, next) => {
-  const parsed = facilitiesQuerySchema.pick({ lat: true, lng: true }).safeParse(req.query);
+  const parsed = coordsQuerySchema.safeParse(req.query);
   if (!parsed.success) {
     res.status(400).json({ success: false, error: 'lat and lng are required', code: 'VALIDATION_ERROR' });
     return;

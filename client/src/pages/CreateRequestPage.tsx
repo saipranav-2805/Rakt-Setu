@@ -1,14 +1,14 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AlertTriangle, Ambulance, Building, ChevronLeft, ChevronRight, LocateFixed, MapPin, PhoneCall, User } from 'lucide-react';
 import OtpVerification from '../components/OtpVerification';
+import { findNearbyFacilities, preloadFacilityIndex } from '../services/facilities';
 import { ExactMatchToggle, PageHeader, SectionTitle, Stepper } from '../components/ui';
 import {
   ApiError,
   NearbyFacility,
   PublicOtpConfig,
   clearAuthSession,
-  facilitiesAPI,
   getStoredToken,
   getStoredUser,
   requestsAPI
@@ -22,6 +22,11 @@ import {
 interface CreateRequestPageProps {
   publicConfig?: PublicOtpConfig | null;
 }
+
+/** [lng, lat] used for a hand-typed hospital when the person has not shared a location. */
+const CENTRAL_HYDERABAD: [number, number] = [78.4867, 17.385];
+
+class LocationError extends Error {}
 
 export default function CreateRequestPage({ publicConfig }: CreateRequestPageProps) {
   const navigate = useNavigate();
@@ -39,12 +44,15 @@ export default function CreateRequestPage({ publicConfig }: CreateRequestPagePro
   const [exactMatchOnly, setExactMatchOnly] = useState<boolean>(searchParams.get('exact') === '1');
   const [hospitalName, setHospitalName] = useState<string>('');
   const [hospitalAddress, setHospitalAddress] = useState<string>('');
-  // [lng, lat]. Defaults to central Hyderabad until a hospital is picked from the nearby list.
-  const [hospitalCoords, setHospitalCoords] = useState<[number, number]>([78.4867, 17.385]);
+  // [lng, lat] of the hospital picked from the nearby list.
+  const [hospitalCoords, setHospitalCoords] = useState<[number, number]>(CENTRAL_HYDERABAD);
   const [coordsFromPick, setCoordsFromPick] = useState(false);
   const [nearby, setNearby] = useState<NearbyFacility[]>([]);
   const [nearbyLoading, setNearbyLoading] = useState(false);
   const [nearbyError, setNearbyError] = useState('');
+  // [lng, lat] of the person, once they share it; hand-typed hospitals are matched around it.
+  const [deviceCoords, setDeviceCoords] = useState<[number, number] | null>(null);
+  const addressInputRef = useRef<HTMLInputElement | null>(null);
 
   // Verification state
   const [phone, setPhone] = useState<string>(storedUser?.phone || '');
@@ -56,33 +64,39 @@ export default function CreateRequestPage({ publicConfig }: CreateRequestPagePro
 
   const messagePreview = `${unitsNeeded} unit${unitsNeeded > 1 ? 's' : ''} of ${bloodGroup} blood needed for a ${age}-year-old patient at ${hospitalName || 'the hospital'}${hospitalAddress ? `, ${hospitalAddress}` : ''}. Can you donate? Tap to accept or decline.`;
 
-  const searchNearby = async (useDeviceLocation: boolean) => {
+  // Fetch the small tile list as soon as the hospital step opens, so the search itself is instant.
+  useEffect(() => {
+    if (step === 2) preloadFacilityIndex().catch(() => undefined);
+  }, [step]);
+
+  const searchNearby = async () => {
     setNearbyLoading(true);
     setNearbyError('');
+    setNearby([]);
     try {
-      let lat = 17.385;
-      let lng = 78.4867;
-      if (useDeviceLocation) {
-        const position = await new Promise<GeolocationPosition>((resolve, reject) => {
-          if (!navigator.geolocation) {
-            reject(new Error('This browser cannot share a location.'));
-            return;
-          }
-          navigator.geolocation.getCurrentPosition(resolve, () => reject(new Error('Location permission was not given.')), {
-            timeout: 8000
-          });
-        });
-        lat = position.coords.latitude;
-        lng = position.coords.longitude;
-      }
-      const res = await facilitiesAPI.nearby(lat, lng, 10);
-      setNearby(res.data.facilities);
-      if (res.data.facilities.length === 0) setNearbyError('No hospitals found within 10 km. Enter one by hand.');
+      const position = await new Promise<GeolocationPosition>((resolve, reject) => {
+        if (!navigator.geolocation) {
+          reject(new LocationError('This browser cannot share a location. Enter the hospital by hand.'));
+          return;
+        }
+        navigator.geolocation.getCurrentPosition(
+          resolve,
+          () => reject(new LocationError('Location permission was not given. Allow it in your browser, or enter the hospital by hand.')),
+          // A rough, recent fix is plenty to find hospitals and comes back much faster than GPS.
+          { enableHighAccuracy: false, timeout: 10000, maximumAge: 5 * 60 * 1000 }
+        );
+      });
+      const lat = position.coords.latitude;
+      const lng = position.coords.longitude;
+      setDeviceCoords([lng, lat]);
+      const found = await findNearbyFacilities(lat, lng);
+      setNearby(found);
+      if (found.length === 0) setNearbyError('No hospitals found within 25 km. Enter the hospital by hand.');
     } catch (err) {
       setNearbyError(
-        err instanceof Error && !(err as ApiError).status
+        err instanceof LocationError
           ? err.message
-          : 'The hospital map service is busy right now. Try again in a few seconds, or enter the hospital by hand.'
+          : 'Could not load the hospital list. Check your connection, or enter the hospital by hand.'
       );
     } finally {
       setNearbyLoading(false);
@@ -94,6 +108,8 @@ export default function CreateRequestPage({ publicConfig }: CreateRequestPagePro
     setHospitalAddress(facility.address);
     setHospitalCoords([facility.lng, facility.lat]);
     setCoordsFromPick(true);
+    // Some places on the map have no address; ask for the area right away.
+    if (!facility.address) addressInputRef.current?.focus();
   };
 
   const handleSubmitRequest = async (e: React.FormEvent) => {
@@ -114,7 +130,7 @@ export default function CreateRequestPage({ publicConfig }: CreateRequestPagePro
         hospital: {
           name: hospitalName,
           address: hospitalAddress,
-          location: { type: 'Point', coordinates: hospitalCoords },
+          location: { type: 'Point', coordinates: coordsFromPick ? hospitalCoords : deviceCoords ?? CENTRAL_HYDERABAD },
         },
         urgency,
         exactMatchOnly,
@@ -151,8 +167,11 @@ export default function CreateRequestPage({ publicConfig }: CreateRequestPagePro
     setStep(2);
   };
   const goToVerify = () => {
-    if (hospitalName.trim().length < 2 || hospitalAddress.trim().length < 2) {
-      return setError('Enter the hospital’s name and area, or pick one from the list.');
+    if (hospitalName.trim().length < 2) {
+      return setError('Enter the hospital’s name, or pick one from the list.');
+    }
+    if (hospitalAddress.trim().length < 5) {
+      return setError('Enter the hospital’s area (at least 5 characters) so donors know where to go.');
     }
     setError('');
     setStep(3);
@@ -253,16 +272,14 @@ export default function CreateRequestPage({ publicConfig }: CreateRequestPagePro
                 <p className="text-[14.5px] text-[#4A1E28]">
                   Find hospitals and blood banks near you. Your location is used once for this search and isn’t saved.
                 </p>
-                <div className="flex flex-wrap gap-2">
-                  <button type="button" onClick={() => void searchNearby(true)} disabled={nearbyLoading} className="btn btn-dark min-h-[44px]">
+                <button type="button" onClick={() => void searchNearby()} disabled={nearbyLoading} aria-busy={nearbyLoading} className="btn btn-dark min-h-[44px]">
+                  {nearbyLoading ? (
+                    <span className="w-4 h-4 border-2 border-plasma border-t-transparent rounded-full animate-spin" aria-hidden="true" />
+                  ) : (
                     <LocateFixed className="w-4 h-4" aria-hidden="true" />
-                    <span>Hospitals near me</span>
-                  </button>
-                  <button type="button" onClick={() => void searchNearby(false)} disabled={nearbyLoading} className="btn btn-ghost min-h-[44px] bg-white">
-                    <span>Search central Hyderabad</span>
-                  </button>
-                </div>
-                {nearbyLoading && <p className="field-hint step-enter">Looking up hospitals…</p>}
+                  )}
+                  <span>{nearbyLoading ? 'Finding hospitals…' : 'Hospitals near me'}</span>
+                </button>
                 {nearbyError && (
                   <p role="alert" className="field-hint text-[#8E0F22] step-enter">
                     {nearbyError}
@@ -304,10 +321,14 @@ export default function CreateRequestPage({ publicConfig }: CreateRequestPagePro
                 <label htmlFor="req-hospital-address" className="field-label">Area</label>
                 <div className="relative">
                   <MapPin className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#A68A8F]" aria-hidden="true" />
-                  <input id="req-hospital-address" type="text" value={hospitalAddress} onChange={(e) => setHospitalAddress(e.target.value)} placeholder="Jubilee Hills, Hyderabad" className="field pl-10" />
+                  <input ref={addressInputRef} id="req-hospital-address" type="text" value={hospitalAddress} onChange={(e) => setHospitalAddress(e.target.value)} placeholder="Jubilee Hills, Hyderabad" className="field pl-10" />
                 </div>
                 {!coordsFromPick && (
-                  <p className="field-hint mt-1.5">Typed by hand? Donors are matched around central Hyderabad. Pick from the list for exact matching.</p>
+                  <p className="field-hint mt-1.5">
+                    {deviceCoords
+                      ? 'Typed by hand? Donors are matched around your current location. Pick from the list for exact matching.'
+                      : 'Typed by hand? Donors are matched around central Hyderabad. Use “Hospitals near me” or pick from the list for exact matching.'}
+                  </p>
                 )}
               </div>
 

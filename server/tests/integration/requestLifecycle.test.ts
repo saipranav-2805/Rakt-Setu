@@ -6,7 +6,6 @@ import { User } from '../../src/models/User.js';
 import { Donor } from '../../src/models/Donor.js';
 import { RequestModel } from '../../src/models/Request.js';
 import { Acceptance } from '../../src/models/Acceptance.js';
-import { clearFacilitiesCache } from '../../src/services/facilities/overpass.js';
 import { NotificationModel } from '../../src/models/Notification.js';
 import { signRespondToken } from '../../src/services/acceptance/respondToken.js';
 import { OtpChallenge } from '../../src/models/OtpChallenge.js';
@@ -98,38 +97,25 @@ describe('API Integration: End-to-End Request Lifecycle & Business Rules', () =>
       expect(res.body.status).toBe('ok');
     });
 
-    it('GET /api/v1/facilities/nearby requires coordinates', async () => {
-      const res = await request(app).get('/api/v1/facilities/nearby');
+    it('GET /api/v1/geo/reverse requires coordinates', async () => {
+      const res = await request(app).get('/api/v1/geo/reverse');
       expect(res.status).toBe(400);
       expect(res.body.code).toBe('VALIDATION_ERROR');
     });
 
-    it('GET /api/v1/facilities/nearby returns OpenStreetMap hospitals sorted by distance', async () => {
-      clearFacilitiesCache();
-      const body = JSON.stringify({
-        elements: [
-          { type: 'node', id: 2, lat: 17.45, lon: 78.4, tags: { name: 'Far Hospital', amenity: 'hospital' } },
-          { type: 'node', id: 1, lat: 17.4325, lon: 78.4112, tags: { name: 'Near Hospital', amenity: 'hospital' } },
-          { type: 'node', id: 3, lat: 17.43, lon: 78.41, tags: { amenity: 'hospital' } }
-        ]
-      });
-      // The first mirror is busy and answers 200 with an XML error page; the next one works.
-      let calls = 0;
-      const fetchStub = vi.fn(async () => {
-        calls += 1;
-        return calls === 1
-          ? { ok: true, status: 200, text: async () => '<?xml version="1.0"?><osm>runtime error</osm>' }
-          : { ok: true, status: 200, text: async () => body };
-      });
+    it('GET /api/v1/geo/reverse returns the city and pincode for a point', async () => {
+      const fetchStub = vi.fn(async () => ({
+        ok: true,
+        status: 200,
+        json: async () => ({ address: { city: 'Hyderabad', postcode: '500 033' } })
+      }));
       vi.stubGlobal('fetch', fetchStub);
       try {
-        const res = await request(app).get('/api/v1/facilities/nearby?lat=17.432&lng=78.411');
+        const res = await request(app).get('/api/v1/geo/reverse?lat=17.4321&lng=78.4111');
         expect(res.status).toBe(200);
-        expect(res.body.source).toBe('OpenStreetMap');
-        expect(res.body.facilities.map((f: any) => f.name)).toEqual(['Near Hospital', 'Far Hospital']);
+        expect(res.body).toMatchObject({ success: true, city: 'Hyderabad', pincode: '500033' });
       } finally {
         vi.unstubAllGlobals();
-        clearFacilitiesCache();
       }
     });
 
@@ -495,8 +481,10 @@ describe('API Integration: End-to-End Request Lifecycle & Business Rules', () =>
         .set('Authorization', `Bearer ${donorToken}`)
         .send({});
 
-      // Cannot accept cancelled request; returned waitlisted / not incremented
-      expect(acceptRes.body.status).toBe('WAITLISTED');
+      // A cancelled request refuses new acceptances outright and nothing is counted
+      expect(acceptRes.status).toBe(409);
+      expect(acceptRes.body.success).toBe(false);
+      expect(acceptRes.body.error).toMatch(/no longer active/i);
       const reqDoc = await RequestModel.findById(cancelRequestId);
       expect(reqDoc?.unitsConfirmed).toBe(0);
       expect(reqDoc?.state).toBe('CANCELLED');
