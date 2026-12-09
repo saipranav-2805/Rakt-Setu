@@ -82,7 +82,7 @@ export default function CreateRequestPage({ publicConfig }: CreateRequestPagePro
       setNearbyError(
         err instanceof Error && !(err as ApiError).status
           ? err.message
-          : 'Hospital lookup is unavailable right now. Enter the hospital by hand.'
+          : 'The hospital map service is busy right now. Try again in a few seconds, or enter the hospital by hand.'
       );
     } finally {
       setNearbyLoading(false);

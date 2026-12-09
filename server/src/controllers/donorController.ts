@@ -7,6 +7,8 @@ import {
 } from '../middlewares/auth.js';
 import mongoose from 'mongoose';
 import { Donor } from '../models/Donor.js';
+import { RefreshToken } from '../models/RefreshToken.js';
+import { getRefreshCookieBaseOptions } from './authController.js';
 import { RequestModel } from '../models/Request.js';
 import { NotificationModel } from '../models/Notification.js';
 import { Acceptance } from '../models/Acceptance.js';
@@ -197,6 +199,9 @@ export async function deleteDonorData(
     await Donor.findOneAndDelete({ userId: user._id });
     user.status = 'banned'; // Or soft delete
     await user.save();
+    // End every session for this account.
+    await RefreshToken.updateMany({ userId: user._id, revokedAt: null }, { $set: { revokedAt: new Date() } }).exec();
+    res.clearCookie('refreshToken', getRefreshCookieBaseOptions());
 
     res.status(200).json({
       success: true,

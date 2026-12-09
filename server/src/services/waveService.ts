@@ -314,7 +314,7 @@ export async function triggerWave(requestId: string, waveNumber: number): Promis
         donorBloodGroup: c.donor.bloodGroup,
         patientBloodGroup: request.patient.bloodGroup,
         stats: c.donor.stats,
-        lastActiveAt: c.donor.lastDonationAt
+        lastActiveAt: (c.donor as any).updatedAt ?? undefined
       }));
 
       const ranked = rankCandidates(rankingInputs);
@@ -375,6 +375,7 @@ export async function triggerWave(requestId: string, waveNumber: number): Promis
               : {})
           });
           notifId = notif._id;
+          await Donor.findByIdAndUpdate(candidateMatch.donor._id, { $inc: { 'stats.notified': 1 } });
 
           const populatedDonor = await Donor.findById(candidateMatch.donor._id).populate('userId');
           const targetDonor = populatedDonor || candidateMatch.donor;

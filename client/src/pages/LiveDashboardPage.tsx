@@ -163,19 +163,6 @@ export default function LiveDashboardPage() {
     fetchRequest();
   }, [fetchRequest]);
 
-  // Continuous fallback polling every 2s while search is active
-  useEffect(() => {
-    if (!request) return;
-    const isTerminal = request.state === 'FULFILLED' || request.state === 'CANCELLED' || request.state === 'EXPIRED';
-    if (isTerminal) return;
-
-    const interval = setInterval(() => {
-      fetchRequest();
-    }, 2000);
-
-    return () => clearInterval(interval);
-  }, [request?.state, fetchRequest]);
-
   // Reload latest request state if backend wakes from cold-start sleep
   useEffect(() => {
     const handleServerAwake = () => {
@@ -192,6 +179,19 @@ export default function LiveDashboardPage() {
   const { data: sseEvent, connected } = useEventSource(sseUrl, {
     onReconnect: fetchRequest
   });
+
+  // Poll every 2s only while the live stream is down; the stream itself pushes updates otherwise.
+  useEffect(() => {
+    if (!request) return;
+    const isTerminal = request.state === 'FULFILLED' || request.state === 'CANCELLED' || request.state === 'EXPIRED';
+    if (isTerminal || connected) return;
+
+    const interval = setInterval(() => {
+      fetchRequest();
+    }, 2000);
+
+    return () => clearInterval(interval);
+  }, [request?.state, connected, fetchRequest]);
 
   useEffect(() => {
     if (!sseEvent) return;
@@ -212,16 +212,25 @@ export default function LiveDashboardPage() {
       sseEvent.type === 'acceptance.waitlisted' ||
       sseEvent.type === 'request.fulfilled' ||
       sseEvent.type === 'DONOR_ACCEPTED' ||
-      sseEvent.type === 'DONOR_WAITLISTED'
+      sseEvent.type === 'DONOR_WAITLISTED' ||
+      sseEvent.type === 'REQUEST_CLOSED' ||
+      sseEvent.type === 'REQUEST_EXPIRED'
     ) {
       fetchRequest();
     }
   }, [sseEvent, fetchRequest]);
 
   const copyShareLink = () => {
-    navigator.clipboard.writeText(window.location.href);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2500);
+    const done = () => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2500);
+    };
+    // The clipboard can be blocked (plain http, denied permission); fall back to a manual copy.
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(window.location.href).then(done, () => window.prompt('Copy this link', window.location.href));
+    } else {
+      window.prompt('Copy this link', window.location.href);
+    }
   };
 
   const handleSimulateDonorResponse = async () => {
@@ -351,7 +360,7 @@ export default function LiveDashboardPage() {
       {/* ── Main Status Card ── */}
       <div className={`rounded-2xl shadow-[0_24px_48px_-28px_rgba(0,0,0,0.85)] border p-4 sm:p-8 ${
         isFulfilled
-          ? 'bg-gradient-to-br from-emerald-50 to-teal-50 border-emerald-400/40'
+          ? 'bg-emerald-950/40 border-emerald-400/40'
           : 'bg-night-2 border-night-line'
       }`}>
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 mb-6">
@@ -426,7 +435,7 @@ export default function LiveDashboardPage() {
 
       {/* ── Demo Acceleration Banner (only for synthetic demo requests) ── */}
       {!isFulfilled && request.isDemo === true && (
-        <div className="bg-gradient-to-r from-amber-500/10 via-blood-500/10 to-emerald-500/10 border border-plasma/50/40 rounded-2xl p-4 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs shadow-[0_24px_48px_-28px_rgba(0,0,0,0.85)]">
+        <div className="bg-gradient-to-r from-amber-500/10 via-blood-500/10 to-emerald-500/10 border border-plasma/40 rounded-2xl p-4 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs shadow-[0_24px_48px_-28px_rgba(0,0,0,0.85)]">
           <div className="flex items-center space-x-2.5 text-blush-muted">
             <Zap className="w-4 h-4 text-amber-600 flex-shrink-0 animate-bounce" aria-hidden="true" />
             <div>

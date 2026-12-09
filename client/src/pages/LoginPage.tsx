@@ -7,6 +7,7 @@ import RequestsNearYou from '../components/RequestsNearYou';
 import {
   ApiError,
   PublicOtpConfig,
+  authAPI,
   clearAuthSession,
   demoAPI,
   getStoredToken,
@@ -40,7 +41,13 @@ export default function LoginPage({ publicConfig }: LoginPageProps) {
     if (safeRedirect) navigate(safeRedirect, { replace: true });
   };
 
-  const handleSignOut = () => {
+  const handleSignOut = async () => {
+    // End the session on the server first, or its cookie would sign you straight back in.
+    try {
+      await authAPI.logout();
+    } catch {
+      /* the server may be asleep; still sign out here */
+    }
     clearAuthSession();
     setCurrentUser(null);
     setVerified(false);

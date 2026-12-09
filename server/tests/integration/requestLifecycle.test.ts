@@ -106,16 +106,21 @@ describe('API Integration: End-to-End Request Lifecycle & Business Rules', () =>
 
     it('GET /api/v1/facilities/nearby returns OpenStreetMap hospitals sorted by distance', async () => {
       clearFacilitiesCache();
-      const fetchStub = vi.fn(async () => ({
-        ok: true,
-        json: async () => ({
-          elements: [
-            { type: 'node', id: 2, lat: 17.45, lon: 78.4, tags: { name: 'Far Hospital', amenity: 'hospital' } },
-            { type: 'node', id: 1, lat: 17.4325, lon: 78.4112, tags: { name: 'Near Hospital', amenity: 'hospital' } },
-            { type: 'node', id: 3, lat: 17.43, lon: 78.41, tags: { amenity: 'hospital' } }
-          ]
-        })
-      }));
+      const body = JSON.stringify({
+        elements: [
+          { type: 'node', id: 2, lat: 17.45, lon: 78.4, tags: { name: 'Far Hospital', amenity: 'hospital' } },
+          { type: 'node', id: 1, lat: 17.4325, lon: 78.4112, tags: { name: 'Near Hospital', amenity: 'hospital' } },
+          { type: 'node', id: 3, lat: 17.43, lon: 78.41, tags: { amenity: 'hospital' } }
+        ]
+      });
+      // The first mirror is busy and answers 200 with an XML error page; the next one works.
+      let calls = 0;
+      const fetchStub = vi.fn(async () => {
+        calls += 1;
+        return calls === 1
+          ? { ok: true, status: 200, text: async () => '<?xml version="1.0"?><osm>runtime error</osm>' }
+          : { ok: true, status: 200, text: async () => body };
+      });
       vi.stubGlobal('fetch', fetchStub);
       try {
         const res = await request(app).get('/api/v1/facilities/nearby?lat=17.432&lng=78.411');

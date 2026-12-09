@@ -12,7 +12,7 @@ import { useEffect, useRef } from 'react';
 const STIFFNESS = 150; // spring constant (1/s²)
 const DAMPING_RATIO = 0.74; // < 1 gives a small overshoot (about 3% of the distance)
 const DAMPING = 2 * DAMPING_RATIO * Math.sqrt(STIFFNESS);
-const QUIET_MS = 170; // wheel silence that ends a trackpad gesture (and its inertia)
+const QUIET_MS = 110; // wheel silence that ends a gesture; the next wheel event then counts as a new one
 const SUBSTEP = 1 / 240;
 
 function headerHeight(): number {
@@ -68,8 +68,11 @@ export function useHomeSnap(enabled: boolean, paused = false) {
 
     let frame: number | null = null;
     let animating = false;
+    let moveTarget = 0;
+    let moveDir = 0;
     let lastWheelAt = 0;
     let lastWheelAbs = 0;
+    let lastWheelDir = 0;
     let gestureUsed = false;
 
     const active = () => desktop.matches && !reduced.matches && !pausedRef.current && !dialogOpen();
@@ -80,12 +83,18 @@ export function useHomeSnap(enabled: boolean, paused = false) {
       animating = false;
     };
 
+    // Retargeting mid-flight keeps the current speed, so a quick second scroll flows on to the next
+    // section instead of stopping first.
+    let carriedVel = 0;
     const animateTo = (target: number) => {
-      stop();
+      const wasAnimating = animating;
+      if (frame !== null) cancelAnimationFrame(frame);
+      frame = null;
       let pos = window.scrollY;
-      let vel = 0;
+      let vel = wasAnimating ? carriedVel : 0;
       let last = performance.now();
       animating = true;
+      moveTarget = target;
       const tick = (now: number) => {
         let dt = Math.min((now - last) / 1000, 1 / 20);
         last = now;
@@ -96,6 +105,7 @@ export function useHomeSnap(enabled: boolean, paused = false) {
           pos += vel * h;
           dt -= h;
         }
+        carriedVel = vel;
         if (Math.abs(pos - target) < 0.5 && Math.abs(vel) < 8) {
           window.scrollTo({ top: target, behavior: 'instant' as ScrollBehavior });
           frame = null;
@@ -110,9 +120,11 @@ export function useHomeSnap(enabled: boolean, paused = false) {
 
     const move = (dir: number) => {
       const points = snapPoints();
-      const y = window.scrollY;
+      // Going the same way as a move already under way continues from where that move ends.
+      const y = animating && dir === moveDir ? moveTarget : window.scrollY;
       const target = dir > 0 ? points.find((p) => p > y + 4) : [...points].reverse().find((p) => p < y - 4);
       if (target === undefined) return false;
+      moveDir = dir;
       animateTo(target);
       return true;
     };
@@ -127,11 +139,15 @@ export function useHomeSnap(enabled: boolean, paused = false) {
       const abs = Math.abs(e.deltaY);
       const quiet = now - lastWheelAt > QUIET_MS;
       // A fresh, clearly stronger push during a trackpad's inertia tail counts as a new gesture.
-      const freshPush = !animating && abs > 40 && abs > lastWheelAbs * 2.5;
+      const freshPush = abs > 40 && abs > lastWheelAbs * 2.5;
+      const reversed = dir !== lastWheelDir;
       lastWheelAt = now;
       lastWheelAbs = abs;
-      if (quiet || freshPush) gestureUsed = false;
-      if (gestureUsed || animating) return;
+      lastWheelDir = dir;
+      if (quiet || freshPush || reversed) gestureUsed = false;
+      // Wheel events of one flick (including a trackpad's coasting tail) are ignored once it has
+      // moved a section; any new push, or a change of direction, moves again right away.
+      if (gestureUsed) return;
       gestureUsed = move(dir);
     };
 
@@ -149,7 +165,7 @@ export function useHomeSnap(enabled: boolean, paused = false) {
         return;
       } else return;
       e.preventDefault();
-      if (!animating) move(dir);
+      move(dir);
     };
 
     // Grabbing the scrollbar or touching the page hands control straight back.

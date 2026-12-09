@@ -27,6 +27,24 @@ export default function ServerWakeOverlay({ onAwake }: ServerWakeOverlayProps) {
   const visibleRef = useRef(visible);
   visibleRef.current = visible;
 
+  // Keep the overlay mounted while it fades out, so the site eases into view instead of popping in.
+  const [mountedForFade, setMountedForFade] = useState(visible);
+  const [fadingOut, setFadingOut] = useState(false);
+  useEffect(() => {
+    if (visible) {
+      setMountedForFade(true);
+      setFadingOut(false);
+      return;
+    }
+    if (!mountedForFade) return;
+    setFadingOut(true);
+    const t = window.setTimeout(() => {
+      setMountedForFade(false);
+      setFadingOut(false);
+    }, 550);
+    return () => window.clearTimeout(t);
+  }, [visible]); // eslint-disable-line react-hooks/exhaustive-deps
+
   useEffect(() => {
     let mounted = true;
     let polling = false;
@@ -154,7 +172,7 @@ export default function ServerWakeOverlay({ onAwake }: ServerWakeOverlayProps) {
     };
   }, []);
 
-  if (!visible) return null;
+  if (!visible && !mountedForFade) return null;
 
   const progressPercent = Math.min(92, Math.max(12, Math.round((elapsedSeconds / 60) * 100)));
 
@@ -162,7 +180,9 @@ export default function ServerWakeOverlay({ onAwake }: ServerWakeOverlayProps) {
     <div
       role="status"
       aria-live="polite"
-      className="fixed inset-0 z-[100] bg-[#1A060B]/85 backdrop-blur-md flex items-center justify-center p-4"
+      className={`fixed inset-0 z-[100] bg-[#1A060B]/85 backdrop-blur-md flex items-center justify-center p-4 transition-opacity duration-500 ease-out motion-reduce:transition-none ${
+        fadingOut ? 'opacity-0 pointer-events-none' : 'opacity-100'
+      }`}
     >
       <div className="w-full max-w-md bg-night-2 text-blush rounded-[26px] border border-night-line shadow-[0_40px_80px_-30px_rgba(0,0,0,0.9)] p-7 sm:p-8 text-center space-y-6">
         <div className="relative mx-auto w-20 h-20 flex items-center justify-center">

@@ -15,7 +15,8 @@ import { getCompatibleBloodGroups } from '../constants/bloodCompatibility.js';
 import { triggerWave, scheduleRequestExpiry, cancelRequestTimers } from '../services/waveService.js';
 import { sseManager } from '../services/sse/sseManager.js';
 import { appendAuditEvent } from '../services/audit/hashChain.js';
-import { acceptRequestForDonor } from '../services/acceptance/acceptService.js';
+import { transitionRequestState } from '../services/stateMachine/transition.js';
+import { acceptRequestForDonor, declineRequestForDonor } from '../services/acceptance/acceptService.js';
 import { verifyRespondToken } from '../services/acceptance/respondToken.js';
 import { TERMINAL_STATES } from '../constants/requestStates.js';
 import { env } from '../config/env.js';
@@ -247,6 +248,70 @@ export async function getPublicRequestByCode(
 }
 
 /**
+ * Donor decline from the signed respond link (or a signed-in donor account). Mirrors acceptRequest:
+ * the donor must have been notified for this request.
+ */
+export async function declineRequest(
+  req: AuthenticatedRequest,
+  res: Response,
+  next?: NextFunction
+): Promise<void> {
+  try {
+    const idOrCode = req.params.id as string;
+    const token = typeof req.query.t === 'string' ? req.query.t : undefined;
+
+    const targetReq = mongoose.isValidObjectId(idOrCode)
+      ? await RequestModel.findById(idOrCode)
+      : await RequestModel.findOne({ code: idOrCode });
+    if (!targetReq) {
+      res.status(404).json({ success: false, error: 'Request not found', code: 'REQUEST_NOT_FOUND' });
+      return;
+    }
+
+    let donor = null;
+    let donorUser: any = null;
+    if (token) {
+      const payload = verifyRespondToken(token);
+      if (!payload || payload.requestId !== targetReq._id.toString()) {
+        res.status(403).json({
+          success: false,
+          error: 'This response link is invalid or has expired',
+          code: 'INVALID_RESPOND_TOKEN'
+        });
+        return;
+      }
+      donor = await Donor.findById(payload.donorId).populate('userId');
+      if (donor) donorUser = donor.userId;
+    } else if (req.user) {
+      donor = await Donor.findOne({ userId: req.user._id });
+      donorUser = req.user;
+    } else {
+      res.status(401).json({
+        success: false,
+        error: 'Sign in or use the link you were sent to respond',
+        code: 'AUTH_REQUIRED'
+      });
+      return;
+    }
+    if (!donor) {
+      res.status(404).json({ success: false, error: 'Donor profile required', code: 'DONOR_NOT_FOUND' });
+      return;
+    }
+
+    const notif = await NotificationModel.findOne({ requestId: targetReq._id, donorId: donor._id });
+    if (!notif) {
+      res.status(403).json({ success: false, error: 'You were not notified about this request', code: 'NOT_NOTIFIED' });
+      return;
+    }
+
+    const result = await declineRequestForDonor({ donor, donorUser, notificationId: notif._id });
+    res.status(200).json({ success: true, ...(result.alreadyResponded ? { alreadyResponded: true } : {}) });
+  } catch (err) {
+    forwardError(err, next);
+  }
+}
+
+/**
  * Donor acceptance. The donor is identified either by a logged-in donor account or by the
  * signed token in the respond link they were sent. In both cases the donor must actually
  * have been notified for this request, so nobody can accept on someone else's behalf.
@@ -391,16 +456,30 @@ export async function closeRequest(
       return;
     }
 
-    request.state = state === 'CANCELLED' ? 'CANCELLED' : 'FULFILLED';
-    await request.save();
+    const targetState = state === 'CANCELLED' ? 'CANCELLED' : 'FULFILLED';
+    // Go through the state machine so illegal moves are refused and the change is audited.
+    const result = await transitionRequestState({
+      requestId: request._id.toString(),
+      targetState,
+      actor: user._id.toString(),
+      ...(reason ? { reason: String(reason) } : {})
+    });
+    if (!result.success || !result.request) {
+      res.status(409).json({
+        success: false,
+        error: `This request is already ${request.state.toLowerCase().replace(/_/g, ' ')} and cannot be changed to ${targetState.toLowerCase()}.`,
+        code: 'INVALID_STATE_TRANSITION'
+      });
+      return;
+    }
     cancelRequestTimers(request._id.toString());
 
     sseManager.broadcastToRequest(request._id.toString(), {
       type: 'REQUEST_CLOSED',
-      payload: { state: request.state, reason }
+      payload: { state: result.request.state, reason }
     });
 
-    res.status(200).json({ success: true, request });
+    res.status(200).json({ success: true, request: result.request });
   } catch (err) {
     forwardError(err, next);
   }
