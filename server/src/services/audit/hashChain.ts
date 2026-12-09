@@ -33,7 +33,25 @@ export const GENESIS_HASH = '0'.repeat(64);
  * Append a tamper-evident hash-chained audit event
  * Each event hashes the previous one, so tampering is detectable.
  */
-export async function appendAuditEvent(params: {
+const scopedAuditQueues = new Map<string, Promise<unknown>>();
+
+/** Runs appends for one chainScope strictly one after another so two writers never share a prevHash. */
+function enqueueScopedAppend<T>(chainScope: string, task: () => Promise<T>): Promise<T> {
+  const prev = scopedAuditQueues.get(chainScope) ?? Promise.resolve();
+  const next = prev.then(task, task);
+  const settled = next.then(
+    () => undefined,
+    () => undefined
+  );
+  scopedAuditQueues.set(chainScope, settled);
+  return next.finally(() => {
+    if (scopedAuditQueues.get(chainScope) === settled) {
+      scopedAuditQueues.delete(chainScope);
+    }
+  });
+}
+
+export function appendAuditEvent(params: {
   requestId?: any;
   actor: string;
   type: string;
@@ -47,6 +65,14 @@ export async function appendAuditEvent(params: {
   const chainScope =
     params.chainScope ||
     (isDemo && params.demoScenarioId ? `demo:${params.demoScenarioId}` : 'prod');
+  return enqueueScopedAppend(chainScope, () => appendAuditEventNow(params, isDemo, chainScope));
+}
+
+async function appendAuditEventNow(
+  params: Parameters<typeof appendAuditEvent>[0],
+  isDemo: boolean,
+  chainScope: string
+): Promise<IAuditEvent> {
 
   // Get the most recent audit event in this chainScope so demo chains never pollute prod
   const lastEvent = await AuditEvent.findOne({ chainScope })

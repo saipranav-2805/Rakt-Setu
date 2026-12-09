@@ -409,6 +409,8 @@ export const requestsAPI = {
   getByCode: (code: string) => api.get(`/requests/${code}`),
   accept: (idOrCode: string, body?: any, query?: string) =>
     api.post(`/requests/${idOrCode}/accept${query ? `?${query}` : ''}`, body || {}),
+  decline: (idOrCode: string, query?: string) =>
+    api.post(`/requests/${idOrCode}/decline${query ? `?${query}` : ''}`, {}),
   simulateAccept: (code: string) => api.post(`/requests/${code}/simulate-accept`),
   close: (id: string, reason: string) => api.post(`/requests/${id}/close`, { reason })
 };
@@ -610,6 +612,11 @@ export const facilitiesAPI = {
     api.get<{ success: boolean; source: string; facilities: NearbyFacility[] }>('/facilities/nearby', {
       params: { lat, lng, radiusKm }
     })
+};
+
+export const geoAPI = {
+  reverse: (lat: number, lng: number) =>
+    api.get<{ success: boolean; city: string; pincode: string }>('/geo/reverse', { params: { lat, lng } })
 };
 
 export const liveAPI = {

@@ -57,14 +57,15 @@ export async function getLiveOverview(): Promise<LiveOverview> {
     Acceptance.estimatedDocumentCount(),
     AuditEvent.estimatedDocumentCount(),
     AuditEvent.countDocuments({ isDemo: true }),
-    RequestModel.find({}).sort({ createdAt: -1 }).limit(8).lean().exec(),
+    RequestModel.find({ isDemo: true }).sort({ createdAt: -1 }).limit(8).lean().exec(),
     AuditEvent.find({}).sort({ createdAt: -1, _id: -1 }).limit(14).lean().exec()
   ]);
 
   const requestCodes = new Map<string, string>();
   const ids = recentAuditDocs.map((a) => a.requestId).filter(Boolean);
   if (ids.length) {
-    const rows = await RequestModel.find({ _id: { $in: ids } }).select('code').lean().exec();
+    const rows = await RequestModel.find({ _id: { $in: ids }, isDemo: true }).select('code').lean().exec();
+    // Codes of real emergencies are never published here.
     rows.forEach((r) => requestCodes.set(String(r._id), r.code));
   }
 

@@ -18,7 +18,7 @@ const OVERPASS_URLS = process.env.OVERPASS_URL?.trim()
       'https://overpass.kumi.systems/api/interpreter',
       'https://overpass.private.coffee/api/interpreter'
     ];
-const CACHE_TTL_MS = 10 * 60 * 1000;
+const CACHE_TTL_MS = 30 * 60 * 1000;
 const cache = new Map<string, { at: number; items: Facility[] }>();
 
 export class FacilitiesUnavailableError extends Error {
@@ -100,32 +100,44 @@ way["healthcare"="blood_donation"](around:${radiusM},${lat},${lng});
 
   try {
     let json: { elements?: OverpassElement[] } | undefined;
-    let lastError = 'no response';
-    for (const url of OVERPASS_URLS) {
-      try {
-        const res = await fetch(url, {
-          method: 'POST',
-          headers: {
-            'content-type': 'application/x-www-form-urlencoded',
-            accept: 'application/json',
-            'user-agent': 'RaktSetu-portfolio/1.0 (https://github.com/saipranav-2805/Rakt-Setu)'
-          },
-          body: `data=${encodeURIComponent(query)}`,
-          signal: AbortSignal.timeout(9_000)
-        });
-        if (!res.ok) {
-          lastError = `${new URL(url).host} responded ${res.status}`;
-          logger.warn('[facilities] Overpass mirror failed', { error: lastError });
-          continue;
+    // The public servers are volunteer-run and often busy. Try every mirror, then once more after a
+    // short pause before giving up.
+    for (let round = 0; round < 2 && !json; round++) {
+      if (round > 0) await new Promise((r) => setTimeout(r, 1200));
+      for (const url of OVERPASS_URLS) {
+        try {
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: {
+              'content-type': 'application/x-www-form-urlencoded',
+              accept: 'application/json',
+              'user-agent': 'RaktSetu-portfolio/1.0 (https://github.com/saipranav-2805/Rakt-Setu)'
+            },
+            body: `data=${encodeURIComponent(query)}`,
+            signal: AbortSignal.timeout(8_000)
+          });
+          const text = await res.text();
+          // A busy server answers 200 with an XML error page, so check the body, not just the status.
+          if (!res.ok || !text.trimStart().startsWith('{')) {
+            logger.warn('[facilities] Overpass mirror failed', { host: new URL(url).host, status: res.status });
+            continue;
+          }
+          const parsed = JSON.parse(text) as { elements?: OverpassElement[]; remark?: string };
+          if (!Array.isArray(parsed.elements)) {
+            logger.warn('[facilities] Overpass mirror returned no elements', { host: new URL(url).host, remark: parsed.remark });
+            continue;
+          }
+          json = parsed;
+          break;
+        } catch (mirrorErr: any) {
+          logger.warn('[facilities] Overpass mirror failed', {
+            host: new URL(url).host,
+            error: mirrorErr?.message ?? 'request failed'
+          });
         }
-        json = (await res.json()) as { elements?: OverpassElement[] };
-        break;
-      } catch (mirrorErr: any) {
-        lastError = `${new URL(url).host}: ${mirrorErr?.message ?? 'request failed'}`;
-        logger.warn('[facilities] Overpass mirror failed', { error: lastError });
       }
     }
-    if (!json) throw new FacilitiesUnavailableError(lastError);
+    if (!json) throw new FacilitiesUnavailableError();
     const items = parseOverpass(json.elements ?? [], lat, lng);
     cache.set(key, { at: Date.now(), items });
     if (cache.size > 200) cache.delete(cache.keys().next().value as string);

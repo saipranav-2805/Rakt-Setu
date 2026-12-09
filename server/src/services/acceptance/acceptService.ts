@@ -26,23 +26,6 @@ async function notifyRequesterOfAcceptance(
   });
 }
 
-const scopedAuditQueues = new Map<string, Promise<unknown>>();
-
-function enqueueScopedAudit<T>(chainScope: string, task: () => Promise<T>): Promise<T> {
-  const prev = scopedAuditQueues.get(chainScope) ?? Promise.resolve();
-  const next = prev.then(task, task);
-  const settled = next.then(
-    () => undefined,
-    () => undefined
-  );
-  scopedAuditQueues.set(chainScope, settled);
-  return next.finally(() => {
-    if (scopedAuditQueues.get(chainScope) === settled) {
-      scopedAuditQueues.delete(chainScope);
-    }
-  });
-}
-
 export interface AcceptRequestForDonorParams {
   requestIdOrCode: string;
   donor: IDonor;
@@ -102,6 +85,14 @@ export async function acceptRequestForDonor(
 
   if (!targetReq) {
     return { success: false, statusCode: 404, error: 'Request not found' };
+  }
+
+  if (['CANCELLED', 'EXPIRED', 'REJECTED'].includes(targetReq.state)) {
+    return {
+      success: false,
+      statusCode: 409,
+      error: `This request is no longer active (${targetReq.state.toLowerCase()}).`
+    };
   }
 
   const id = targetReq._id;
@@ -245,11 +236,10 @@ export async function acceptRequestForDonor(
     });
   }
 
-  // 7. Append hash-chained audit event (serialized per chainScope to avoid hash-chain forks)
+  // 7. Append hash-chained audit event (appendAuditEvent serializes per chainScope)
   const chainScope =
     targetReq.isDemo && targetReq.demoScenarioId ? `demo:${targetReq.demoScenarioId}` : 'prod';
-  await enqueueScopedAudit(chainScope, () =>
-    appendAuditEvent({
+  await appendAuditEvent({
       requestId: idStr,
       actor: donorUser._id.toString(),
       type: `DONOR_${acceptanceStatus}`,
@@ -262,8 +252,7 @@ export async function acceptRequestForDonor(
             chainScope
           }
         : { chainScope })
-    })
-  );
+  });
 
   if (!targetReq.isDemo && acceptanceStatus === 'ACCEPTED') {
     void notifyRequesterOfAcceptance(targetReq, donor.bloodGroup, updatedRequest?.unitsConfirmed ?? 0);
@@ -309,8 +298,7 @@ export async function declineRequestForDonor(params: {
   const demoExpiresAt = targetReq?.demoExpiresAt || updatedNotif.demoExpiresAt;
   const chainScope = isDemo && demoScenarioId ? `demo:${demoScenarioId}` : 'prod';
 
-  await enqueueScopedAudit(chainScope, () =>
-    appendAuditEvent({
+  await appendAuditEvent({
       requestId: updatedNotif.requestId.toString(),
       actor: donorUser?._id ? donorUser._id.toString() : donor.userId.toString(),
       type: 'DONOR_DECLINED',
@@ -323,8 +311,7 @@ export async function declineRequestForDonor(params: {
             chainScope
           }
         : { chainScope })
-    })
-  );
+  });
 
   return {
     success: true,

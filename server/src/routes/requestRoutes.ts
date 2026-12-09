@@ -5,6 +5,7 @@ import {
   getPublicRequestByCode,
   streamRequestUpdates,
   acceptRequest,
+  declineRequest,
   closeRequest,
   reportSuspiciousRequest,
   simulateDonorAcceptance,
@@ -132,6 +133,13 @@ router.post(
   optionalAuth,
   validate(acceptRequestSchema),
   acceptRequest
+);
+router.post(
+  '/:id/decline',
+  validate(requestIdParamSchema, 'params'),
+  validate(acceptRequestQuerySchema, 'query'),
+  optionalAuth,
+  declineRequest
 );
 router.post(
   '/:id/simulate-accept',

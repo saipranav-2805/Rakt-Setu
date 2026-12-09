@@ -10,6 +10,7 @@ import {
   PublicOtpConfig,
   clearAuthSession,
   donorsAPI,
+  geoAPI,
   getStoredToken,
   getStoredUser
 } from '../services/api';
@@ -75,6 +76,7 @@ export default function DonorOnboardingPage({ publicConfig }: DonorOnboardingPag
   const [weightKg, setWeightKg] = useState<number>(60);
   const [city, setCity] = useState('');
   const [pincode, setPincode] = useState('');
+  const [autoFilled, setAutoFilled] = useState(false);
   const [maxTravelKm, setMaxTravelKm] = useState(15);
   const [lastDonationAt, setLastDonationAt] = useState('');
   const [location, setLocation] = useState<LocationState>({ status: 'none' });
@@ -109,6 +111,16 @@ export default function DonorOnboardingPage({ publicConfig }: DonorOnboardingPag
         setLocation({ status: 'gps', coords: [lng, lat], near });
         if (near && !city) setCity(near);
         setError('');
+        // Fill city and pincode from the saved point so they are not asked for twice.
+        geoAPI
+          .reverse(lat, lng)
+          .then((res) => {
+            const { city: foundCity, pincode: foundPin } = res.data;
+            if (foundCity) setCity((current) => (!current || current === near ? foundCity : current));
+            if (foundPin) setPincode((current) => current || foundPin);
+            if (foundCity || foundPin) setAutoFilled(true);
+          })
+          .catch(() => undefined);
       },
       () => setLocation({ status: 'denied' }),
       { enableHighAccuracy: false, timeout: 15000, maximumAge: 10 * 60 * 1000 }
@@ -435,6 +447,7 @@ export default function DonorOnboardingPage({ publicConfig }: DonorOnboardingPag
                   />
                 </div>
               </div>
+              {autoFilled && <p className="field-hint -mt-2 step-enter">City and pincode were filled in from your location. Edit them if they are wrong.</p>}
 
               {errorBox}
 

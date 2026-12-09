@@ -79,7 +79,8 @@ export async function findEligibleCandidates(
             { weightKg: { $exists: false } },
             { weightKg: { $gte: COOLDOWN_CONFIG.MIN_WEIGHT_KG } }
           ],
-          ...(options.seededOnly ? { isSeeded: true } : {}),
+          // Demo runs alert only seeded donors; real emergencies never draw from the seeded pool.
+          ...(options.seededOnly ? { isSeeded: true } : { isSeeded: { $ne: true } }),
           ...(options.excludeUserId ? { userId: { $ne: new Types.ObjectId(String(options.excludeUserId)) } } : {})
         }
       }
@@ -103,8 +104,11 @@ export async function findEligibleCandidates(
 
   const results = await Donor.aggregate(pipeline).exec();
 
-  return results.map((doc: any) => ({
-    donor: doc,
-    distanceKm: Number((doc.distanceMeters / 1000).toFixed(2))
-  }));
+  return results
+    .map((doc: any) => ({
+      donor: doc,
+      distanceKm: Number((doc.distanceMeters / 1000).toFixed(2))
+    }))
+    // Respect how far each donor said they are willing to travel.
+    .filter((c) => !(c.donor.maxTravelKm > 0) || c.distanceKm <= c.donor.maxTravelKm);
 }

@@ -15,6 +15,7 @@ import { getPublicOtpConfig } from './services/notifications/index.js';
 import { getPublicStats } from './services/stats/statsService.js';
 import { z } from 'zod';
 import { FacilitiesUnavailableError, findNearbyFacilities } from './services/facilities/overpass.js';
+import { reverseGeocode } from './services/geo/reverseGeocode.js';
 import { getLiveOverview } from './services/live/liveOverview.js';
 
 const facilitiesQuerySchema = z.object({
@@ -123,6 +124,21 @@ app.get('/api/v1/facilities/nearby', globalLimiter, async (req, res, next) => {
       res.status(503).json({ success: false, error: err.message, code: 'FACILITIES_UNAVAILABLE' });
       return;
     }
+    next(err);
+  }
+});
+
+// City and pincode for a pair of coordinates, used to fill the donor sign-up form
+app.get('/api/v1/geo/reverse', globalLimiter, async (req, res, next) => {
+  const parsed = facilitiesQuerySchema.pick({ lat: true, lng: true }).safeParse(req.query);
+  if (!parsed.success) {
+    res.status(400).json({ success: false, error: 'lat and lng are required', code: 'VALIDATION_ERROR' });
+    return;
+  }
+  try {
+    const place = await reverseGeocode(parsed.data.lat, parsed.data.lng);
+    res.status(200).json({ success: true, city: place?.city ?? '', pincode: place?.pincode ?? '' });
+  } catch (err) {
     next(err);
   }
 });

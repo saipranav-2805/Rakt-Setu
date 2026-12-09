@@ -853,7 +853,7 @@ export async function getDemoScenarioState(scenarioId: string) {
         donorBloodGroup: donor.bloodGroup,
         patientBloodGroup: request.patient.bloodGroup,
         stats: donor.stats,
-        lastActiveAt: donor.lastDonationAt
+        lastActiveAt: donor.updatedAt ?? undefined
       });
 
       metaByDonorId.set(donorId, {

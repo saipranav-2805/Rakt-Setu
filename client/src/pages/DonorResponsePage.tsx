@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { requestsAPI } from '../services/api';
+import { ApiError, requestsAPI } from '../services/api';
 import { CheckCircle2, XCircle, ShieldCheck, Heart, AlertTriangle, Droplets } from 'lucide-react';
 
 const SCREENING_ITEMS = [
@@ -18,10 +18,10 @@ export default function DonorResponsePage() {
   const navigate = useNavigate();
 
   const [screening, setScreening] = useState<Record<ScreeningKey, boolean>>({
-    feelingWell: true,
-    noFever: true,
-    noMeds: true,
-    weightOk: true,
+    feelingWell: false,
+    noFever: false,
+    noMeds: false,
+    weightOk: false,
   });
   const [loading, setLoading] = useState(false);
   const [responseResult, setResponseResult] = useState<any>(null);
@@ -37,15 +37,36 @@ export default function DonorResponsePage() {
       const query = window.location.search.replace(/^\?/, '');
       const res = await requestsAPI.accept(code!, { screeningAnswers: screening }, query);
       setResponseResult(res.data);
-    } catch {
-      setResponseResult({ status: 'ERROR', message: 'Could not reach the server. Please check your connection.' });
+    } catch (err) {
+      const apiErr = err as ApiError;
+      setResponseResult({
+        status: 'ERROR',
+        message: apiErr.status
+          ? apiErr.message || 'The server could not process your response.'
+          : 'Could not reach the server. Please check your connection.'
+      });
     } finally {
       setLoading(false);
     }
   };
 
-  const handleDecline = () => {
-    setResponseResult({ status: 'DECLINED', message: 'You have declined this request. Thank you for your honesty — we will notify other eligible donors.' });
+  const handleDecline = async () => {
+    setLoading(true);
+    try {
+      const query = window.location.search.replace(/^\?/, '');
+      await requestsAPI.decline(code!, query);
+      setResponseResult({ status: 'DECLINED', message: 'You have declined this request. Thank you for your honesty — we will notify other eligible donors.' });
+    } catch (err) {
+      const apiErr = err as ApiError;
+      setResponseResult({
+        status: 'ERROR',
+        message: apiErr.status
+          ? apiErr.message || 'The server could not record your response.'
+          : 'Could not reach the server. Please check your connection.'
+      });
+    } finally {
+      setLoading(false);
+    }
   };
 
   if (responseResult) {
@@ -56,7 +77,7 @@ export default function DonorResponsePage() {
     return (
       <div className="max-w-md mx-auto">
         <div className={`rounded-3xl shadow-lg border p-10 text-center space-y-5 ${
-          isAccepted   ? 'bg-gradient-to-br from-emerald-50 to-teal-50 border-emerald-400/40' :
+          isAccepted   ? 'bg-emerald-950/40 border-emerald-400/40' :
           isWaitlisted ? 'bg-plasma/10 border-plasma/40' :
           isDeclined   ? 'bg-night border-night-line' :
                          'bg-haem/10 border-haem/40'
