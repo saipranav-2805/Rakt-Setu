@@ -10,9 +10,7 @@
     "test": "npm --prefix server test",
     "test:concurrency": "npm --prefix server run test:concurrency",
     "seed": "npm --prefix server run seed",
-    "lint": "npm --prefix server run lint && npm --prefix client run lint",
-    "docker:up": "docker compose up -d",
-    "docker:down": "docker compose down"
+    "lint": "npm --prefix server run lint && npm --prefix client run lint"
   },
   "keywords": [
     "blood-donation",

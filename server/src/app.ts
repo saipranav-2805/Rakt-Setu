@@ -79,7 +79,6 @@ app.get('/health', (_req, res) => {
     ok: mongoConnected,
     status: mongoConnected ? 'ok' : 'degraded',
     uptime: Math.floor(process.uptime()),
-    redis: 'disabled',
     mongo: mongoConnected ? 'connected' : 'disconnected',
     timestamp: new Date()
   });

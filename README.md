@@ -35,8 +35,9 @@ RaktSetu (रक्तसेतु, "blood bridge") turns that into one request:
 | **Fast geospatial matching** | Against **100,000 donors**, the 5 km first wave runs in **57 ms at p95**, and every wave stays under **320 ms**. The query uses `$geoNear` on a `2dsphere` index, confirmed with `explain()`. |
 | **Survives restarts** | The wave schedule is stored on the request itself. After the server sleeps or crashes, it picks up the next wave without Redis or a job queue. |
 | **Tamper-evident history** | Every change of state is appended to a SHA-256 hash chain, so editing any past record breaks the chain. |
+| **Instant hospital search** | 56,980 hospitals and blood banks from OpenStreetMap ship with the site as small map tiles on Vercel's CDN. A search loads only the tiles around the person and lists the nearest in under 100 ms once location is shared, even while the API is still waking up. |
 | **Real delivery** | Sign-in codes and donor alerts go out as real email through Brevo. Simulated donors can never be messaged. |
-| **Tested in CI** | 111 server test cases (unit, integration, a 50-way concurrency test) run against MongoDB 7, plus client tests, type checks, dependency audits and a secrets scan. |
+| **Tested in CI** | 110 server test cases (unit, integration, a 50-way concurrency test) run against MongoDB 7, plus client tests, type checks, dependency audits and a secrets scan. |
 
 ## See it working
 
@@ -50,7 +51,7 @@ RaktSetu (रक्तसेतु, "blood bridge") turns that into one request:
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/request.png" alt="Request form with blood group compatibility"><br><sub><b>Request flow.</b> It shows which donor groups are compatible, has an "only this group" option, and looks up hospitals from OpenStreetMap.</sub></td>
+    <td width="50%"><img src="docs/images/request.png" alt="Request form with blood group compatibility"><br><sub><b>Request flow.</b> It shows which donor groups are compatible, has an "only this group" option, and lists the nearest hospitals and blood banks instantly.</sub></td>
     <td width="50%"><img src="docs/images/live-data.png" alt="Live database view with collection counts and recent requests"><br><sub><b>Live data.</b> A read-only view of the production database: record counts, the latest requests and the audit hash chain, refreshed every 3 seconds.</sub></td>
   </tr>
   <tr>
@@ -82,11 +83,12 @@ flowchart LR
     end
 
     U <-->|"HTTPS + live updates"| REST
+    U -->|"nearby hospitals"| TILES["OpenStreetMap hospital tiles<br/>static files on Vercel CDN"]
     MATCH --> DB
     CLAIM --> DB
     CLAIM --> AUDIT
     NOTIFY --> BREVO["Brevo email"]
-    REST --> OSM["OpenStreetMap<br/>hospital lookup"]
+    REST --> NOM["OpenStreetMap Nominatim<br/>city and pincode for sign-up"]
 ```
 
 ### Life of a request
@@ -170,9 +172,9 @@ Code: [`acceptService.ts`](server/src/services/acceptance/acceptService.ts) · T
 
 BullMQ-style queues need Redis, and free Redis tiers either lose their data when they restart or run out of commands to idle polling. A plain `setTimeout` is gone the moment a free instance sleeps.
 
-So the schedule lives on the request document (`currentWave`, `nextWaveAt`, expiry). In-process timers are only a fast path. A `node-cron` sweep claims due waves with a conditional `findOneAndUpdate`, so two processes can never send the same wave. On boot, `reconcileActiveRequests()` expires overdue requests and schedules only the next pending wave.
+So the schedule lives on the request document (`currentWave`, `nextWaveAt`, expiry). The scheduler runs inside the API process, and its timers are only a fast path. A `node-cron` sweep claims due waves with a conditional `findOneAndUpdate`, so two processes can never send the same wave. On boot, `reconcileActiveRequests()` expires overdue requests and schedules only the next pending wave.
 
-Code: [`waveService.ts`](server/src/services/waveService.ts), [`scheduler.ts`](server/src/scheduler.ts) · Test: [`restartReconciliation.test.ts`](server/tests/integration/restartReconciliation.test.ts)
+Code: [`waveService.ts`](server/src/services/waveService.ts), [`server.ts`](server/src/server.ts) · Test: [`restartReconciliation.test.ts`](server/tests/integration/restartReconciliation.test.ts)
 </details>
 
 <details>
@@ -193,6 +195,18 @@ Code: [`waveService.ts`](server/src/services/waveService.ts), [`scheduler.ts`](s
 The requester can limit the search to the identical group when a doctor asks for it.
 
 Code: [`candidateQuery.ts`](server/src/services/matching/candidateQuery.ts), [`ranking.ts`](server/src/services/matching/ranking.ts)
+</details>
+
+<details>
+<summary><b>Hospital search that never waits on a server</b></summary>
+
+<br>
+
+The first version asked the public Overpass API for hospitals on every search. Those servers are volunteer-run and often busy, and the request also had to wait for the free API instance to wake, so a family could wait minutes in an emergency.
+
+Now a build script downloads every hospital and blood bank in India from OpenStreetMap once and writes them as 322 one-degree tiles (about 45 KB compressed at most). The browser loads the one to four tiles around the person from the CDN, measures distances itself, and widens from 10 km to 25 km in smaller towns.
+
+Code: [`facilities.ts`](client/src/services/facilities.ts), [`build-facilities.mjs`](client/scripts/build-facilities.mjs)
 </details>
 
 <details>
@@ -219,7 +233,7 @@ Code: [`services/audit`](server/src/services/audit) · Test: [`hashChain.test.ts
 
 ## Measured results
 
-Measured on Docker `mongo:7.0`. Method and raw output are in [`docs/benchmarks.md`](docs/benchmarks.md); re-run with `npm run benchmark`.
+Measured against a local MongoDB 7.0. Method and raw output are in [`docs/benchmarks.md`](docs/benchmarks.md); re-run with `npm run benchmark`.
 
 | Benchmark | Result |
 | --- | --- |
@@ -235,51 +249,43 @@ Measured on Docker `mongo:7.0`. Method and raw output are in [`docs/benchmarks.m
 | --- | --- |
 | Client | React 19, TypeScript, Vite, Tailwind CSS, React Router 7, Leaflet, Vitest |
 | API | Node 20, Express, TypeScript, Zod, Mongoose, node-cron, Server-Sent Events, JWT |
-| Data | MongoDB Atlas (`2dsphere` geo index, TTL collections) |
+| Data | MongoDB Atlas (`2dsphere` geo index, TTL collections), OpenStreetMap |
 | Email | Brevo (Resend also supported) |
-| Infrastructure | Vercel (client), Render (API), GitHub Actions (CI and a keep-alive ping), Docker Compose and Caddy for a single-VPS setup |
+| Infrastructure | Vercel (client), Render (API), GitHub Actions (CI and a keep-alive ping) |
 
 ## Project structure
 
 ```text
 rakt-setu/
 ├── client/                 React app
+│   ├── public/facilities/  OpenStreetMap hospital tiles
+│   ├── scripts/            rebuilds the hospital tiles
 │   └── src/
 │       ├── pages/          home, request, live dashboard, donor sign-up, demo, live data
 │       ├── components/     blood drop canvas, demo story, OTP, footer, form controls
 │       ├── tour/           guided site tour (steps, spotlight, runtime)
-│       └── services/api.ts typed API client
+│       └── services/       typed API client, hospital search
 ├── server/                 Express API and scheduler
 │   ├── src/
 │   │   ├── services/       matching, waves, acceptance, audit, otp, email, sse, demo
 │   │   ├── models/         Mongoose schemas
 │   │   ├── routes/         REST routes
-│   │   └── scheduler.ts    standalone worker entry point
+│   │   └── server.ts       starts the API and the wave scheduler
 │   └── tests/              unit, integration, concurrency
-├── docs/                   benchmarks, deployment guide, images
-└── docker-compose.yml      MongoDB, API, worker and client
+└── docs/                   benchmarks, deployment guide, images
 ```
 
 ## Run locally
 
-With Docker:
+You need Node 20+ and a MongoDB instance (a local `mongod` or a free Atlas cluster).
 
 ```bash
-cp .env.example .env
-cp server/.env.example server/.env
-cp client/.env.example client/.env
-docker compose up -d
+cd server && cp .env.example .env && npm install && npm run dev   # API on :5000 + scheduler
+cd client && cp .env.example .env && npm install && npm run dev   # Vite on :5173
+cd server && npm run seed 5000                                     # optional: 5,000 synthetic donors
 ```
 
-This starts MongoDB 7 (port 27017), the API (5001), a separate scheduler worker, and the client on Nginx (3000). With the default `OTP_PROVIDER=console` and `EMAIL_PROVIDER=console`, sign-in codes and emails are printed to the API log.
-
-Without Docker (Node 20+ and a local MongoDB):
-
-```bash
-cd server && npm install && npm run dev      # API + in-process scheduler
-cd client && npm install && npm run dev      # Vite on :5173
-cd server && npm run seed 5000               # optional: 5,000 synthetic donors
-```
+With the default `OTP_PROVIDER=console` and `EMAIL_PROVIDER=console`, sign-in codes and emails are printed to the API log.
 
 Tests:
 
@@ -301,7 +307,7 @@ The API runs on a free Render instance that sleeps after 15 idle minutes, so the
 | --- | --- |
 | Database, matching, scheduler, accept logic, audit chain | **Real.** The demo goes through the same code. |
 | Sign-in codes, donor alerts, requester updates | **Real email** through Brevo |
-| Hospital lookup | **Real** OpenStreetMap data, with manual entry as a fallback |
+| Hospital lookup | **Real** OpenStreetMap data (56,980 places), shipped with the site and searched in the browser, with manual entry as a fallback |
 | Donors in the hosted demo | **Simulated**, labelled in the app, never contacted, deleted after 24 hours |
 | SMS and WhatsApp | Not used. Donors are alerted by email only. |
 

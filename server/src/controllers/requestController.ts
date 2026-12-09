@@ -19,7 +19,6 @@ import { transitionRequestState } from '../services/stateMachine/transition.js';
 import { acceptRequestForDonor, declineRequestForDonor } from '../services/acceptance/acceptService.js';
 import { verifyRespondToken } from '../services/acceptance/respondToken.js';
 import { TERMINAL_STATES } from '../constants/requestStates.js';
-import { env } from '../config/env.js';
 import { emailRequesterUpdate } from '../services/email/notify.js';
 import { logger } from '../utils/logger.js';
 
@@ -122,8 +121,6 @@ export async function createEmergencyRequest(
     const expiryHours = body.urgency === 'critical' ? 6 : 24;
     const expiresAt = new Date(Date.now() + expiryHours * 60 * 60 * 1000);
 
-    const runWorkerInApi = env.runWorkerInApi;
-
     const request = await RequestModel.create({
       code,
       requesterId: user._id,
@@ -137,7 +134,6 @@ export async function createEmergencyRequest(
       currentWave: 0,
       radiusKm: 5,
       expiresAt,
-      ...(!runWorkerInApi ? { nextWaveAt: new Date() } : {}),
       message: `Urgent need for ${body.unitsNeeded} unit(s) of ${body.patient.bloodGroup} at ${body.hospital.name}`
     });
 
@@ -158,15 +154,11 @@ export async function createEmergencyRequest(
       });
     }
 
-    if (runWorkerInApi) {
-      // Trigger Wave 1 escalation immediately when API hosts the in-process worker
-      triggerWave(request._id.toString(), 1).catch((err) => {
-        logger.error(`[RequestController] Failed to trigger Wave 1 for ${request._id}`, err);
-      });
-
-      // Schedule expiry sweep job at expiresAt
-      scheduleRequestExpiry(request._id.toString(), expiresAt);
-    }
+    // Send wave 1 right away and schedule the expiry
+    triggerWave(request._id.toString(), 1).catch((err) => {
+      logger.error(`[RequestController] Failed to trigger Wave 1 for ${request._id}`, err);
+    });
+    scheduleRequestExpiry(request._id.toString(), expiresAt);
 
     res.status(201).json({
       success: true,

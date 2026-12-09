@@ -54,7 +54,6 @@ export interface HealthCheckResponse {
   ok: boolean;
   status?: string;
   uptime: number;
-  redis: string;
   mongo: string;
   timestamp?: string;
 }
@@ -168,7 +167,6 @@ export async function checkServerHealth(): Promise<HealthCheckResponse> {
   const fallbackOffline: HealthCheckResponse = {
     ok: false,
     uptime: 0,
-    redis: 'disabled',
     mongo: 'disconnected'
   };
 
@@ -181,7 +179,6 @@ export async function checkServerHealth(): Promise<HealthCheckResponse> {
         ok: data.ok,
         status: data.status,
         uptime: typeof data.uptime === 'number' ? data.uptime : 0,
-        redis: typeof data.redis === 'string' ? data.redis : 'disabled',
         mongo: typeof data.mongo === 'string' ? data.mongo : 'disconnected',
         timestamp: data.timestamp
       };
@@ -197,8 +194,7 @@ export async function checkServerHealth(): Promise<HealthCheckResponse> {
           ok: true,
           status: 'ok',
           uptime: 0,
-          redis: 'disabled',
-          mongo: 'connected'
+                mongo: 'connected'
         };
       }
     }

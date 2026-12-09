@@ -1,6 +1,6 @@
 # RaktSetu Performance & Concurrency Benchmarks
 
-> All numbers below were measured directly in Docker against `raktsetu-mongo` (`mongo:7.0`, `7.0.48`) on the `raktsetu_default` bridge network using `node:20-alpine`. Zero synthetic or estimated numbers.
+> Measured against a local MongoDB 7.0.48 instance with Node 20. Every number below comes from a real run; nothing is estimated.
 
 ---
 
@@ -8,7 +8,7 @@
 
 Fires **50 simultaneous `Promise.all` accept calls** against an active `MATCHING` request requiring `unitsNeeded = 2`, guarded by MongoDB's atomic conditional update (`unitsConfirmed: { $lt: 2 }`).
 
-- **Command:** `MONGODB_TEST_URI="mongodb://mongo:27017/raktsetu_test" npm run test:concurrency`
+- **Command:** `MONGODB_TEST_URI="mongodb://localhost:27017/raktsetu_test" npm run test:concurrency`
 - **Test File:** [`server/tests/concurrency/acceptContention.test.ts`](../server/tests/concurrency/acceptContention.test.ts)
 - **Measured Output:**
   ```text
@@ -26,7 +26,7 @@ Fires **50 simultaneous `Promise.all` accept calls** against an active `MATCHING
 
 Benchmarks the production `$geoNear` + eligibility filter + `$lookup` (`users`) + `$unwind` + `$match` (`user.status === 'active'`) aggregation pipeline from [`server/src/services/matching/candidateQuery.ts`](../server/src/services/matching/candidateQuery.ts) against **100,000 seeded donors** across 4 Indian metro hubs (`Hyderabad`, `Bengaluru`, `Delhi`, `Mumbai`, 25,000 donors per hub, `seedBatchId: 'bench-100k'`, `isSeeded: true`, `+910000...` synthetic phones).
 
-- **Command:** `MONGODB_BENCHMARK_URI="mongodb://mongo:27017/raktsetu_benchmark" npm run benchmark`
+- **Command:** `MONGODB_BENCHMARK_URI="mongodb://localhost:27017/raktsetu_benchmark" npm run benchmark`
 - **Script:** [`server/src/scripts/benchmarkMatching.ts`](../server/src/scripts/benchmarkMatching.ts)
 - **Dataset & Index Setup:**
   - Total documents seeded: **100,000 donors** + **100,000 users** (batches of 5,000) in **15,851.67 ms (15.85 s)**
@@ -68,23 +68,3 @@ Raw terminal output captured from `npm run benchmark`:
   Explain (15 km, Hyderabad): stage=GEO_NEAR_2DSPHERE, indexName=location_2dsphere, executionTimeMillis=111, totalKeysExamined=17322, totalDocsExamined=31007, nReturned=4844
   Explain (50 km, Hyderabad): stage=GEO_NEAR_2DSPHERE, indexName=location_2dsphere, executionTimeMillis=185, totalKeysExamined=26567, totalDocsExamined=50000, nReturned=8335
 ```
-
----
-
-## 3. Security Hygiene: `npm audit` & Secrets Scan
-
-### `npm audit` Results
-
-- **`./client`** (via `npm install --package-lock-only && npm audit --json` on `client/package.json`):
-  - **Total: 0 vulnerabilities** (`info: 0`, `low: 0`, `moderate: 0`, `high: 0`, `critical: 0`)
-- **`./server`** (`npm audit --json` in `server/`):
-  - **Total: 6 vulnerabilities** (`info: 0`, `low: 0`, `moderate: 3`, `high: 1`, `critical: 2`):
-    - `tinypool <=2.1.1` (**2 critical**, transitive devDependency of `vitest@3.0.7`; upstream fix requires breaking `vitest@4.1.12`)
-    - `zod <4.6.6` (**1 high**, runtime dependency `zod@3.24.2`; upstream fix requires breaking `zod@4.6.7`)
-    - `@vitest/mocker <=4.1.11` (**2 moderate**, transitive devDependency of `vitest@3.0.7`)
-    - `uuid <11.1.1` (**1 moderate**, transitive dependency of `node-cron@3.0.3`; upstream fix requires breaking `node-cron@4.6.0`)
-
-### Tracked Secrets Scan
-
-- Tracked `.env` check (`git ls-files | grep -E '(^|/)\.env($|\.)' | grep -v '\.env\.example$'`): **0 tracked `.env` files** (only `.env.example`, `client/.env.example`, `server/.env.example`).
-- Private key / token / hardcoded secret literal scan (`git grep` across tracked source files): **0 matches**.

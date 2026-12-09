@@ -19,14 +19,10 @@ async function bootstrap() {
     await mongoose.connect(env.mongodbUri);
     console.log(`[Database] Connected to MongoDB at ${env.mongodbUri}`);
 
-    if (env.runWorkerInApi) {
-      // Resume active requests & start backup cron sweep inside API process
-      await reconcileActiveRequests();
-      startSchedulerCron();
-      console.log('[Scheduler] In-process wave scheduler active inside API process (RUN_WORKER_IN_API=true)');
-    } else {
-      console.log('[Scheduler] In-process wave scheduler disabled in API (RUN_WORKER_IN_API=false)');
-    }
+    // Resume active requests after a restart, then keep a backup sweep running for missed waves.
+    await reconcileActiveRequests();
+    startSchedulerCron();
+    console.log('[Scheduler] Wave scheduler running in the API process');
 
     const server = app.listen(env.port, () => {
       console.log(`[RaktSetu API] Server listening on port ${env.port}`);

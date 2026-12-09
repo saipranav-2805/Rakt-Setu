@@ -167,7 +167,6 @@ export interface ValidatedEnv {
   readonly clientOrigin: string;
   readonly clientOrigins: string[];
   readonly corsPreviewRegex: RegExp | null;
-  readonly runWorkerInApi: boolean;
   readonly cookieSameSite: CookieSameSite;
   readonly appBaseUrl: string;
   readonly otpHmacSecret: string;
@@ -230,9 +229,6 @@ export const env: ValidatedEnv = {
   },
   get corsPreviewRegex(): RegExp | null {
     return resolveCorsPreviewRegex();
-  },
-  get runWorkerInApi(): boolean {
-    return process.env.RUN_WORKER_IN_API?.trim().toLowerCase() !== 'false';
   },
   get cookieSameSite(): CookieSameSite {
     return resolveCookieSameSite();
