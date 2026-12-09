@@ -1,0 +1,22 @@
+name: Build facilities data (one-off)
+on:
+  push:
+    branches: [data/facilities-build]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node client/scripts/build-facilities.mjs
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add client/public/facilities
+          git commit -m "data: OpenStreetMap hospitals and blood banks for India"
+          git push
