@@ -481,8 +481,10 @@ describe('API Integration: End-to-End Request Lifecycle & Business Rules', () =>
         .set('Authorization', `Bearer ${donorToken}`)
         .send({});
 
-      // Cannot accept cancelled request; returned waitlisted / not incremented
-      expect(acceptRes.body.status).toBe('WAITLISTED');
+      // A cancelled request refuses new acceptances outright and nothing is counted
+      expect(acceptRes.status).toBe(409);
+      expect(acceptRes.body.success).toBe(false);
+      expect(acceptRes.body.error).toMatch(/no longer active/i);
       const reqDoc = await RequestModel.findById(cancelRequestId);
       expect(reqDoc?.unitsConfirmed).toBe(0);
       expect(reqDoc?.state).toBe('CANCELLED');
