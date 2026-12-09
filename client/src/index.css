@@ -323,6 +323,8 @@ html { scrollbar-color: #6A3040 transparent; scrollbar-width: thin; }
 .btn-primary:hover:not(:disabled) { background: #FF5464; transform: translateY(-1px); }
 .btn-dark { background: #2A0A12; color: #F6E7E2; box-shadow: 0 14px 28px -16px rgba(42, 10, 18, 0.9); }
 .btn-dark:hover:not(:disabled) { background: #3E1220; transform: translateY(-1px); }
+/* Gold accent: icons inside dark buttons pick up the plasma tone used for the demo button. */
+.btn-dark svg { color: #F4C15D; }
 .btn-ghost { background: transparent; color: #4A1E28; border: 1.5px solid #E7D6D1; }
 .btn-ghost:hover:not(:disabled) { border-color: #D6B8B1; background: #F6ECE9; }
 

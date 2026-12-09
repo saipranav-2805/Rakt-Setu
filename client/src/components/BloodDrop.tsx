@@ -99,6 +99,8 @@ export default function BloodDrop({ className = '', anchorSelector, avoidSelecto
       return k;
     };
     const pointer = { x: -1e4, y: -1e4, active: false };
+    // True only on or just around the drop, so the large canvas does not catch stray clicks.
+    let onDrop: (x: number, y: number) => boolean = () => false;
 
     const build = () => {
       const rect = canvas.getBoundingClientRect();
@@ -148,6 +150,14 @@ export default function BloodDrop({ className = '', anchorSelector, avoidSelecto
       const alpha = g.getImageData(0, 0, off.width, off.height).data;
       const inside = (x: number, y: number) =>
         x >= 0 && y >= 0 && x < off.width && y < off.height && alpha[(Math.floor(y) * off.width + Math.floor(x)) * 4 + 3] > 128;
+
+      const margin = Math.max(10, R * 0.12);
+      onDrop = (x: number, y: number) =>
+        inside(x, y) ||
+        inside(x + margin, y) ||
+        inside(x - margin, y) ||
+        inside(x, y + margin) ||
+        inside(x, y - margin);
 
       const area = Math.PI * R * R * 1.6;
       const step = Math.max(3.5, Math.sqrt(area / MAX_PARTICLES));
@@ -321,6 +331,7 @@ export default function BloodDrop({ className = '', anchorSelector, avoidSelecto
       if (e.pointerType !== 'mouse') return;
       toLocal(e);
       pointer.active = true;
+      canvas.style.cursor = onDrop(pointer.x, pointer.y) ? 'crosshair' : '';
     };
     const onLeave = () => {
       pointer.active = false;
@@ -328,7 +339,11 @@ export default function BloodDrop({ className = '', anchorSelector, avoidSelecto
     };
     const onDown = (e: PointerEvent) => {
       toLocal(e);
-      splash(pointer.x > -1e3 ? pointer.x : centerX, pointer.y > -1e3 ? pointer.y : centerY);
+      if (!onDrop(pointer.x, pointer.y)) {
+        if (e.pointerType !== 'mouse') onLeave();
+        return;
+      }
+      splash(pointer.x, pointer.y);
       if (e.pointerType !== 'mouse') onLeave();
     };
 
@@ -367,5 +382,5 @@ export default function BloodDrop({ className = '', anchorSelector, avoidSelecto
     };
   }, [anchorSelector, avoidSelector]);
 
-  return <canvas ref={canvasRef} aria-hidden="true" className={`block w-full touch-none ${className}`} />;
+  return <canvas ref={canvasRef} aria-hidden="true" className={`block w-full touch-pan-y ${className}`} />;
 }

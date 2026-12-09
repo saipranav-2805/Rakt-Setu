@@ -607,13 +607,6 @@ export interface NearbyFacility {
   distanceKm: number;
 }
 
-export const facilitiesAPI = {
-  nearby: (lat: number, lng: number, radiusKm = 10) =>
-    api.get<{ success: boolean; source: string; facilities: NearbyFacility[] }>('/facilities/nearby', {
-      params: { lat, lng, radiusKm }
-    })
-};
-
 export const geoAPI = {
   reverse: (lat: number, lng: number) =>
     api.get<{ success: boolean; city: string; pincode: string }>('/geo/reverse', { params: { lat, lng } })
