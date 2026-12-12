@@ -106,7 +106,8 @@ export default function OtpVerification({
   const [maskedPhone, setMaskedPhone] = useState<string>('');
   const [email, setEmail] = useState('');
   const emailInputId = useId();
-  const usesEmail = config?.otpChannel === 'email';
+  // Codes are emailed unless the server says otherwise, so the form is right even while the server is still waking up.
+  const usesEmail = !config || config.otpChannel === 'email';
   const [demoOtpHint, setDemoOtpHint] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [verifying, setVerifying] = useState(false);
@@ -477,7 +478,7 @@ export default function OtpVerification({
         <p id={`${phoneInputId}-hint`} className={`field-hint mt-1.5 ${layout === 'split' && usesEmail ? 'sr-only' : ''}`}>
           {usesEmail
             ? 'Shared with a requester only after you accept their request.'
-            : 'We text your code to this number.'}
+            : 'Used to identify your account. No text message is sent.'}
         </p>
       </div>
 
