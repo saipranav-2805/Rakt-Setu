@@ -27,6 +27,18 @@ import {
 import { Users, Droplets, LogIn, UserCheck, Compass, Play } from 'lucide-react';
 import { TourProvider, useSiteTour } from './tour/TourContext';
 
+function NotFoundPage() {
+  return (
+    <div className="max-w-xl mx-auto py-16 text-center">
+      <h1 className="font-display font-semibold text-3xl">Page not found</h1>
+      <p className="text-blush-muted mt-3">This link doesn’t lead anywhere. The home page has the demo and the request form.</p>
+      <Link to="/" className="btn btn-primary mt-6 inline-flex">
+        Go to the home page
+      </Link>
+    </div>
+  );
+}
+
 function ScrollToTop() {
   const { pathname } = useLocation();
   useEffect(() => {
@@ -228,6 +240,7 @@ export default function App() {
               <Route path="/respond/:code" element={<DonorResponsePage />} />
               <Route path="/live-data" element={<LiveDataPage />} />
               <Route path="/disclaimer" element={<DisclaimerPage />} />
+              <Route path="*" element={<NotFoundPage />} />
             </Routes>
           </div>
         </main>

@@ -299,7 +299,7 @@ cd client && npm test
 
 The free-tier setup is MongoDB Atlas M0, a Render web service for `server/`, and Vercel for `client/`. Step-by-step instructions, the email setup and a smoke-test checklist are in [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md). The full list of environment variables is in [`server/.env.example`](server/.env.example).
 
-The API runs on a free Render instance that sleeps after 15 idle minutes, so the first request can take 30 to 60 seconds. The site shows a wake-up screen while it starts, and [`keepalive.yml`](.github/workflows/keepalive.yml) pings `/health` every 10 minutes.
+The API runs on a free Render instance that sleeps after 15 idle minutes, so the first request can take 30 to 60 seconds. The site shows a wake-up screen while it starts, and [`keepalive.yml`](.github/workflows/keepalive.yml) can ping `/health` every 10 minutes once the `API_URL` repository variable is set.
 
 ## What is real and what is simulated
 
@@ -320,4 +320,4 @@ The API runs on a free Render instance that sleeps after 15 idle minutes, so the
 
 ## Credits
 
-Inspired by the Rakt Khoj pitch concept; this is an independent implementation. Built by [Sai Pranav](https://github.com/saipranav-2805).
+Inspired by the Rakt Khoj pitch concept; this is an independent implementation. Built and owned by [Sai Pranav](https://github.com/saipranav-2805), with [Claude](https://claude.com) used as an AI assistant for research, parts of the code, tests and documentation.
