@@ -54,7 +54,7 @@ The wave scheduler runs inside the API process. On every start it calls `reconci
 
 ### 3. Client on Vercel
 
-Import the repository with **Root directory** `client` and the **Vite** preset. Set `VITE_API_URL` to the Render URL without a trailing slash. `client/vercel.json` rewrites every path to `index.html`, so links such as `/r/RS-XXXXXX` work on reload.
+Import the repository with **Root directory** `client` and the **Vite** preset. Set `VITE_API_URL` to the Render URL without a trailing slash. `client/vercel.json` rewrites page paths to `index.html`, so links such as `/r/RS-XXXXXX` work on reload. Built files in `/assets` have a content hash in their name and are cached for a year; a missing one returns 404 instead of `index.html`, and the page then reloads once to pick up the new version.
 
 Then set `CORS_ORIGIN` and `APP_BASE_URL` on Render to the Vercel URL.
 
@@ -64,7 +64,32 @@ Login codes, donor alerts and requester updates are sent by email through [Brevo
 
 ### Keeping it awake
 
-A free Render instance sleeps after 15 idle minutes and takes 30 to 60 seconds to wake. The client shows a wake-up screen while it polls `/health`. [`keepalive.yml`](../.github/workflows/keepalive.yml) pings `/health` every 10 minutes so open requests keep escalating on time.
+A free Render instance sleeps after 15 idle minutes and takes 30 to 60 seconds to wake. The site stays usable meanwhile: it shows a small "connecting" note, polls `/health`, and holds requests that need the server until it answers. To stop it sleeping, point a free uptime monitor (for example UptimeRobot) at `/health` every 5 minutes. [`keepalive.yml`](../.github/workflows/keepalive.yml) pings `/health` too once the `API_URL` repository variable is set, but GitHub often runs schedules hours late, so don't rely on it alone. The pings matter so open requests keep escalating on time.
+
+### Backups
+
+[`backup.yml`](../.github/workflows/backup.yml) dumps the database every night at about 02:00 India time, encrypts it with AES-256, restores it into a throwaway database to prove it works, and keeps the file for 30 days under the workflow run's **Artifacts**. Sign-in codes, sessions and rate limits are left out.
+
+Add two repository secrets under **Settings -> Secrets and variables -> Actions**, then start the workflow once by hand from the **Actions** tab:
+
+| Secret | Value |
+| --- | --- |
+| `BACKUP_MONGODB_URI` | Atlas connection string with the database name in it. Use a separate database user with read-only access. |
+| `BACKUP_PASSPHRASE` | At least 20 characters, for example from `openssl rand -hex 32` |
+
+Keep a copy of the passphrase somewhere other than GitHub: secrets can't be read back, and a backup can't be opened without it. The run fails until both secrets exist. GitHub also pauses schedules after 60 days without repository activity.
+
+To restore (needs `gpg` and the [MongoDB Database Tools](https://www.mongodb.com/docs/database-tools/)):
+
+```bash
+gpg --decrypt raktsetu-backup.archive.gz.gpg | mongorestore --uri "<connection string>" --archive --gzip
+```
+
+Documents that already exist are left alone. Add `--drop` to replace the current collections with the backup.
+
+### Logs and response times
+
+The API writes one JSON object per line. Each request is logged with its route, status and duration, but not its URL, because URLs carry donors' signed reply links. Every 15 minutes, and at shutdown, a `response times` line lists the count, errors, p50, p95 and maximum per route, slowest first. Search for `response times` in Render's logs to see it.
 
 ## Environment variables
 
@@ -93,6 +118,7 @@ A free Render instance sleeps after 15 idle minutes and takes 30 to 60 seconds t
 | `BREVO_API_KEY` or `RESEND_API_KEY` | With the matching provider | Email API key |
 | `NOTIFY_PROVIDER` | No | Donor alert channel for simulated donors; only `mock` exists |
 | `ALLOW_REAL_SEND_TO_SEEDED` | No | Keep `false`: synthetic donors are never contacted |
+| `LOG_LEVEL` | No | `debug`, `info` (default), `warn` or `error` |
 | `DEMO_ENABLED` | No | `true` turns on the guided demo |
 | `DEMO_WAVE_SECONDS` | No | Seconds between waves in a demo run, default 6 |
 | `DEMO_MAX_CONCURRENT_SCENARIOS` | No | Limit on simultaneous demo runs, default 10 |
@@ -100,7 +126,7 @@ A free Render instance sleeps after 15 idle minutes and takes 30 to 60 seconds t
 ## Checks after a deploy
 
 1. `GET https://your-api.onrender.com/health` returns `200` with `"mongo":"connected"`.
-2. Opening the site after the API has slept shows the wake-up screen, which closes by itself.
+2. Opening the site after the API has slept shows the page straight away with a small "connecting" note, which clears by itself.
 3. Signing in sends a six-digit code by email, and the session survives a page reload (`POST /api/v1/auth/refresh` returns `200`).
 4. A new request redirects to `/r/RS-XXXXXX`, and the live page updates without a reload.
 5. "Hospitals near me" lists nearby hospitals straight away. The list comes from `client/public/facilities`, so it works even while the API is waking.
