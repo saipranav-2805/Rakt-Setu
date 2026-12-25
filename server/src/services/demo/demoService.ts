@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { logger } from '../../utils/logger.js';
 import jwt from 'jsonwebtoken';
 import { customAlphabet } from 'nanoid';
 import { Types } from 'mongoose';
@@ -597,7 +598,7 @@ export async function startDemoScenario(params: {
   });
 
   triggerWave(request._id.toString(), 1).catch((err) => {
-    console.error(`[DemoService] Failed to trigger Wave 1 for ${request._id}:`, err);
+    logger.error(`[DemoService] Failed to trigger Wave 1 for ${request._id}`, err);
   });
 
   scheduleRequestExpiry(request._id.toString(), expiresAt);
@@ -654,7 +655,7 @@ export function runDemoScenarioWaveBehavior(
           });
         }
       } catch (err: any) {
-        console.warn('[DemoService] Wave 1 scripted decline error:', err?.message || err);
+        logger.warn('[DemoService] Wave 1 scripted decline error', err);
       }
     }, simDelayMs);
 
@@ -707,7 +708,7 @@ export function runDemoScenarioWaveBehavior(
           )
         );
       } catch (err: any) {
-        console.warn('[DemoService] Wave 2 scripted contention error:', err?.message || err);
+        logger.warn('[DemoService] Wave 2 scripted contention error', err);
       }
     }, simDelayMs);
 

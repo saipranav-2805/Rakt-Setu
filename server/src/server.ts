@@ -11,22 +11,25 @@ import {
   stopSchedulerCron
 } from './services/waveService.js';
 import { sseManager } from './services/sse/sseManager.js';
+import { logTimingSummary, startTimingSummaries } from './middlewares/requestMetrics.js';
+import { logger } from './utils/logger.js';
 
 async function bootstrap() {
   try {
     validateEnv();
 
     await mongoose.connect(env.mongodbUri);
-    console.log(`[Database] Connected to MongoDB at ${env.mongodbUri}`);
+    // The connection string holds the database password, so only the database name is logged.
+    logger.info('[Database] Connected to MongoDB', { database: mongoose.connection.name });
 
     // Resume active requests after a restart, then keep a backup sweep running for missed waves.
     await reconcileActiveRequests();
     startSchedulerCron();
-    console.log('[Scheduler] Wave scheduler running in the API process');
+    startTimingSummaries();
+    logger.info('[Scheduler] Wave scheduler running in the API process');
 
     const server = app.listen(env.port, () => {
-      console.log(`[RaktSetu API] Server listening on port ${env.port}`);
-      console.log(`[Health] http://localhost:${env.port}/health`);
+      logger.info(`[RaktSetu API] Server listening on port ${env.port}`);
     });
 
     // Graceful Shutdown
@@ -34,27 +37,28 @@ async function bootstrap() {
     const gracefulShutdown = async (signal: string) => {
       if (isShuttingDown) return;
       isShuttingDown = true;
-      console.log(`[RaktSetu API] Received ${signal}. Starting graceful shutdown...`);
+      logger.info(`[RaktSetu API] Received ${signal}. Starting graceful shutdown...`);
 
+      logTimingSummary();
       stopSchedulerCron();
       resetWaveSchedulerForTests();
       sseManager.stopHeartbeat();
       sseManager.closeAllClients();
 
       server.close(async () => {
-        console.log('[RaktSetu API] HTTP server closed.');
+        logger.info('[RaktSetu API] HTTP server closed.');
         try {
           await mongoose.disconnect();
-          console.log('[Database] MongoDB connection closed.');
+          logger.info('[Database] MongoDB connection closed.');
           process.exit(0);
         } catch (err) {
-          console.error('[RaktSetu API] Error during shutdown:', err);
+          logger.error('[RaktSetu API] Error during shutdown', err);
           process.exit(1);
         }
       });
 
       setTimeout(() => {
-        console.error('[RaktSetu API] Shutdown timed out. Forcing exit.');
+        logger.error('[RaktSetu API] Shutdown timed out. Forcing exit.');
         process.exit(1);
       }, 5000).unref();
     };
@@ -62,7 +66,7 @@ async function bootstrap() {
     process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
     process.on('SIGINT', () => gracefulShutdown('SIGINT'));
   } catch (err) {
-    console.error('[Bootstrap Error]', err);
+    logger.error('[Bootstrap Error]', err);
     process.exit(1);
   }
 }

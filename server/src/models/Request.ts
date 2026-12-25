@@ -33,6 +33,7 @@ export interface IRequest extends Document {
   message: string;
   riskScore: number;
   version: number;
+  idempotencyKey?: string;
   isDemo: boolean;
   demoScenarioId?: string;
   demoExpiresAt?: Date;
@@ -158,6 +159,10 @@ const RequestSchema = new Schema<IRequest>(
       type: Number,
       default: 1
     },
+    // Sent by the browser so a repeated submission finds the first request instead of adding one.
+    idempotencyKey: {
+      type: String
+    },
     isDemo: {
       type: Boolean,
       default: false,
@@ -181,6 +186,11 @@ const RequestSchema = new Schema<IRequest>(
 RequestSchema.index({ state: 1, expiresAt: 1 });
 // In-process scheduler reconciliation & backup cron sweep
 RequestSchema.index({ state: 1, nextWaveAt: 1 });
+// One request per submission, even when two copies arrive together
+RequestSchema.index(
+  { requesterId: 1, idempotencyKey: 1 },
+  { unique: true, partialFilterExpression: { idempotencyKey: { $type: 'string' } } }
+);
 // Demo TTL auto-expiry (real records without demoExpiresAt are skipped by MongoDB)
 RequestSchema.index({ demoExpiresAt: 1 }, { expireAfterSeconds: 0 });
 
