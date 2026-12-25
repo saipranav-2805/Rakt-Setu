@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
 import { Circle, CircleMarker, MapContainer, Marker, Popup, TileLayer, Tooltip, useMap } from 'react-leaflet';
 import {
   AlertCircle,
@@ -295,8 +296,15 @@ export default function DemoTourPage({ publicConfig }: DemoTourPageProps) {
       request.state === 'FULFILLED' || request.state === 'CANCELLED' || request.state === 'EXPIRED';
     if (isTerminal) return;
 
+    let busy = false; // never queue a second poll behind one that is still waiting
     const timer = window.setInterval(() => {
-      void fetchScenarioState();
+      if (busy) return;
+      busy = true;
+      fetchScenarioState()
+        .catch(() => null) // the next poll tries again
+        .finally(() => {
+          busy = false;
+        });
     }, 2000);
     return () => window.clearInterval(timer);
   }, [request?.state, demoToken, fetchScenarioState]);

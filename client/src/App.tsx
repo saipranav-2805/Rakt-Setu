@@ -1,15 +1,18 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Routes, Route, Link, useLocation } from 'react-router-dom';
-import LiveDataPage from './pages/LiveDataPage';
 import HomePage from './pages/HomePage';
-import CreateRequestPage from './pages/CreateRequestPage';
-import LiveDashboardPage from './pages/LiveDashboardPage';
-import DonorOnboardingPage from './pages/DonorOnboardingPage';
-import DonorResponsePage from './pages/DonorResponsePage';
-import LoginPage from './pages/LoginPage';
-import DemoTourPage from './pages/DemoTourPage';
-import DisclaimerPage from './pages/DisclaimerPage';
-import ServerWakeOverlay from './components/ServerWakeOverlay';
+import {
+  CreateRequestPage,
+  DemoTourPage,
+  DisclaimerPage,
+  DonorOnboardingPage,
+  DonorResponsePage,
+  LiveDashboardPage,
+  LiveDataPage,
+  LoginPage
+} from './pages/lazyPages';
+import PageSkeleton from './components/PageSkeleton';
+import ServerWakeNote from './components/ServerWakeNote';
 import SiteFooter from './components/SiteFooter';
 import { useLaunchDemo } from './hooks/useLaunchDemo';
 import { useHomeSnap } from './hooks/useHomeSnap';
@@ -224,24 +227,26 @@ export default function App() {
   return (
     <TourProvider>
       <div className="flex flex-col min-h-screen w-full overflow-x-clip bg-night text-blush">
-        <ServerWakeOverlay onAwake={handleServerAwake} />
+        <ServerWakeNote onAwake={handleServerAwake} />
         <ScrollToTop />
         <Header demoEnabled={publicConfig?.demoEnabled !== false} />
 
         <main className="flex-1 max-w-[1160px] w-full mx-auto px-4 pt-4 pb-12 sm:px-6 sm:pt-8 sm:pb-16 min-w-0">
           <div key={pathname} className="page-enter">
-            <Routes>
-              <Route path="/" element={<HomePage publicConfig={publicConfig} />} />
-              <Route path="/login" element={<LoginPage publicConfig={publicConfig} />} />
-              <Route path="/demo/:scenarioId" element={<DemoTourPage publicConfig={publicConfig} />} />
-              <Route path="/request/new" element={<CreateRequestPage publicConfig={publicConfig} />} />
-              <Route path="/r/:code" element={<LiveDashboardPage />} />
-              <Route path="/register-donor" element={<DonorOnboardingPage publicConfig={publicConfig} />} />
-              <Route path="/respond/:code" element={<DonorResponsePage />} />
-              <Route path="/live-data" element={<LiveDataPage />} />
-              <Route path="/disclaimer" element={<DisclaimerPage />} />
-              <Route path="*" element={<NotFoundPage />} />
-            </Routes>
+            <Suspense fallback={<PageSkeleton />}>
+              <Routes>
+                <Route path="/" element={<HomePage publicConfig={publicConfig} />} />
+                <Route path="/login" element={<LoginPage publicConfig={publicConfig} />} />
+                <Route path="/demo/:scenarioId" element={<DemoTourPage publicConfig={publicConfig} />} />
+                <Route path="/request/new" element={<CreateRequestPage publicConfig={publicConfig} />} />
+                <Route path="/r/:code" element={<LiveDashboardPage />} />
+                <Route path="/register-donor" element={<DonorOnboardingPage publicConfig={publicConfig} />} />
+                <Route path="/respond/:code" element={<DonorResponsePage />} />
+                <Route path="/live-data" element={<LiveDataPage />} />
+                <Route path="/disclaimer" element={<DisclaimerPage />} />
+                <Route path="*" element={<NotFoundPage />} />
+              </Routes>
+            </Suspense>
           </div>
         </main>
 

@@ -12,10 +12,7 @@ import {
 import {
   ApiError,
   demoAPI,
-  isServerWaking,
-  SERVER_AWAKE_EVENT,
-  setDemoSession,
-  subscribeWakeState
+  setDemoSession
 } from '../services/api';
 import LiveDashboardIllustration from './LiveDashboardIllustration';
 import { SITE_TOUR_STEPS, TourPlacement } from './steps';
@@ -110,7 +107,6 @@ export default function TourRuntime() {
   const { active, stepIndex, totalSteps, next, prev, skip, finish, endTourCleanly } =
     useSiteTour();
 
-  const [waking, setWaking] = useState<boolean>(() => isServerWaking());
   const [isMobile, setIsMobile] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.innerWidth < 768 : false
   );
@@ -137,19 +133,6 @@ export default function TourRuntime() {
   const settledStepRef = useRef<number | null>(null);
 
   const step = SITE_TOUR_STEPS[stepIndex] ?? SITE_TOUR_STEPS[0];
-
-  // Track ServerWakeOverlay state so tour pauses while server is waking
-  useEffect(() => {
-    const unsub = subscribeWakeState((isWakingNow) => {
-      setWaking(isWakingNow);
-    });
-    const onAwake = () => setWaking(false);
-    window.addEventListener(SERVER_AWAKE_EVENT, onAwake);
-    return () => {
-      unsub();
-      window.removeEventListener(SERVER_AWAKE_EVENT, onAwake);
-    };
-  }, []);
 
   // Track mobile breakpoint (< 768px)
   useEffect(() => {
@@ -205,9 +188,9 @@ export default function TourRuntime() {
 
   // Resolve target element via MutationObserver + polling up to waitForMs ?? 4000
   useEffect(() => {
-    if (!active || waking || pathname !== step.route) {
+    if (!active || pathname !== step.route) {
       setTargetEl(null);
-      if (!active || waking) setTargetRect(null);
+      if (!active) setTargetRect(null);
       return;
     }
 
@@ -311,7 +294,6 @@ export default function TourRuntime() {
     };
   }, [
     active,
-    waking,
     pathname,
     step.id,
     step.route,
@@ -403,18 +385,18 @@ export default function TourRuntime() {
 
   // Move focus into dialog when opened
   useEffect(() => {
-    if (!active || waking) return;
+    if (!active) return;
     const frame = window.requestAnimationFrame(() => {
       if (dialogRef.current && !dialogRef.current.contains(document.activeElement)) {
         dialogRef.current.focus();
       }
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [active, waking, stepIndex]);
+  }, [active, stepIndex]);
 
   // Keyboard navigation + focus trap inside dialog
   useEffect(() => {
-    if (!active || waking) return;
+    if (!active) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -485,7 +467,7 @@ export default function TourRuntime() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [active, waking, stepIndex, totalSteps, next, prev, skip]);
+  }, [active, stepIndex, totalSteps, next, prev, skip]);
 
   const handleTryDemo = async () => {
     setLaunchingDemo(true);
@@ -513,7 +495,7 @@ export default function TourRuntime() {
     <>
       <WelcomeTourCard />
 
-      {active && !waking ? (
+      {active ? (
         <>
           <TourSpotlight rect={targetRect} />
 

@@ -18,6 +18,7 @@ import {
   ALL_BLOOD_GROUPS as BLOOD_GROUPS,
   getCompatibleBloodGroups
 } from '../utils/bloodCompatibility';
+import { createIdempotencyKeeper } from '../utils/idempotency';
 
 interface CreateRequestPageProps {
   publicConfig?: PublicOtpConfig | null;
@@ -58,6 +59,7 @@ export default function CreateRequestPage({ publicConfig }: CreateRequestPagePro
   const [phone, setPhone] = useState<string>(storedUser?.phone || '');
   const [otpVerified, setOtpVerified] = useState<boolean>(Boolean(storedUser));
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [idempotencyKeyFor] = useState(createIdempotencyKeeper);
   const [error, setError] = useState<string>('');
 
   const compatibleGroups = getCompatibleBloodGroups(bloodGroup, exactMatchOnly);
@@ -124,7 +126,7 @@ export default function CreateRequestPage({ publicConfig }: CreateRequestPagePro
     setError('');
 
     try {
-      const reqRes = await requestsAPI.create({
+      const payload = {
         patient: { age, gender, bloodGroup },
         unitsNeeded,
         hospital: {
@@ -134,7 +136,8 @@ export default function CreateRequestPage({ publicConfig }: CreateRequestPagePro
         },
         urgency,
         exactMatchOnly,
-      });
+      };
+      const reqRes = await requestsAPI.create(payload, idempotencyKeyFor(payload));
 
       if (reqRes.data.success) {
         navigate(`/r/${reqRes.data.request.code}`);

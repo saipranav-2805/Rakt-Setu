@@ -7,10 +7,9 @@ import {
   PublicStatsResponse,
   PublicStatsWave,
   SERVER_AWAKE_EVENT,
-  isServerWaking,
-  statsAPI,
-  subscribeWakeState
+  statsAPI
 } from '../services/api';
+import { readStoredStats, storeStats } from '../services/statsCache';
 import BloodDrop from '../components/BloodDrop';
 import { BloodText, ExactMatchToggle } from '../components/ui';
 import { useSiteTour } from '../tour/TourContext';
@@ -78,6 +77,15 @@ function WaveRadar() {
   );
 }
 
+/** Takes exactly the space of the number it stands in for. */
+function NumberSkeleton() {
+  return (
+    <>
+      <span className="sr-only">Loading</span>
+      <span aria-hidden="true" className="inline-block w-24 rounded-lg bg-night-2 animate-pulse motion-reduce:animate-none">&nbsp;</span>
+    </>
+  );
+}
 
 interface HomePageProps {
   publicConfig?: PublicOtpConfig | null;
@@ -89,11 +97,9 @@ export default function HomePage(_props: HomePageProps) {
 
   const [selectedGroup, setSelectedGroup] = useState<string>('');
   const [exactOnly, setExactOnly] = useState(false);
-  const [stats, setStats] = useState<PublicStatsResponse | null>(null);
+  const [stats, setStats] = useState<PublicStatsResponse | null>(readStoredStats);
   const [statsLoading, setStatsLoading] = useState(true);
   const [statsError, setStatsError] = useState(false);
-  const [waking, setWaking] = useState<boolean>(() => isServerWaking());
-
 
   const fetchStats = useCallback(async () => {
     setStatsLoading(true);
@@ -102,6 +108,7 @@ export default function HomePage(_props: HomePageProps) {
       const res = await statsAPI.getPublicStats();
       if (res.data?.success) {
         setStats(res.data);
+        storeStats(res.data);
       } else {
         setStatsError(true);
       }
@@ -114,19 +121,15 @@ export default function HomePage(_props: HomePageProps) {
 
   useEffect(() => {
     void fetchStats();
-    const unsubWake = subscribeWakeState((isWakingNow) => {
-      setWaking(isWakingNow);
-    });
-    const handleAwake = () => {
-      setWaking(false);
-      void fetchStats();
-    };
-    window.addEventListener(SERVER_AWAKE_EVENT, handleAwake);
-    return () => {
-      unsubWake();
-      window.removeEventListener(SERVER_AWAKE_EVENT, handleAwake);
-    };
   }, [fetchStats]);
+
+  // A request made while the server sleeps waits for it, so only a failed one needs repeating.
+  useEffect(() => {
+    if (!statsError) return;
+    const retry = () => void fetchStats();
+    window.addEventListener(SERVER_AWAKE_EVENT, retry);
+    return () => window.removeEventListener(SERVER_AWAKE_EVENT, retry);
+  }, [statsError, fetchStats]);
 
   const compatibleGroups = selectedGroup ? getCompatibleBloodGroups(selectedGroup) : [];
 
@@ -300,27 +303,34 @@ export default function HomePage(_props: HomePageProps) {
       <div data-snap className="min-h-[calc(100svh-var(--header-h,73px))] py-16 flex flex-col justify-center gap-20">
       <section data-tour="home-stats">
         <h2 className="font-display font-semibold text-3xl sm:text-4xl">Where the system stands</h2>
-        {statsLoading ? (
-          <p role="status" className="mt-6 text-blush-muted">Loading numbers…</p>
-        ) : statsError || !stats ? (
+        {!stats && !statsLoading ? (
           <p role="status" className="mt-6 text-blush-muted">Numbers are unavailable right now. Try again in a moment.</p>
         ) : (
           <dl className="mt-6 grid grid-cols-2 lg:grid-cols-4 gap-x-8 gap-y-8 border-t-2 border-night-line pt-6">
             <div>
               <dt className="text-sm text-blush-muted">Simulated donors</dt>
-              <dd className="mt-1 font-display font-semibold text-4xl">{stats.donors.seeded.toLocaleString()}</dd>
+              <dd className="mt-1 font-display font-semibold text-4xl">{stats ? stats.donors.seeded.toLocaleString() : <NumberSkeleton />}</dd>
             </div>
             <div>
               <dt className="text-sm text-blush-muted">Registered real donors</dt>
-              <dd className="mt-1 font-display font-semibold text-4xl">{stats.donors.real.toLocaleString()}</dd>
+              <dd className="mt-1 font-display font-semibold text-4xl">{stats ? stats.donors.real.toLocaleString() : <NumberSkeleton />}</dd>
             </div>
             <div>
               <dt className="text-sm text-blush-muted">Waves, {firstWaveRadiusKm} km out to {maxRadiusKm} km</dt>
-              <dd className="mt-1 font-display font-semibold text-4xl">{waveCount}</dd>
+              <dd className="mt-1 font-display font-semibold text-4xl">{stats ? waveCount : <NumberSkeleton />}</dd>
             </div>
             <div>
               <dt className="text-sm text-blush-muted">First wave dispatched ({dispatchNote.toLowerCase()})</dt>
-              <dd className="mt-1 font-display font-semibold text-4xl">{dispatchValue}</dd>
+              <dd className="mt-1 font-display font-semibold text-4xl">
+                {!stats ? (
+                  <NumberSkeleton />
+                ) : measuredMs !== null ? (
+                  dispatchValue
+                ) : (
+                  // Smaller, but with the height of a number, so it stays on one line on phones.
+                  <span className="block text-lg leading-10">{dispatchValue}</span>
+                )}
+              </dd>
             </div>
           </dl>
         )}
@@ -354,7 +364,7 @@ export default function HomePage(_props: HomePageProps) {
       </div>
       {/* Portalled to <body>: the page wrapper is transformed, which would pin a fixed bar to it
           instead of to the screen. */}
-      {!tourActive && !waking &&
+      {!tourActive &&
         createPortal(
         <div className="md:hidden fixed bottom-0 inset-x-0 z-[60] bg-night border-t border-night-line px-4 pt-3 pb-[calc(10px+env(safe-area-inset-bottom))]">
           <button
