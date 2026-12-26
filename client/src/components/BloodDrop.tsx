@@ -5,14 +5,14 @@ import { createBloodDrop, type BloodDropEngine, type Rect } from './bloodDropEng
 const BloodDropCanvas = lazy(() => import('./BloodDropCanvas'));
 
 /**
- * A glossy blood drop made of about a hundred thousand particles, simulated on the graphics card.
+ * A blood drop made of tens of thousands of flat particles, simulated on the graphics card.
  *
  * - The pointer drags through it like liquid; a click or tap splashes it, and it flows back together.
  * - The home page mounts one drop for wide screens and one for narrow ones. Only the visible one runs.
  * - It pauses off screen, and people who prefer reduced motion get a still drop.
  * - Browsers without WebGL2 get the lighter 2D drop instead.
  */
-export default function BloodDrop({ className = '', anchorSelector, avoidSelector }: BloodDropProps) {
+export default function BloodDrop({ className = '', anchorSelector }: BloodDropProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [supported, setSupported] = useState(true);
 
@@ -21,9 +21,8 @@ export default function BloodDrop({ className = '', anchorSelector, avoidSelecto
     if (!canvas) return;
 
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const scope = canvas.closest('section') ?? document.body;
+    const scope = canvas.closest<HTMLElement>('section') ?? document.body;
     const anchor = anchorSelector ? scope.querySelector(anchorSelector) : null;
-    const avoid = avoidSelector ? scope.querySelector(avoidSelector) : null;
     let engine: BloodDropEngine | null = null;
     let onScreen = true;
 
@@ -49,7 +48,7 @@ export default function BloodDrop({ className = '', anchorSelector, avoidSelecto
       if (!engine) {
         const small = (boxOf(anchor)?.height ?? canvas.clientHeight) < 450;
         try {
-          engine = createBloodDrop(canvas, small ? { count: 45000, dotSize: 0.0135 } : {});
+          engine = createBloodDrop(canvas, small ? { count: 31500, dotSize: 0.0135 } : {});
         } catch (err) {
           console.error('The blood drop could not start', err);
         }
@@ -60,7 +59,6 @@ export default function BloodDrop({ className = '', anchorSelector, avoidSelecto
       }
       engine.resize();
       engine.setAnchor(boxOf(anchor));
-      engine.setAvoid(boxOf(avoid));
       if (fresh) engine.settle(reduceMotion ? 300 : 120);
       engine.render();
       if (fresh) sync();
@@ -87,17 +85,17 @@ export default function BloodDrop({ className = '', anchorSelector, avoidSelecto
     };
 
     layout();
-    // The headline reflows when fonts load, so watch the text and the slot as well as the canvas.
+    // The headline reflows when fonts load, which moves the slot, so watch both.
     const resizeObserver = new ResizeObserver(layout);
-    [canvas, anchor, avoid].forEach((el) => el && resizeObserver.observe(el));
+    [canvas, anchor].forEach((el) => el && resizeObserver.observe(el));
     const visibilityObserver = new IntersectionObserver(([entry]) => {
       onScreen = entry.isIntersecting;
       sync();
     });
     visibilityObserver.observe(canvas);
     document.addEventListener('visibilitychange', sync);
-    canvas.addEventListener('pointermove', onMove);
-    canvas.addEventListener('pointerleave', onLeave);
+    scope.addEventListener('pointermove', onMove);
+    scope.addEventListener('pointerleave', onLeave);
     canvas.addEventListener('click', onClick);
     canvas.addEventListener('webglcontextlost', onLost);
 
@@ -105,18 +103,18 @@ export default function BloodDrop({ className = '', anchorSelector, avoidSelecto
       resizeObserver.disconnect();
       visibilityObserver.disconnect();
       document.removeEventListener('visibilitychange', sync);
-      canvas.removeEventListener('pointermove', onMove);
-      canvas.removeEventListener('pointerleave', onLeave);
+      scope.removeEventListener('pointermove', onMove);
+      scope.removeEventListener('pointerleave', onLeave);
       canvas.removeEventListener('click', onClick);
       canvas.removeEventListener('webglcontextlost', onLost);
       engine?.destroy();
     };
-  }, [anchorSelector, avoidSelector]);
+  }, [anchorSelector]);
 
   if (!supported) {
     return (
       <Suspense fallback={<div className={className} />}>
-        <BloodDropCanvas className={className} anchorSelector={anchorSelector} avoidSelector={avoidSelector} />
+        <BloodDropCanvas className={className} anchorSelector={anchorSelector} />
       </Suspense>
     );
   }

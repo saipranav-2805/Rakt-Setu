@@ -46,22 +46,13 @@ interface Mote {
   phase: number;
 }
 
-interface Box {
-  l: number;
-  t: number;
-  r: number;
-  b: number;
-}
-
 export interface BloodDropProps {
   className?: string;
   /** Element whose box the drop is centred in. Lets the canvas be much larger than the drop. */
   anchorSelector?: string;
-  /** Elements particles must never be drawn over (headline, text, buttons). */
-  avoidSelector?: string;
 }
 
-export default function BloodDropCanvas({ className = '', anchorSelector, avoidSelector }: BloodDropProps) {
+export default function BloodDropCanvas({ className = '', anchorSelector }: BloodDropProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
@@ -74,7 +65,6 @@ export default function BloodDropCanvas({ className = '', anchorSelector, avoidS
 
     let particles: Particle[] = [];
     let motes: Mote[] = [];
-    let avoid: Box[] = [];
     let width = 0;
     let height = 0;
     let cx = 0;
@@ -88,34 +78,17 @@ export default function BloodDropCanvas({ className = '', anchorSelector, avoidS
     let onScreen = true;
     let last = 0;
     let time = 0;
-    let sinceMeasure = 0;
     let costMs = 0;
     let costFrames = 0;
 
     const pointer = { x: 0, y: 0, tx: 0, ty: 0, strength: 0, active: false };
     const bead = { age: 0, y: 0, vy: 0, falling: false, ripple: -1 };
 
-    const measureAvoid = () => {
-      if (!avoidSelector) return;
-      const c = canvas.getBoundingClientRect();
-      const pad = 14;
-      avoid = Array.from(scope.querySelectorAll<HTMLElement>(avoidSelector)).map((el) => {
-        const r = el.getBoundingClientRect();
-        return { l: r.left - c.left - pad, t: r.top - c.top - pad, r: r.right - c.left + pad, b: r.bottom - c.top + pad };
-      });
-    };
-
-    /** 1 in the open, falling to 0 at text and at the canvas edge. */
+    /** 1 in the open, falling to 0 at the canvas edge. */
     const clearance = (x: number, y: number) => {
       const edge = Math.min(x, y, width - x, height - y);
       if (edge <= 0) return 0;
-      let k = Math.min(1, edge / 48);
-      for (const a of avoid) {
-        const d = Math.hypot(Math.max(a.l - x, 0, x - a.r), Math.max(a.t - y, 0, y - a.b));
-        if (d === 0) return 0;
-        if (d < 36) k = Math.min(k, d / 36);
-      }
-      return k;
+      return Math.min(1, edge / 48);
     };
 
     const build = () => {
@@ -191,7 +164,6 @@ export default function BloodDropCanvas({ className = '', anchorSelector, avoidS
         r: 0.6 + Math.random() * 1.3,
         phase: Math.random() * Math.PI * 2
       }));
-      measureAvoid();
     };
 
     const update = (dt: number) => {
@@ -294,7 +266,7 @@ export default function BloodDropCanvas({ className = '', anchorSelector, avoidS
         ctx.fill(path);
       });
 
-      // Flying droplets stretch with speed and thin out before they reach any text.
+      // Flying droplets stretch with speed and thin out as they travel.
       for (const p of particles) {
         if (p.free <= 0) continue;
         const travel = 1 - Math.max(0, Math.hypot(p.x - p.hx, p.y - p.hy) - R * 0.8) / (R * 1.6);
@@ -341,11 +313,6 @@ export default function BloodDropCanvas({ className = '', anchorSelector, avoidS
       const dt = Math.min(0.04, Math.max(0.001, (now - last) / 1000));
       last = now;
       time += dt;
-      sinceMeasure += dt;
-      if (sinceMeasure > 1.5) {
-        sinceMeasure = 0;
-        measureAvoid(); // text can reflow when fonts load
-      }
       const began = performance.now();
       update(dt);
       draw();
@@ -442,7 +409,7 @@ export default function BloodDropCanvas({ className = '', anchorSelector, avoidS
       canvas.removeEventListener('pointerleave', onLeave);
       canvas.removeEventListener('pointerdown', onDown);
     };
-  }, [anchorSelector, avoidSelector]);
+  }, [anchorSelector]);
 
   return <canvas ref={canvasRef} aria-hidden="true" className={`block w-full touch-pan-y ${className}`} />;
 }

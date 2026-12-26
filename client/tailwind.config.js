@@ -8,7 +8,9 @@ export default {
         sans: ['"Instrument Sans"', 'Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'Helvetica', 'Arial', 'sans-serif']
       },
       colors: {
-        night: { DEFAULT: '#2A0A12', 2: '#3E1220', line: '#5A2030' },
+        // dusk is the page, night-2 the cards on it, night the darker wells inside cards.
+        dusk: '#36121C',
+        night: { DEFAULT: '#2A0A12', 2: '#3F1220', line: '#622738' },
         blush: { DEFAULT: '#F6E7E2', muted: '#D7B3AC' },
         plasma: { DEFAULT: '#F4C15D', deep: '#8A5A00' },
         haem: { DEFAULT: '#FF3B4E', deep: '#E8283C' },
