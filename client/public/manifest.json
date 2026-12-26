@@ -9,7 +9,7 @@
     }
   ],
   "start_url": "/",
-  "background_color": "#ffffff",
-  "theme_color": "#be123c",
+  "background_color": "#36121C",
+  "theme_color": "#36121C",
   "display": "standalone"
 }

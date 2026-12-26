@@ -58,7 +58,7 @@ export default function HomePage({ publicConfig }: HomePageProps) {
   const demoEnabled = publicConfig?.demoEnabled !== false;
 
   return (
-    <div className="relative left-1/2 w-screen -translate-x-1/2 -mt-4 sm:-mt-8 -mb-12 sm:-mb-16 bg-night text-blush">
+    <div className="relative left-1/2 w-screen -translate-x-1/2 -mt-4 sm:-mt-8 -mb-12 sm:-mb-16 text-blush">
       <div className="max-w-[1160px] mx-auto px-4 sm:px-6">
         {/* The drop's canvas spans the whole width behind the text, so it has room to fall in from the top.
             Its height is capped so the next section shows on tall screens. */}
@@ -94,7 +94,7 @@ export default function HomePage({ publicConfig }: HomePageProps) {
                 <button
                   type="button"
                   onClick={(e) => startTour(e.currentTarget)}
-                  className="min-h-[52px] px-6 inline-flex items-center justify-center gap-2 rounded-lg border-[1.5px] border-night-line bg-night hover:border-plasma font-bold text-blush focus-visible:outline-white"
+                  className="min-h-[52px] px-6 inline-flex items-center justify-center gap-2 rounded-lg border-[1.5px] border-night-line bg-blush/[0.04] hover:border-plasma font-bold text-blush focus-visible:outline-white"
                 >
                   <Compass className="w-4 h-4 text-plasma" aria-hidden="true" />
                   Take the tour
