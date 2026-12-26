@@ -264,7 +264,7 @@ rakt-setu/
 │   ├── scripts/            rebuilds the hospital tiles
 │   └── src/
 │       ├── pages/          home, request, live dashboard, donor sign-up, demo, live data
-│       ├── components/     WebGL blood drop, demo story, OTP, footer, form controls
+│       ├── components/     blood drop canvas, demo story, OTP, footer, form controls
 │       ├── tour/           guided site tour (steps, spotlight, runtime)
 │       └── services/       typed API client, hospital search
 ├── server/                 Express API and scheduler
