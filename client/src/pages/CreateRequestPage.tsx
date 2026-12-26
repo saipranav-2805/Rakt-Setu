@@ -50,8 +50,9 @@ export default function CreateRequestPage({ publicConfig }: CreateRequestPagePro
     return isBloodGroup(fromLink) ? fromLink : '';
   });
   const [unitsNeeded, setUnitsNeeded] = useState<number>(2);
-  const [age, setAge] = useState<number>(35);
-  const [gender, setGender] = useState<'male' | 'female' | 'other'>('male');
+  // Empty to begin with, like the blood group, so nobody sends made-up patient details by mistake.
+  const [age, setAge] = useState<number | ''>('');
+  const [gender, setGender] = useState<'male' | 'female' | 'other' | ''>('');
   const [urgency, setUrgency] = useState<'critical' | 'urgent' | 'planned'>('critical');
   const [exactMatchOnly, setExactMatchOnly] = useState<boolean>(searchParams.get('exact') === '1');
   const [hospitalName, setHospitalName] = useState<string>('');
@@ -182,7 +183,8 @@ export default function CreateRequestPage({ publicConfig }: CreateRequestPagePro
 
   const goToHospital = () => {
     if (!bloodGroup) return setError('Pick the patient’s blood group.');
-    if (age < 0 || age > 120) return setError('Enter the patient’s age.');
+    if (age === '' || age < 0 || age > 120) return setError('Enter the patient’s age.');
+    if (!gender) return setError('Pick the patient’s sex.');
     setError('');
     setStep(2);
   };
@@ -261,13 +263,13 @@ export default function CreateRequestPage({ publicConfig }: CreateRequestPagePro
                 </div>
                 <div>
                   <label htmlFor="req-patient-age" className="field-label">Patient’s age</label>
-                  <input id="req-patient-age" type="number" inputMode="numeric" min={0} max={120} value={age} onChange={(e) => setAge(parseInt(e.target.value, 10) || 0)} className="field h-11 text-lg" />
+                  <input id="req-patient-age" type="number" inputMode="numeric" min={0} max={120} placeholder="Years" value={age} onChange={(e) => { setError(''); setAge(e.target.value === '' ? '' : parseInt(e.target.value, 10)); }} className="field h-11 text-lg" />
                 </div>
                 <fieldset className="col-span-2 sm:col-span-1">
                   <legend className="field-label">Patient’s sex</legend>
                   <div className="grid grid-cols-3 gap-2" role="radiogroup">
                     {(['male', 'female', 'other'] as const).map((g) => (
-                      <button key={g} type="button" role="radio" aria-checked={gender === g} onClick={() => setGender(g)} className="chip h-11 capitalize">
+                      <button key={g} type="button" role="radio" aria-checked={gender === g} onClick={() => { setError(''); setGender(g); }} className="chip h-11 capitalize">
                         {g}
                       </button>
                     ))}
