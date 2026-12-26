@@ -6,6 +6,7 @@ import { User } from '../../src/models/User.js';
 import { Donor } from '../../src/models/Donor.js';
 import { RequestModel } from '../../src/models/Request.js';
 import { Acceptance } from '../../src/models/Acceptance.js';
+import { AuditEvent } from '../../src/models/AuditEvent.js';
 import { NotificationModel } from '../../src/models/Notification.js';
 import { signRespondToken } from '../../src/services/acceptance/respondToken.js';
 import { OtpChallenge } from '../../src/models/OtpChallenge.js';
@@ -364,6 +365,12 @@ describe('API Integration: End-to-End Request Lifecycle & Business Rules', () =>
     });
 
     it('rejects a logged-in donor who was never notified for this request (403)', async () => {
+      // Wave 1 is sent in the background after the request is created. Let it finish first,
+      // or it can record this donor's alert right after the line below has removed it.
+      await vi.waitFor(
+        async () => expect(await AuditEvent.exists({ requestId: createdRequestId, type: 'WAVE_DISPATCHED' })).toBeTruthy(),
+        { timeout: 10000 }
+      );
       // Matching at creation time may already have alerted this donor; remove that to test the guard.
       await NotificationModel.deleteMany({ requestId: createdRequestId, donorId });
       const res = await request(app)
