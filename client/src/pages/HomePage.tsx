@@ -58,16 +58,16 @@ export default function HomePage({ publicConfig }: HomePageProps) {
   const demoEnabled = publicConfig?.demoEnabled !== false;
 
   return (
-    <div className="relative left-1/2 w-screen -translate-x-1/2 -mt-4 sm:-mt-8 -mb-12 sm:-mb-16 text-blush">
+    <div className="relative left-1/2 w-screen -translate-x-1/2 -mt-4 sm:-mt-8 -mb-12 sm:-mb-16 bg-night text-blush">
       <div className="max-w-[1160px] mx-auto px-4 sm:px-6">
         {/* The drop's canvas spans the whole width behind the text, so a burst has room to fly.
             Its height is capped so the next section shows on tall screens. */}
         <section className="relative lg:min-h-[min(720px,calc(100svh-var(--header-h,73px)-40px))] flex items-center">
           <div aria-hidden="true" className="hidden lg:block absolute inset-y-0 left-[calc((100%-100vw)/2)] right-[calc((100%-100vw)/2)]">
-            <BloodDrop className="h-full" anchorSelector="[data-drop-anchor]" />
+            <BloodDrop className="h-full" anchorSelector="[data-drop-anchor]" avoidSelector="[data-drop-avoid]" />
           </div>
           <div className="relative w-full pt-8 pb-2 lg:py-10 grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-8 items-center lg:pointer-events-none">
-            <div data-tour="home-hero" className="relative z-10 lg:col-span-7 lg:pointer-events-auto">
+            <div data-tour="home-hero" data-drop-avoid className="lg:col-span-7 lg:pointer-events-auto">
               <h1 className="font-display font-semibold text-[42px] sm:text-[60px] lg:text-[70px] leading-[0.98] tracking-[-0.02em] max-w-[12ch]">
                 The nearest blood donors, asked first
               </h1>
@@ -94,7 +94,7 @@ export default function HomePage({ publicConfig }: HomePageProps) {
                 <button
                   type="button"
                   onClick={(e) => startTour(e.currentTarget)}
-                  className="min-h-[52px] px-6 inline-flex items-center gap-2 rounded-lg border-[1.5px] border-night-line bg-blush/[0.04] hover:border-plasma font-bold text-blush focus-visible:outline-white"
+                  className="min-h-[52px] px-6 inline-flex items-center gap-2 rounded-lg border-[1.5px] border-night-line bg-night hover:border-plasma font-bold text-blush focus-visible:outline-white"
                 >
                   <Compass className="w-4 h-4 text-plasma" aria-hidden="true" />
                   Take the tour
@@ -114,11 +114,8 @@ export default function HomePage({ publicConfig }: HomePageProps) {
               </p>
             </div>
             <div data-drop-anchor aria-hidden="true" className="hidden lg:block lg:col-span-5 h-[min(560px,calc(100svh-var(--header-h,73px)-100px))]" />
-            {/* The canvas reaches past its slot on every side, so a splash is not cut off. */}
-            <div data-drop-anchor-small className="relative h-[300px] sm:h-[400px] lg:hidden">
-              <div className="absolute -inset-y-12 -inset-x-4 sm:-inset-x-6">
-                <BloodDrop className="h-full" anchorSelector="[data-drop-anchor-small]" />
-              </div>
+            <div className="lg:hidden">
+              <BloodDrop className="h-[300px] sm:h-[400px]" />
             </div>
           </div>
         </section>
