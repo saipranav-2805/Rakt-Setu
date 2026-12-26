@@ -44,7 +44,7 @@
 html {
   scroll-behavior: smooth;
   /* The page colour continues past both ends, and the rubber-band bounce is switched off. */
-  background-color: #2A0A12;
+  background-color: #36121C;
   overscroll-behavior-y: none;
 }
 
@@ -54,9 +54,23 @@ body {
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  background-color: #2A0A12;
   color: #F6E7E2;
   overscroll-behavior-y: none;
+}
+
+/* A quiet gradient behind every page. It stays put while the page scrolls. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0 0 auto;
+  height: 100vh;
+  height: 100lvh;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(90% 80% at 82% 8%, rgba(128, 44, 66, 0.27), transparent 70%),
+    radial-gradient(80% 75% at 5% 100%, rgba(104, 38, 62, 0.24), transparent 70%),
+    linear-gradient(160deg, #3B1420, #300F18);
 }
 
 input::placeholder,
@@ -300,7 +314,7 @@ html { scrollbar-color: #6A3040 transparent; scrollbar-width: thin; }
 .btn-primary { background: #FF3B4E; color: #2A0A12; box-shadow: 0 14px 28px -14px rgba(255, 59, 78, 0.9); }
 .btn-primary:hover:not(:disabled) { background: #FF5464; transform: translateY(-1px); }
 .btn-dark { background: #2A0A12; color: #F6E7E2; box-shadow: 0 14px 28px -16px rgba(42, 10, 18, 0.9); }
-.btn-dark:hover:not(:disabled) { background: #3E1220; transform: translateY(-1px); }
+.btn-dark:hover:not(:disabled) { background: #3F1220; transform: translateY(-1px); }
 /* Gold accent: icons inside dark buttons pick up the plasma tone used for the demo button. */
 .btn-dark svg { color: #F4C15D; }
 .btn-ghost { background: transparent; color: #4A1E28; border: 1.5px solid #E7D6D1; }
@@ -368,7 +382,7 @@ html { scrollbar-color: #6A3040 transparent; scrollbar-width: thin; }
   transform: translateY(-50%);
 }
 .story-phone {
-  border-radius: 26px; background: #2A0A12; border: 1px solid #5A2030; padding: 12px 10px 14px;
+  border-radius: 26px; background: #2A0A12; border: 1px solid #622738; padding: 12px 10px 14px;
   box-shadow: 0 24px 40px -24px rgba(0, 0, 0, 0.9);
   opacity: 0;
   transform: translate3d(36px, 10px, 0) scale(0.96);

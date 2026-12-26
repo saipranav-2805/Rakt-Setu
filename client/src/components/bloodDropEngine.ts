@@ -10,7 +10,7 @@
 const FR = 192, FY = 384; // field resolution: radius 0..0.75, height -0.75..0.75
 
 const DEFAULTS = {
-  count: 120000,
+  count: 84000,
   dotSize: 0.0085,     // particle diameter, as a fraction of the shape box
   fieldPull: 0.0014,   // pull towards the shape (only applied outside it)
   homeSpring: 0.001,   // pull back to each particle's random home point
@@ -18,10 +18,10 @@ const DEFAULTS = {
   friction: 0.9,       // velocity kept per 60fps frame
   pointerPush: 0.0013, // how hard the fluid sim shoves particles
   splash: 0.03,        // speed of the burst on click
-  dark: '#7E0814',
-  mid: '#E11F2C',
-  light: '#FF9098',
-  fast: '#FFF6F7',
+  dark: '#8E0A1F',
+  mid: '#DC2034',
+  light: '#FF7C88',
+  fast: '#FFE4E7',
 };
 
 /* ---------- the drop ---------- */
@@ -88,9 +88,10 @@ precision highp float; precision highp int; precision highp sampler2D;
 const QUAD = HEAD + `out vec2 uv;
 void main(){ uv = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Position = vec4(uv * 2. - 1., 0., 1.); }`;
 
+// Straight-on view with no perspective, to sit with the site's flat style.
 const PROJECT = `
 uniform vec2 uCenter; uniform vec2 uScale; // shape box -> clip space
-vec2 project(vec3 p){ return uCenter + p.xy * uScale * (2.4 / (2.4 - p.z)); }
+vec2 project(vec3 p){ return uCenter + p.xy * uScale; }
 `;
 
 const SIM = HEAD + PROJECT + `
@@ -113,15 +114,15 @@ float gloss(vec3 p){
   float s = p.x / max(length(p.xz), 1e-4), h = (p.y + .41) / .86;
   float front = smoothstep(-.1, .25, p.z / max(length(p.xz), 1e-4));
   float tone = .4;
-  tone -= .22 * exp(-pow((s + .80) / .15, 2.)) * smoothstep(.05, .2, h) * smoothstep(.95, .7, h);
+  tone -= .16 * exp(-pow((s + .80) / .15, 2.)) * smoothstep(.05, .2, h) * smoothstep(.95, .7, h);
   float left = mix(-.12, .42, smoothstep(.15, .85, h));
   float pink = smoothstep(left - .1, left + .62, s) * smoothstep(.97, .86, s) * smoothstep(.05, .2, h) * smoothstep(.95, .6, h);
-  tone += .36 * pink;
+  tone += .22 * pink;
   float sh = (h - .36) / .20;                               // long shine on the right
-  tone += .6 * smoothstep(.13 * (1. - sh * sh), .0, abs(s - .80 + .04 * sh)) * step(abs(sh), 1.);
+  tone += .36 * smoothstep(.13 * (1. - sh * sh), .0, abs(s - .80 + .04 * sh)) * step(abs(sh), 1.);
   vec2 e = vec2((s + .28) / .19, (h - .60) / .062);         // small shine on the left
-  tone += .62 * smoothstep(1.15, .55, length(e));
-  tone -= .20 * smoothstep(.90, 1., abs(s)) + .16 * smoothstep(.09, .0, h);
+  tone += .46 * smoothstep(1.15, .55, length(e));
+  tone -= .15 * smoothstep(.86, 1., abs(s)) + .16 * smoothstep(.09, .0, h);
   return mix(.16, tone, front);
 }
 
@@ -150,52 +151,63 @@ void main(){
   p += v.xyz * uStep;
   p = clamp(p, -.75, .75);
 
-  float tone = gloss(p) * mix(.35, 1., smoothstep(-.05, -.004, d)); // buried dots are darker
+  float tone = gloss(p) * mix(.62, 1., smoothstep(-.05, -.004, d)); // buried dots are darker
   float speed = mix(v.w, length(v.xyz), 1. - pow(.96, uStep));
   outPos = vec4(p, tone);
   outVel = vec4(v.xyz, speed);
 }`;
 
 const DOT_VS = HEAD + PROJECT + `
-uniform sampler2D tPos, tVel; uniform int uSide; uniform float uDot;
-uniform vec2 uView; uniform vec4 uAvoid; // CSS pixels; uAvoid = left, top, right, bottom
-out float vLight; out float vSpeed; out float vClear;
+uniform sampler2D tPos, tVel; uniform int uSide; uniform float uDot, uTime; uniform vec2 uView;
+out float vTone; out float vSpeed; out float vClear;
 void main(){
   ivec2 id = ivec2(gl_VertexID % uSide, gl_VertexID / uSide);
   vec4 p = texelFetch(tPos, id, 0);
-  vLight = p.w; vSpeed = texelFetch(tVel, id, 0).w;
-  gl_Position = vec4(project(p.xyz), -p.z, 1.);
-  // Fades to nothing at the headline and at the canvas edge.
-  vec2 px = (gl_Position.xy * vec2(.5, -.5) + .5) * uView;
-  float gap = length(max(max(uAvoid.xy - px, px - uAvoid.zw), 0.));
+  vSpeed = texelFetch(tVel, id, 0).w;
+
+  // Neighbours differ a little in shade, and a soft band of light drifts across the drop.
+  float grain = fract(sin(float(gl_VertexID) * 12.9898) * 43758.547) - .5;
+  float band = (p.x + p.y * .55) - (fract(uTime * .06) * 2.4 - 1.2);
+  vTone = p.w + grain * .15 + .09 * exp(-band * band * 90.);
+
+  // Loose particles thin out with distance from the drop, so there is never a visible edge.
+  vec2 far = p.xy * vec2(1.3, 1.);
+  vec2 px = (project(p.xyz) * .5 + .5) * uView;
   float edge = min(min(px.x, px.y), min(uView.x - px.x, uView.y - px.y));
-  vClear = clamp(gap / 36., 0., 1.) * clamp(edge / 10., 0., 1.);
-  gl_PointSize = max(1.5, uDot * 2.4 / (2.4 - p.z) * mix(.4, 1., smoothstep(.445, .33, p.y))); // finer dots at the tip
+  vClear = smoothstep(.80, .47, length(far)) * smoothstep(0., 40., edge);
+
+  // Slow waves roll through the body, and the tip leans more than the heavy base.
+  p.x += sin(uTime * .7) * .004 * (p.y + .45) + sin(uTime * 1.15 + p.y * 7.) * .0045 + sin(uTime * .6 + p.x * 8.) * .002;
+  p.y += cos(uTime * .95 + p.x * 6.) * .0035;
+  gl_Position = vec4(project(p.xyz), -p.z, 1.);
+  float tip = mix(.4, 1., smoothstep(.445, .33, p.y)); // finer dots at the tip
+  gl_PointSize = max(1.5, uDot * tip * mix(.5, 1., vClear));
 }`;
 
 const DOT_FS = HEAD + `
-in float vLight; in float vSpeed; in float vClear; out vec4 o;
+in float vTone; in float vSpeed; in float vClear; out vec4 o;
 uniform vec3 uDark, uMid, uLite, uFast;
 void main(){
-  vec2 q = gl_PointCoord * 2. - 1.; q.y = -q.y;
+  vec2 q = gl_PointCoord * 2. - 1.;
   float r = dot(q, q);
   if (r > 1. || vClear < .02) discard;
-  vec3 n = vec3(q, sqrt(1. - r));                 // fake a sphere on the flat dot
-  float l = vLight * (.62 + .44 * dot(n, vec3(-.35, .55, .76)));
-  vec3 col = mix(uDark, uMid, smoothstep(.06, .43, l));
-  col = mix(col, uLite, smoothstep(.42, .74, l));
-  col = mix(col, uFast, smoothstep(.82, 1.05, l));
-  float fast = smoothstep(.004, .012, vSpeed);
-  col = mix(col, uFast, fast * fast);
-  float a = (1. - .45 * smoothstep(.004, .016, vSpeed)) * vClear; // cheap motion blur
+  float l = vTone * (1. - .10 * r); // flat dots with a faint rim, not lit spheres
+  vec3 col = mix(uDark, uMid, smoothstep(.08, .42, l));
+  col = mix(col, uLite, smoothstep(.44, .78, l));
+  col = mix(col, uFast, smoothstep(.80, 1.05, l));
+  float fast = smoothstep(.004, .014, vSpeed);
+  col = mix(col, uLite, .7 * fast * fast);
+  float a = (1. - .4 * smoothstep(.004, .016, vSpeed)) * vClear; // cheap motion blur
   o = vec4(col * a, a);
 }`;
 
-// Soft pool of colour under the drop.
-const POOL = HEAD + `in vec2 uv; out vec4 o; uniform vec2 uCenter, uScale; uniform vec3 uMid;
+// Soft glow behind the drop.
+const GLOW = HEAD + `in vec2 uv; out vec4 o; uniform vec2 uCenter, uScale; uniform float uTime; uniform vec3 uMid;
 void main(){
-  vec2 q = ((uv * 2. - 1. - uCenter) / uScale - vec2(0., -.468)) / vec2(.19, .022);
-  float a = .75 * pow(max(0., 1. - length(q)), 1.3);
+  float d = length((uv * 2. - 1. - uCenter) / uScale - vec2(0., -.06)) / .5;
+  float k = max(0., 1. - d), a = (.24 + .03 * sin(uTime * .9)) * k * k * (3. - 2. * k);
+  a += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.547) - .5) / 255. * step(.001, k); // hides banding
+  a = max(a, 0.);
   o = vec4(uMid * a, a);
 }`;
 
@@ -313,7 +325,7 @@ export function createBloodDrop(canvas: HTMLCanvasElement, options: Partial<type
     return { f, tx };
   };
 
-  const sim = program(QUAD, SIM), dots = program(DOT_VS, DOT_FS), pool = program(QUAD, POOL);
+  const sim = program(QUAD, SIM), dots = program(DOT_VS, DOT_FS), glow = program(QUAD, GLOW);
   const advect = program(QUAD, ADVECT), pressure = program(QUAD, PRESSURE), projectV = program(QUAD, PROJECT_V);
   const vao = gl.createVertexArray();
 
@@ -346,7 +358,7 @@ export function createBloodDrop(canvas: HTMLCanvasElement, options: Partial<type
   const field = tex(FR, FY, gl.RGBA16F, gl.RGBA, gl.FLOAT, buildField(), gl.LINEAR);
   let burst = [0, 0, 0, 0];
 
-  let W = 1, H = 1, dpr = 1, anchor: Rect | null = null, avoid = [-1e5, -1e5, -1e5, -1e5], time = 0, raf = 0, last = 0;
+  let W = 1, H = 1, dpr = 1, anchor: Rect | null = null, time = 0, raf = 0, last = 0;
   const ptr = { x: -9, y: -9, lx: -9, ly: -9 };
 
   const resize = () => {
@@ -360,10 +372,6 @@ export function createBloodDrop(canvas: HTMLCanvasElement, options: Partial<type
   };
   /** The box the drop is centred in, or null for the whole canvas. */
   const setAnchor = (rect: Rect | null) => { anchor = rect; };
-  /** A box no particle is drawn over (the headline), or null. */
-  const setAvoid = (r: Rect | null) => {
-    avoid = r ? [r.x - 14, r.y - 14, r.x + r.width + 14, r.y + r.height + 14] : [-1e5, -1e5, -1e5, -1e5];
-  };
   const placement = () => {
     const a = anchor || { x: 0, y: 0, width: W, height: H };
     const size = Math.min(a.width / 0.58, a.height); // the drop is about half as wide as it is tall
@@ -441,13 +449,13 @@ export function createBloodDrop(canvas: HTMLCanvasElement, options: Partial<type
     gl.enable(gl.DEPTH_TEST);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    use(pool, { uCenter: place.uCenter, uScale: place.uScale, uMid: rgb(opt.mid) });
+    use(glow, { uTime: time, uCenter: place.uCenter, uScale: place.uScale, uMid: rgb(opt.mid) });
     gl.disable(gl.DEPTH_TEST);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.enable(gl.DEPTH_TEST);
     use(dots, {
       tPos: A.tx[0], tVel: A.tx[1], uSide: side, uDot: place.size * dpr * opt.dotSize * Math.sqrt(opt.count / count),
-      uCenter: place.uCenter, uScale: place.uScale, uView: [W, H], uAvoid: avoid,
+      uCenter: place.uCenter, uScale: place.uScale, uView: [W, H], uTime: time,
       uDark: rgb(opt.dark), uMid: rgb(opt.mid), uLite: rgb(opt.light), uFast: rgb(opt.fast),
     });
     gl.drawArrays(gl.POINTS, 0, count);
@@ -468,7 +476,7 @@ export function createBloodDrop(canvas: HTMLCanvasElement, options: Partial<type
   resize();
 
   return {
-    hits, splash, setAnchor, setAvoid, setPointer, resize,
+    hits, splash, setAnchor, setPointer, resize,
     /** Runs the drop forward without drawing, so it is already formed when first shown. */
     settle(frames: number) { for (let i = 0; i < frames; i++) step(1 / 60, false); },
     render: draw,
