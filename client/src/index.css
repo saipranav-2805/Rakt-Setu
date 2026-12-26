@@ -179,6 +179,9 @@ button, a, input, select, textarea {
     animation: none !important;
   }
   .card-lift,
+  .btn-gold,
+  .btn-gold::before,
+  .btn-gold svg,
   .tour-move,
   button, a, input, select, textarea {
     transition: none !important;
@@ -305,6 +308,27 @@ html { scrollbar-color: #6A3040 transparent; scrollbar-width: thin; }
 .btn-dark svg { color: #F4C15D; }
 .btn-ghost { background: transparent; color: #4A1E28; border: 1.5px solid #E7D6D1; }
 .btn-ghost:hover:not(:disabled) { border-color: #D6B8B1; background: #F6ECE9; }
+
+/* The home page's one gold button: the site's gold, softly lit from above, with a glint on hover. */
+.btn-gold {
+  position: relative; overflow: hidden;
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  min-height: 52px; padding: 0 24px; border-radius: 8px;
+  font-weight: 700; color: #2A0A12;
+  background: linear-gradient(180deg, #F8CF78, #F4C15D 55%, #EFB74F);
+  box-shadow: inset 0 1px 0 rgba(255, 244, 214, 0.55), 0 12px 28px -18px rgba(244, 193, 93, 0.7);
+  transition: filter 200ms ease, transform 160ms ease, box-shadow 220ms ease;
+}
+.btn-gold::before {
+  content: ''; position: absolute; inset: 0 auto 0 0; width: 34%;
+  background: linear-gradient(100deg, transparent, rgba(255, 250, 235, 0.6), transparent);
+  transform: translateX(-130%) skewX(-16deg);
+}
+.btn-gold svg { transition: transform 200ms ease; }
+.btn-gold:hover { filter: brightness(1.05); transform: translateY(-1px); box-shadow: inset 0 1px 0 rgba(255, 244, 214, 0.55), 0 16px 32px -16px rgba(244, 193, 93, 0.85); }
+.btn-gold:hover::before { transform: translateX(420%) skewX(-16deg); transition: transform 800ms ease; }
+.btn-gold:hover svg { transform: translateX(4px); }
+.btn-gold:active { transform: scale(0.985); }
 
 /* Click ripple (spans are added by the listener in main.tsx) */
 .ripple-dot {

@@ -91,7 +91,7 @@ export default function SiteFooter({ demoEnabled }: { demoEnabled: boolean }) {
   return (
     <footer
       data-site-footer
-      className="relative bg-night border-t border-night-line overflow-hidden"
+      className="relative border-t border-night-line overflow-hidden"
     >
       <div className="max-w-[1160px] mx-auto px-4 sm:px-6 pt-14 sm:pt-16">
         <div className="grid grid-cols-2 md:grid-cols-12 gap-x-8 gap-y-10">

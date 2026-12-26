@@ -60,14 +60,14 @@ export default function HomePage({ publicConfig }: HomePageProps) {
   return (
     <div className="relative left-1/2 w-screen -translate-x-1/2 -mt-4 sm:-mt-8 -mb-12 sm:-mb-16 bg-night text-blush">
       <div className="max-w-[1160px] mx-auto px-4 sm:px-6">
-        {/* The drop's canvas spans the whole width behind the text, so a burst has room to fly.
+        {/* The drop's canvas spans the whole width behind the text, so it has room to fall in from the top.
             Its height is capped so the next section shows on tall screens. */}
         <section className="relative lg:min-h-[min(720px,calc(100svh-var(--header-h,73px)-40px))] flex items-center">
           <div aria-hidden="true" className="hidden lg:block absolute inset-y-0 left-[calc((100%-100vw)/2)] right-[calc((100%-100vw)/2)]">
-            <BloodDrop className="h-full" anchorSelector="[data-drop-anchor]" avoidSelector="[data-drop-avoid]" />
+            <BloodDrop className="h-full" anchorSelector="[data-drop-anchor]" />
           </div>
           <div className="relative w-full pt-8 pb-2 lg:py-10 grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-8 items-center lg:pointer-events-none">
-            <div data-tour="home-hero" data-drop-avoid className="lg:col-span-7 lg:pointer-events-auto">
+            <div data-tour="home-hero" className="relative z-10 lg:col-span-7 lg:pointer-events-auto">
               <h1 className="font-display font-semibold text-[42px] sm:text-[60px] lg:text-[70px] leading-[0.98] tracking-[-0.02em] max-w-[12ch]">
                 The nearest blood donors, asked first
               </h1>
@@ -75,13 +75,13 @@ export default function HomePage({ publicConfig }: HomePageProps) {
                 When a patient needs blood, RaktSetu emails eligible donors closest to the hospital, widens the
                 circle until enough say yes, and confirms exactly that many.
               </p>
-              <div className="mt-7 flex flex-wrap gap-3">
+              <div className="mt-7 grid sm:inline-grid sm:grid-cols-2 gap-3">
                 {demoEnabled && (
                   <button
                     type="button"
                     onClick={() => void launch()}
                     disabled={launching}
-                    className="min-h-[52px] px-6 inline-flex items-center gap-2 rounded-lg bg-haem hover:bg-[#FF5464] text-night font-bold disabled:opacity-80 focus-visible:outline-white"
+                    className="min-h-[52px] px-6 inline-flex items-center justify-center gap-2 rounded-lg bg-haem hover:bg-[#FF5464] text-night font-bold disabled:opacity-80 focus-visible:outline-white"
                   >
                     {launching ? (
                       <span aria-hidden="true" className="w-4 h-4 border-2 border-night border-t-transparent rounded-full animate-spin" />
@@ -94,18 +94,17 @@ export default function HomePage({ publicConfig }: HomePageProps) {
                 <button
                   type="button"
                   onClick={(e) => startTour(e.currentTarget)}
-                  className="min-h-[52px] px-6 inline-flex items-center gap-2 rounded-lg border-[1.5px] border-night-line bg-night hover:border-plasma font-bold text-blush focus-visible:outline-white"
+                  className="min-h-[52px] px-6 inline-flex items-center justify-center gap-2 rounded-lg border-[1.5px] border-night-line bg-night hover:border-plasma font-bold text-blush focus-visible:outline-white"
                 >
                   <Compass className="w-4 h-4 text-plasma" aria-hidden="true" />
                   Take the tour
                 </button>
+                <Link to="/request/new" className="btn-gold sm:col-span-2 focus-visible:outline-white">
+                  Start emergency request
+                  <ArrowRight className="w-5 h-5" aria-hidden="true" />
+                </Link>
               </div>
               {error && <p role="alert" className="mt-3 text-[15px] text-haem">{error}</p>}
-              <p className="mt-5 text-[15px] text-blush-muted">
-                <Link to="/request/new" className={linkClass}>
-                  Start emergency request <ArrowRight className="w-4 h-4" aria-hidden="true" />
-                </Link>
-              </p>
               <p className="mt-7 text-[15px] text-blush-muted max-w-[56ch]">
                 A portfolio project designed and built by Sai Pranav.{' '}
                 <a href={REPO} target="_blank" rel="noreferrer" className={linkClass}>
@@ -114,8 +113,11 @@ export default function HomePage({ publicConfig }: HomePageProps) {
               </p>
             </div>
             <div data-drop-anchor aria-hidden="true" className="hidden lg:block lg:col-span-5 h-[min(560px,calc(100svh-var(--header-h,73px)-100px))]" />
-            <div className="lg:hidden">
-              <BloodDrop className="h-[300px] sm:h-[400px]" />
+            {/* The canvas reaches past its slot, so the fall and the glow are not cut off at the slot's edges. */}
+            <div data-drop-anchor-small aria-hidden="true" className="relative h-[320px] sm:h-[420px] lg:hidden">
+              <div className="absolute -top-40 -bottom-8 -inset-x-4 sm:-inset-x-6">
+                <BloodDrop className="h-full" anchorSelector="[data-drop-anchor-small]" />
+              </div>
             </div>
           </div>
         </section>
