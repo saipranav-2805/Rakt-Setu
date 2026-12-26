@@ -1,6 +1,6 @@
 # Running and deploying RaktSetu
 
-RaktSetu runs on three free tiers: MongoDB Atlas M0 for the database, a Render web service for the API, and Vercel for the React client. Nothing else is needed. There is no Redis or job queue, because the wave schedule lives in MongoDB (see [Engineering decisions](../README.md#engineering-decisions)).
+RaktSetu runs on three free tiers: MongoDB Atlas M0 for the database, a Render web service for the API, and Vercel for the React client. Nothing else is needed. There is no Redis or job queue, because the wave schedule lives in MongoDB (see [The hard problems](../README.md#the-hard-problems)).
 
 ## Run locally
 

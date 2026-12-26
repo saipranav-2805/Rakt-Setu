@@ -4,8 +4,7 @@ import { Droplets, Github } from 'lucide-react';
 import { checkServerHealth, isServerWaking, subscribeWakeState } from '../services/api';
 import { useSiteTour } from '../tour/TourContext';
 import { useLaunchDemo } from '../hooks/useLaunchDemo';
-
-const REPO = 'https://github.com/saipranav-2805/rakt-setu';
+import { REPO_URL as REPO } from '../utils/links';
 
 type Status = 'checking' | 'ok' | 'waking' | 'down';
 

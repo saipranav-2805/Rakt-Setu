@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Database, Link2, Radio } from 'lucide-react';
 import { LiveOverview, liveAPI } from '../services/api';
+import { plainLabel } from '../utils/labels';
 
 const POLL_MS = 3000;
 const SKELETON = 'bg-night-2 border border-night-line animate-pulse motion-reduce:animate-none';
@@ -82,7 +83,7 @@ export default function LiveDataPage() {
           <Link to="/" className="underline underline-offset-4 decoration-haem font-semibold text-blush">
             live demo
           </Link>{' '}
-          in another tab, start a scenario, and watch the counts climb and new audit rows appear. Phone numbers,
+          in another tab, start it, and watch the counts climb and new log entries appear. Phone numbers,
           emails and names are never shown here.
         </p>
       </header>
@@ -100,9 +101,9 @@ export default function LiveDataPage() {
           Array.from({ length: 6 }, (_, i) => <div key={i} aria-hidden="true" className={`h-[118px] rounded-2xl ${SKELETON}`} />)}
         {(data?.collections ?? []).map((c) => (
           <div key={c.name} className="rounded-2xl bg-night-2 border border-night-line p-4 shadow-[0_20px_40px_-24px_rgba(0,0,0,0.8)]">
-            <div className="flex items-center gap-2 text-[13px] text-blush-muted capitalize">
+            <div className="flex items-center gap-2 text-[13px] text-blush-muted">
               <Database className="w-3.5 h-3.5" aria-hidden="true" />
-              {c.name}
+              {plainLabel(c.name)}
             </div>
             <div className="mt-2 flex items-baseline gap-2">
               <span className="font-display font-semibold text-4xl text-blush tabular-nums">{c.count}</span>
@@ -129,9 +130,9 @@ export default function LiveDataPage() {
               <tr>
                 <th scope="col" className="px-4 py-3">Code</th>
                 <th scope="col" className="px-4 py-3">Blood</th>
-                <th scope="col" className="px-4 py-3">State</th>
+                <th scope="col" className="px-4 py-3">Status</th>
                 <th scope="col" className="px-4 py-3">Units</th>
-                <th scope="col" className="px-4 py-3">Wave</th>
+                <th scope="col" className="px-4 py-3">Search round</th>
                 <th scope="col" className="px-4 py-3">Hospital</th>
                 <th scope="col" className="px-4 py-3">Created</th>
               </tr>
@@ -162,7 +163,7 @@ export default function LiveDataPage() {
                     )}
                   </td>
                   <td className="px-4 py-3 font-bold">{r.bloodGroup}</td>
-                  <td className="px-4 py-3">{r.state}</td>
+                  <td className="px-4 py-3">{plainLabel(r.state)}</td>
                   <td className="px-4 py-3 tabular-nums">
                     {r.unitsConfirmed} / {r.unitsNeeded}
                   </td>
@@ -185,11 +186,11 @@ export default function LiveDataPage() {
 
       <section aria-labelledby="audit-chain" className="space-y-3">
         <h2 id="audit-chain" className="font-display font-semibold text-2xl text-blush">
-          Audit chain
+          Tamper-evident log
         </h2>
         <p className="text-sm text-blush-muted max-w-3xl">
-          Every event stores the hash of the one before it. Change any past row and every hash after it stops
-          matching.
+          Every entry stores a fingerprint (hash) of the one before it. Change an old entry and every fingerprint after
+          it stops matching.
         </p>
         <ol className="space-y-2">
           {!data &&
@@ -201,7 +202,7 @@ export default function LiveDataPage() {
                 freshAudit.has(a.hash) ? 'border-plasma bg-plasma/10 step-enter' : 'border-night-line bg-night-2'
               }`}
             >
-              <span className="font-semibold text-blush min-w-[170px]">{a.type}</span>
+              <span className="font-semibold text-blush min-w-[170px]">{plainLabel(a.type)}</span>
               <span className="text-xs text-blush-muted">{a.requestCode ?? 'system'}</span>
               <span className="ml-auto inline-flex items-center gap-2 font-mono text-xs text-blush-muted">
                 <span>{a.prevHash}</span>

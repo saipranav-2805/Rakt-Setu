@@ -53,20 +53,20 @@ export default function SimulationReport({ request, notifications, acceptances }
     >
       <div>
         <h2 id="simulation-report-heading" className="text-lg font-black text-blush">
-          Simulation report
+          This run in numbers
         </h2>
         <p className="text-xs text-blush-muted mt-1">
-          Simulated results. The donors and their replies are scripted; the matching, escalation, slot claiming and
-          audit trail are the real system.
+          Simulated results. The donors and their replies are scripted; the matching, the widening search,
+          the confirming and the log are the real system.
         </p>
       </div>
 
       <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {[
           ['Donors alerted', report.alertedTotal],
-          ['Declined', report.declined],
+          ['Said no', report.declined],
           ['Confirmed', `${report.accepted} of ${request.unitsNeeded} units`],
-          ['Waitlisted', report.waitlisted]
+          ['On standby', report.waitlisted]
         ].map(([label, value]) => (
           <div key={String(label)} className="rounded-xl bg-night border border-night-line p-3">
             <dt className="text-[11px] font-bold uppercase tracking-wide text-blush-muted">{label}</dt>
@@ -79,9 +79,9 @@ export default function SimulationReport({ request, notifications, acceptances }
         <table className="w-full text-sm text-left">
           <thead className="text-xs uppercase tracking-wide text-blush-muted">
             <tr>
-              <th scope="col" className="py-2 pr-4">Wave</th>
+              <th scope="col" className="py-2 pr-4">Search round</th>
               <th scope="col" className="py-2 pr-4">Donors alerted</th>
-              <th scope="col" className="py-2">Dispatch time</th>
+              <th scope="col" className="py-2">Time to alert them</th>
             </tr>
           </thead>
           <tbody>
@@ -113,9 +113,9 @@ export default function SimulationReport({ request, notifications, acceptances }
         </label>
         <p className="text-sm text-blush-muted">
           Calling {report.alertedTotal} donors one after another takes about{' '}
-          <strong>{manualMinutes} minutes</strong>. Here the dispatch work took{' '}
+          <strong>{manualMinutes} minutes</strong>. Here, alerting them took{' '}
           <strong>{dispatchSeconds.toFixed(1)} seconds</strong> in total, and every donor was alerted in parallel
-          within each wave. The call time is an assumption you can change, not a measured figure.
+          in each round. The call time is an assumption you can change, not a measured figure.
         </p>
       </div>
     </section>
