@@ -93,6 +93,53 @@ jobs:
           MONGODB_TEST_URI: mongodb://localhost:27017/raktsetu_test
         run: npm run test:concurrency
 
+  backup-script:
+    name: Backup & Restore Script
+    runs-on: ubuntu-latest
+    services:
+      mongo:
+        image: mongo:7.0
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --eval 'db.adminCommand({ ping: 1 }).ok' --quiet"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      BACKUP_MONGODB_URI: mongodb://localhost:27017/raktsetu_backup_test
+      BACKUP_PASSPHRASE: only-used-for-this-ci-test
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Refuse to call an empty backup good
+        run: |
+          if ./scripts/backup-db.sh empty.gpg; then
+            echo "ERROR: an empty database passed the restore check"
+            exit 1
+          fi
+
+      - name: Back up a sample database and check the restore
+        run: |
+          docker run --rm --network host mongo:7.0 mongosh --quiet "$BACKUP_MONGODB_URI" --eval '
+            db.donors.insertMany([{ city: "Hyderabad" }, { city: "Pune" }]);
+            db.otpchallenges.insertOne({ phone: "should-not-be-backed-up" });'
+          ./scripts/backup-db.sh sample.gpg
+
+      - name: Check what the backup holds
+        shell: bash # turns on pipefail
+        run: |
+          if grep -aq Hyderabad sample.gpg; then echo "ERROR: the backup is readable"; exit 1; fi
+          gpg --batch --quiet --pinentry-mode loopback --passphrase "$BACKUP_PASSPHRASE" --decrypt sample.gpg |
+            docker run --rm -i --network host mongo:7.0 mongorestore --uri mongodb://localhost:27017 \
+              --archive --gzip --nsFrom 'raktsetu_backup_test.*' --nsTo 'raktsetu_restored.*'
+          docker run --rm --network host mongo:7.0 mongosh --quiet mongodb://localhost:27017/raktsetu_restored --eval '
+            const donors = db.donors.countDocuments();
+            const codes = db.otpchallenges.countDocuments();
+            print(`donors=${donors} sign-in codes=${codes}`);
+            if (donors !== 2 || codes !== 0) quit(1);'
+
   client-lint-and-build:
     name: Client Lint, Build & Audit
     runs-on: ubuntu-latest

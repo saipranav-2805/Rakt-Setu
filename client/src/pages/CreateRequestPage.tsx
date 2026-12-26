@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AlertTriangle, Ambulance, Building, ChevronLeft, ChevronRight, LocateFixed, MapPin, PhoneCall, User } from 'lucide-react';
 import OtpVerification from '../components/OtpVerification';
 import { findNearbyFacilities, preloadFacilityIndex } from '../services/facilities';
-import { ExactMatchToggle, PageHeader, SectionTitle, Stepper } from '../components/ui';
+import { ExactMatchToggle, FormIntro, SectionTitle } from '../components/ui';
 import {
   ApiError,
   NearbyFacility,
@@ -18,6 +18,7 @@ import {
   ALL_BLOOD_GROUPS as BLOOD_GROUPS,
   getCompatibleBloodGroups
 } from '../utils/bloodCompatibility';
+import { createIdempotencyKeeper } from '../utils/idempotency';
 
 interface CreateRequestPageProps {
   publicConfig?: PublicOtpConfig | null;
@@ -25,6 +26,12 @@ interface CreateRequestPageProps {
 
 /** [lng, lat] used for a hand-typed hospital when the person has not shared a location. */
 const CENTRAL_HYDERABAD: [number, number] = [78.4867, 17.385];
+
+const STEPS = [
+  { label: 'Patient', hint: 'Blood group, units and how soon' },
+  { label: 'Hospital', hint: 'Where donors should go' },
+  { label: 'Send', hint: 'Confirm by email, then donors are alerted' }
+];
 
 class LocationError extends Error {}
 
@@ -58,6 +65,7 @@ export default function CreateRequestPage({ publicConfig }: CreateRequestPagePro
   const [phone, setPhone] = useState<string>(storedUser?.phone || '');
   const [otpVerified, setOtpVerified] = useState<boolean>(Boolean(storedUser));
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [idempotencyKeyFor] = useState(createIdempotencyKeeper);
   const [error, setError] = useState<string>('');
 
   const compatibleGroups = getCompatibleBloodGroups(bloodGroup, exactMatchOnly);
@@ -67,6 +75,11 @@ export default function CreateRequestPage({ publicConfig }: CreateRequestPagePro
   // Fetch the small tile list as soon as the hospital step opens, so the search itself is instant.
   useEffect(() => {
     if (step === 2) preloadFacilityIndex().catch(() => undefined);
+  }, [step]);
+
+  // Each step starts from the top, so its card is in full view.
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' });
   }, [step]);
 
   const searchNearby = async () => {
@@ -124,7 +137,7 @@ export default function CreateRequestPage({ publicConfig }: CreateRequestPagePro
     setError('');
 
     try {
-      const reqRes = await requestsAPI.create({
+      const payload = {
         patient: { age, gender, bloodGroup },
         unitsNeeded,
         hospital: {
@@ -134,7 +147,8 @@ export default function CreateRequestPage({ publicConfig }: CreateRequestPagePro
         },
         urgency,
         exactMatchOnly,
-      });
+      };
+      const reqRes = await requestsAPI.create(payload, idempotencyKeyFor(payload));
 
       if (reqRes.data.success) {
         navigate(`/r/${reqRes.data.request.code}`);
@@ -185,71 +199,75 @@ export default function CreateRequestPage({ publicConfig }: CreateRequestPagePro
   );
 
   return (
-    <div className="max-w-2xl mx-auto">
-      <PageHeader
-        title="Request blood"
-        subtitle="Tell us who needs blood and where. Donors close to the hospital are alerted first."
-      />
+    // The title sits beside the card on wide screens and shrinks to one line on phones, so the
+    // whole card is visible as soon as the page opens.
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-2 sm:gap-6 lg:gap-10 items-start">
+      <div className="hidden lg:block lg:col-span-4 lg:pt-2">
+        <FormIntro title="Request blood" subtitle="Donors closest to the hospital are asked first." steps={STEPS} current={step} />
+      </div>
+      <div className="lg:hidden flex items-baseline justify-between gap-4">
+        <h1 className="font-display font-semibold text-2xl sm:text-3xl leading-tight">Request blood</h1>
+        <p className="text-sm text-blush-muted">Step {step} of 3: {STEPS[step - 1].label}</p>
+      </div>
 
-      <div data-tour="request-form" className="paper p-5 sm:p-9">
-        <Stepper steps={['Patient', 'Hospital', 'Send']} current={step} />
-
+      <div data-tour="request-form" className="lg:col-span-8 paper p-4 sm:p-6">
         <form onSubmit={handleSubmitRequest} noValidate>
           {step === 1 && (
-            <div key="r1" className="space-y-6 step-enter">
-              <SectionTitle icon={<User className="w-5 h-5" aria-hidden="true" />}>The patient</SectionTitle>
+            <div key="r1" className="space-y-2.5 sm:space-y-5 step-enter">
+              <div className="hidden sm:block">
+                <SectionTitle icon={<User className="w-5 h-5" aria-hidden="true" />}>The patient</SectionTitle>
+              </div>
 
               <fieldset>
                 <legend className="field-label">Blood group needed</legend>
-                <div className="grid grid-cols-4 gap-2">
+                <div className="grid grid-cols-4 sm:grid-cols-8 gap-2">
                   {BLOOD_GROUPS.map((bg) => (
-                    <button key={bg} type="button" aria-pressed={bloodGroup === bg} onClick={() => setBloodGroup(bg)} className="chip h-12 text-base">
+                    <button key={bg} type="button" aria-pressed={bloodGroup === bg} onClick={() => setBloodGroup(bg)} className="chip h-11 text-base">
                       {bg}
                     </button>
                   ))}
                 </div>
-                <p className="field-hint mt-3" aria-live="polite">
+                <p className="field-hint mt-2" aria-live="polite">
                   {exactMatchOnly ? 'Only donors with ' : 'Donors with '}
                   <strong className="text-[#2A0A12]">{compatibleGroups.join(', ')}</strong> will be asked.
                 </p>
-                <div className="mt-3">
-                  <ExactMatchToggle group={bloodGroup} checked={exactMatchOnly} onChange={setExactMatchOnly} />
+                <div className="mt-1.5">
+                  <ExactMatchToggle compact group={bloodGroup} checked={exactMatchOnly} onChange={setExactMatchOnly} />
                 </div>
               </fieldset>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-2 sm:grid-cols-[1.1fr_0.8fr_1.6fr] gap-x-4 gap-y-2.5">
                 <div>
                   <span id="req-units-label" className="field-label">Units needed</span>
                   <div className="flex items-center gap-2" role="group" aria-labelledby="req-units-label">
-                    <button type="button" aria-label="One unit fewer" onClick={() => setUnitsNeeded((u) => Math.max(1, u - 1))} className="chip w-12 h-12 text-xl">−</button>
+                    <button type="button" aria-label="One unit fewer" onClick={() => setUnitsNeeded((u) => Math.max(1, u - 1))} className="chip w-11 h-11 text-xl">−</button>
                     <output aria-live="polite" className="flex-1 text-center font-display font-semibold text-3xl tabular-nums">{unitsNeeded}</output>
-                    <button type="button" aria-label="One unit more" onClick={() => setUnitsNeeded((u) => Math.min(10, u + 1))} className="chip w-12 h-12 text-xl">+</button>
+                    <button type="button" aria-label="One unit more" onClick={() => setUnitsNeeded((u) => Math.min(10, u + 1))} className="chip w-11 h-11 text-xl">+</button>
                   </div>
                 </div>
                 <div>
                   <label htmlFor="req-patient-age" className="field-label">Patient’s age</label>
-                  <input id="req-patient-age" type="number" inputMode="numeric" min={0} max={120} value={age} onChange={(e) => setAge(parseInt(e.target.value, 10) || 0)} className="field text-lg" />
+                  <input id="req-patient-age" type="number" inputMode="numeric" min={0} max={120} value={age} onChange={(e) => setAge(parseInt(e.target.value, 10) || 0)} className="field h-11 text-lg" />
                 </div>
+                <fieldset className="col-span-2 sm:col-span-1">
+                  <legend className="field-label">Patient’s sex</legend>
+                  <div className="grid grid-cols-3 gap-2" role="radiogroup">
+                    {(['male', 'female', 'other'] as const).map((g) => (
+                      <button key={g} type="button" role="radio" aria-checked={gender === g} onClick={() => setGender(g)} className="chip h-11 capitalize">
+                        {g}
+                      </button>
+                    ))}
+                  </div>
+                </fieldset>
               </div>
 
               <fieldset>
-                <legend className="field-label">Patient’s sex</legend>
-                <div className="grid grid-cols-3 gap-2" role="radiogroup">
-                  {(['male', 'female', 'other'] as const).map((g) => (
-                    <button key={g} type="button" role="radio" aria-checked={gender === g} onClick={() => setGender(g)} className="chip h-12 capitalize">
-                      {g}
-                    </button>
-                  ))}
-                </div>
-              </fieldset>
-
-              <fieldset>
                 <legend className="field-label">How soon?</legend>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2" role="radiogroup">
+                <div className="grid grid-cols-3 gap-2" role="radiogroup">
                   {URGENCY.map((u) => (
-                    <button key={u.key} type="button" role="radio" aria-checked={urgency === u.key} onClick={() => setUrgency(u.key)} className="chip text-left px-4 py-3">
+                    <button key={u.key} type="button" role="radio" aria-checked={urgency === u.key} onClick={() => setUrgency(u.key)} className="chip min-h-[44px] text-center sm:text-left px-2 sm:px-4 sm:py-2">
                       <span className="block font-bold">{u.label}</span>
-                      <span className="block text-[13px] font-normal opacity-80">{u.hint}</span>
+                      <span className="hidden sm:block text-[13px] font-normal opacity-80">{u.hint}</span>
                     </button>
                   ))}
                 </div>
@@ -265,10 +283,10 @@ export default function CreateRequestPage({ publicConfig }: CreateRequestPagePro
           )}
 
           {step === 2 && (
-            <div key="r2" className="space-y-6 step-enter">
+            <div key="r2" className="space-y-4 step-enter">
               <SectionTitle icon={<Building className="w-5 h-5" aria-hidden="true" />}>The hospital</SectionTitle>
 
-              <div className="rounded-2xl bg-[#F3E7E3] p-4 sm:p-5 space-y-3">
+              <div className="rounded-2xl bg-[#F3E7E3] p-4 space-y-2.5">
                 <p className="text-[14.5px] text-[#4A1E28]">
                   Find hospitals and blood banks near you. Your location is used once for this search and isn’t saved.
                 </p>
@@ -310,31 +328,33 @@ export default function CreateRequestPage({ publicConfig }: CreateRequestPagePro
                 )}
               </div>
 
-              <div>
-                <label htmlFor="req-hospital-name" className="field-label">Hospital name</label>
-                <div className="relative">
-                  <Building className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#A68A8F]" aria-hidden="true" />
-                  <input id="req-hospital-name" type="text" value={hospitalName} onChange={(e) => { setHospitalName(e.target.value); setCoordsFromPick(false); }} placeholder="Apollo Hospital" className="field pl-10" />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label htmlFor="req-hospital-name" className="field-label">Hospital name</label>
+                  <div className="relative">
+                    <Building className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#A68A8F]" aria-hidden="true" />
+                    <input id="req-hospital-name" type="text" value={hospitalName} onChange={(e) => { setHospitalName(e.target.value); setCoordsFromPick(false); }} placeholder="Apollo Hospital" className="field pl-10" />
+                  </div>
                 </div>
-              </div>
-              <div>
-                <label htmlFor="req-hospital-address" className="field-label">Area</label>
-                <div className="relative">
-                  <MapPin className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#A68A8F]" aria-hidden="true" />
-                  <input ref={addressInputRef} id="req-hospital-address" type="text" value={hospitalAddress} onChange={(e) => setHospitalAddress(e.target.value)} placeholder="Jubilee Hills, Hyderabad" className="field pl-10" />
+                <div>
+                  <label htmlFor="req-hospital-address" className="field-label">Area</label>
+                  <div className="relative">
+                    <MapPin className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#A68A8F]" aria-hidden="true" />
+                    <input ref={addressInputRef} id="req-hospital-address" type="text" value={hospitalAddress} onChange={(e) => setHospitalAddress(e.target.value)} placeholder="Jubilee Hills, Hyderabad" className="field pl-10" />
+                  </div>
+                  {!coordsFromPick && (
+                    <p className="field-hint mt-1.5">
+                      {deviceCoords
+                        ? 'Typed by hand? Donors are matched around your current location. Pick from the list for exact matching.'
+                        : 'Typed by hand? Donors are matched around central Hyderabad. Use “Hospitals near me” or pick from the list for exact matching.'}
+                    </p>
+                  )}
                 </div>
-                {!coordsFromPick && (
-                  <p className="field-hint mt-1.5">
-                    {deviceCoords
-                      ? 'Typed by hand? Donors are matched around your current location. Pick from the list for exact matching.'
-                      : 'Typed by hand? Donors are matched around central Hyderabad. Use “Hospitals near me” or pick from the list for exact matching.'}
-                  </p>
-                )}
               </div>
 
               <div>
                 <span className="field-label">What donors will see</span>
-                <div className="rounded-2xl bg-white border-[1.5px] border-[#E7D6D1] p-4 text-[14.5px] leading-relaxed text-[#2A0A12]">
+                <div className="rounded-2xl bg-white border-[1.5px] border-[#E7D6D1] px-4 py-3 text-[14.5px] leading-relaxed text-[#2A0A12]">
                   {messagePreview}
                 </div>
               </div>
@@ -355,10 +375,10 @@ export default function CreateRequestPage({ publicConfig }: CreateRequestPagePro
           )}
 
           {step === 3 && (
-            <div key="r3" className="space-y-6 step-enter">
+            <div key="r3" className="space-y-4 step-enter">
               <SectionTitle icon={<PhoneCall className="w-5 h-5" aria-hidden="true" />}>Verify and send</SectionTitle>
 
-              <dl className="grid grid-cols-2 gap-x-6 gap-y-3 rounded-2xl bg-[#F3E7E3] p-5 text-[15px]">
+              <dl className="grid grid-cols-2 gap-x-6 gap-y-2 rounded-2xl bg-[#F3E7E3] p-4 text-[15px]">
                 <div><dt className="text-[13px] text-[#7A5A60]">Blood group</dt><dd className="font-semibold">{bloodGroup}</dd></div>
                 <div><dt className="text-[13px] text-[#7A5A60]">Units</dt><dd className="font-semibold">{unitsNeeded}</dd></div>
                 <div className="col-span-2 min-w-0"><dt className="text-[13px] text-[#7A5A60]">Hospital</dt><dd className="font-semibold break-words">{hospitalName}, {hospitalAddress}</dd></div>

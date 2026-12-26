@@ -12,7 +12,7 @@
 
 [**Live site**](https://raktsetu-pranav.vercel.app) · [Architecture](#architecture) · [Engineering decisions](#engineering-decisions) · [Benchmarks](docs/benchmarks.md) · [Run locally](#run-locally)
 
-<img src="docs/images/home.png" alt="RaktSetu home page: blood group picker and a particle blood drop" width="900">
+<img src="docs/images/home.png" alt="RaktSetu home page: what the project does, the live demo and a particle blood drop" width="900">
 
 </div>
 
@@ -55,8 +55,8 @@ RaktSetu (रक्तसेतु, "blood bridge") turns that into one request:
     <td width="50%"><img src="docs/images/live-data.png" alt="Live database view with collection counts and recent requests"><br><sub><b>Live data.</b> A read-only view of the production database: record counts, the latest requests and the audit hash chain, refreshed every 3 seconds.</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/images/tour.png" alt="Guided site tour highlighting the blood group picker"><br><sub><b>Site tour.</b> A 9-step walkthrough for first-time visitors. The highlight glides between parts of the page.</sub></td>
-    <td width="50%"><img src="docs/images/mobile.png" alt="Home page, demo and donor sign-up on mobile"><br><sub><b>Mobile.</b> Every screen works on a phone, with the emergency button fixed to the bottom of the screen.</sub></td>
+    <td width="50%"><img src="docs/images/tour.png" alt="Guided site tour highlighting the matching map"><br><sub><b>Site tour.</b> A 6-step walkthrough. The highlight glides between parts of the page.</sub></td>
+    <td width="50%"><img src="docs/images/mobile.png" alt="Home page, demo and donor sign-up on mobile"><br><sub><b>Mobile.</b> Every screen works on a phone.</sub></td>
   </tr>
 </table>
 
@@ -217,6 +217,7 @@ Code: [`facilities.ts`](client/src/services/facilities.ts), [`build-facilities.m
 - Sign-in is a six-digit email code. It is stored as an HMAC-SHA256 hash in a TTL collection, compared in constant time, deleted on first use, limited to one resend every 30 s, and locked after 5 wrong attempts. There are hourly caps per phone and per IP.
 - Refresh tokens rotate. Reusing an old one revokes the whole token family.
 - Accepting a request needs either the signed link from the alert (JWT, 24 h, tied to one request and one donor) or a signed-in donor who was actually alerted for that request.
+- Sending the same emergency request twice (a double tap, or a retry after a timeout) returns the first one, using an idempotency key backed by a unique index.
 - One account per person. A phone number or email that already belongs to a member is sent to sign in instead.
 - In production, the server refuses to start with console OTP or with any secret shorter than 32 characters.
 </details>
@@ -248,10 +249,10 @@ Measured against a local MongoDB 7.0. Method and raw output are in [`docs/benchm
 | Layer | Choices |
 | --- | --- |
 | Client | React 19, TypeScript, Vite, Tailwind CSS, React Router 7, Leaflet, Vitest |
-| API | Node 20, Express, TypeScript, Zod, Mongoose, node-cron, Server-Sent Events, JWT |
+| API | Node 20, Express, TypeScript, Zod, Mongoose, node-cron, Server-Sent Events, JWT, Pino |
 | Data | MongoDB Atlas (`2dsphere` geo index, TTL collections), OpenStreetMap |
 | Email | Brevo (Resend also supported) |
-| Infrastructure | Vercel (client), Render (API), GitHub Actions (CI and a keep-alive ping) |
+| Infrastructure | Vercel (client), Render (API), GitHub Actions (CI, nightly encrypted backups, a keep-alive ping) |
 
 ## Project structure
 
@@ -267,11 +268,12 @@ rakt-setu/
 │       └── services/       typed API client, hospital search
 ├── server/                 Express API and scheduler
 │   ├── src/
-│   │   ├── services/       matching, waves, acceptance, audit, otp, email, sse, demo
+│   │   ├── services/       matching, waves, alerts, acceptance, audit, otp, email, sse, demo
 │   │   ├── models/         Mongoose schemas
 │   │   ├── routes/         REST routes
 │   │   └── server.ts       starts the API and the wave scheduler
 │   └── tests/              unit, integration, concurrency
+├── scripts/                encrypted database backup
 └── docs/                   benchmarks, deployment guide, images
 ```
 
@@ -282,6 +284,7 @@ You need Node 20+ and a MongoDB instance (a local `mongod` or a free Atlas clust
 ```bash
 cd server && cp .env.example .env && npm install && npm run dev   # API on :5000 + scheduler
 cd client && cp .env.example .env && npm install && npm run dev   # Vite on :5173
+# No local database? `npm run dev:live` in client/ uses the deployed API instead (what you send is real)
 cd server && npm run seed 5000                                     # optional: 5,000 synthetic donors
 ```
 
@@ -299,7 +302,7 @@ cd client && npm test
 
 The free-tier setup is MongoDB Atlas M0, a Render web service for `server/`, and Vercel for `client/`. Step-by-step instructions, the email setup and a smoke-test checklist are in [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md). The full list of environment variables is in [`server/.env.example`](server/.env.example).
 
-The API runs on a free Render instance that sleeps after 15 idle minutes, so the first request can take 30 to 60 seconds. The site shows a wake-up screen while it starts, and [`keepalive.yml`](.github/workflows/keepalive.yml) can ping `/health` every 10 minutes once the `API_URL` repository variable is set.
+The API runs on a free Render instance that sleeps after 15 idle minutes, so the first request can take 30 to 60 seconds. The site stays usable while it starts: pages and hospital search don't need the API, and anything that does waits for it. An uptime monitor on `/health` keeps it awake; see [Keeping it awake](docs/DEPLOYMENT.md#keeping-it-awake).
 
 ## What is real and what is simulated
 

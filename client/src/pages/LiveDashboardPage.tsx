@@ -165,6 +165,7 @@ export default function LiveDashboardPage() {
 
   // Reload latest request state if backend wakes from cold-start sleep
   useEffect(() => {
+    if (!error) return;
     const handleServerAwake = () => {
       fetchRequest();
     };
@@ -172,7 +173,7 @@ export default function LiveDashboardPage() {
     return () => {
       window.removeEventListener(SERVER_AWAKE_EVENT, handleServerAwake);
     };
-  }, [fetchRequest]);
+  }, [error, fetchRequest]);
 
   // SSE Stream (connect directly to API_ORIGIN on cross-site deployments like Vercel -> Render)
   const sseUrl = request?.id ? `${API_ORIGIN}/api/v1/requests/${request.id}/stream` : null;
@@ -186,8 +187,13 @@ export default function LiveDashboardPage() {
     const isTerminal = request.state === 'FULFILLED' || request.state === 'CANCELLED' || request.state === 'EXPIRED';
     if (isTerminal || connected) return;
 
+    let busy = false; // never queue a second poll behind one that is still waiting
     const interval = setInterval(() => {
-      fetchRequest();
+      if (busy) return;
+      busy = true;
+      void fetchRequest().finally(() => {
+        busy = false;
+      });
     }, 2000);
 
     return () => clearInterval(interval);

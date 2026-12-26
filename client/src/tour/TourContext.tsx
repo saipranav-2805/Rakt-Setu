@@ -1,173 +1,64 @@
-import React, {
-  createContext,
-  Suspense,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState
-} from 'react';
-import { useLocation } from 'react-router-dom';
-import {
-  clearTourProgress,
-  clearTourStatus,
-  getMaybeLater,
-  getTourProgress,
-  getTourStatus,
-  setTourProgress,
-  setTourStatus
-} from './storage';
+import { createContext, lazy, ReactNode, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { SITE_TOUR_STEPS } from './steps';
+import { getTourStep, setTourStep } from './storage';
 
-const TourRuntime = React.lazy(() => import('./TourRuntime'));
+const TourRuntime = lazy(() => import('./TourRuntime'));
+const LAST = SITE_TOUR_STEPS.length - 1;
 
-export const TOTAL_TOUR_STEPS = 9;
-
-export interface SiteTourContextValue {
+export interface SiteTour {
   active: boolean;
   stepIndex: number;
-  totalSteps: number;
-  start: (triggerEl?: HTMLElement | null) => void;
+  /** Pass the button that was pressed, so focus returns to it afterwards. */
+  start: (trigger?: HTMLElement | null) => void;
   next: () => void;
   prev: () => void;
-  skip: () => void;
-  finish: () => void;
-  restart: (triggerEl?: HTMLElement | null) => void;
-  setStepIndex: React.Dispatch<React.SetStateAction<number>>;
-  endTourCleanly: (persistStatus?: 'dismissed' | 'completed' | null) => void;
+  end: () => void;
 }
 
-const TourContext = createContext<SiteTourContextValue | null>(null);
+const TourContext = createContext<SiteTour | null>(null);
 
-export function TourProvider({ children }: { children: React.ReactNode }) {
-  const location = useLocation();
-  const [active, setActive] = useState<boolean>(() => Boolean(getTourProgress()));
-  const [stepIndex, setStepIndex] = useState<number>(() => {
-    const saved = getTourProgress();
-    if (!saved) return 0;
-    return Math.max(0, Math.min(saved.stepIndex, TOTAL_TOUR_STEPS - 1));
+export function TourProvider({ children }: { children: ReactNode }) {
+  const [stepIndex, setStepIndex] = useState<number | null>(() => {
+    const saved = getTourStep();
+    return saved === null ? null : Math.min(saved, LAST);
   });
-  const [runtimeNeeded, setRuntimeNeeded] = useState<boolean>(() => Boolean(getTourProgress()));
   const triggerRef = useRef<HTMLElement | null>(null);
 
-  const restoreFocus = useCallback(() => {
-    const el = triggerRef.current;
+  useEffect(() => setTourStep(stepIndex), [stepIndex]);
+
+  const start = useCallback((trigger?: HTMLElement | null) => {
+    triggerRef.current = trigger ?? null;
+    setStepIndex(0);
+  }, []);
+  const next = useCallback(() => setStepIndex((i) => (i === null ? i : Math.min(LAST, i + 1))), []);
+  const prev = useCallback(() => setStepIndex((i) => (i === null ? i : Math.max(0, i - 1))), []);
+  const end = useCallback(() => {
+    setStepIndex(null);
+    const trigger = triggerRef.current;
     triggerRef.current = null;
-    if (el && typeof el.focus === 'function' && document.contains(el)) {
-      window.requestAnimationFrame(() => {
-        el.focus();
-      });
-    }
+    if (trigger?.isConnected) trigger.focus({ preventScroll: true });
   }, []);
 
-  const endTourCleanly = useCallback(
-    (persistStatus: 'dismissed' | 'completed' | null = null) => {
-      setActive(false);
-      clearTourProgress();
-      if (persistStatus) {
-        setTourStatus(persistStatus);
-      }
-      restoreFocus();
-    },
-    [restoreFocus]
-  );
-
-  const start = useCallback((triggerEl?: HTMLElement | null) => {
-    if (triggerEl) {
-      triggerRef.current = triggerEl;
-    }
-    setRuntimeNeeded(true);
-    setStepIndex(0);
-    setTourProgress({ stepIndex: 0, route: '/' });
-    setActive(true);
-  }, []);
-
-  const restart = useCallback((triggerEl?: HTMLElement | null) => {
-    if (triggerEl) {
-      triggerRef.current = triggerEl;
-    }
-    clearTourStatus();
-    clearTourProgress();
-    setRuntimeNeeded(true);
-    setStepIndex(0);
-    setTourProgress({ stepIndex: 0, route: '/' });
-    setActive(true);
-  }, []);
-
-  const next = useCallback(() => {
-    setStepIndex((prev) => {
-      if (prev >= TOTAL_TOUR_STEPS - 1) {
-        return prev;
-      }
-      return prev + 1;
-    });
-  }, []);
-
-  const prev = useCallback(() => {
-    setStepIndex((prev) => Math.max(0, prev - 1));
-  }, []);
-
-  const skip = useCallback(() => {
-    endTourCleanly('dismissed');
-  }, [endTourCleanly]);
-
-  const finish = useCallback(() => {
-    endTourCleanly('completed');
-  }, [endTourCleanly]);
-
-  // Lazy-load TourRuntime only when on '/' for first-time visitors (after 1.2s)
-  // or when tour is active / resumed from sessionStorage.
-  useEffect(() => {
-    if (runtimeNeeded) return;
-    if (active) {
-      setRuntimeNeeded(true);
-      return;
-    }
-    if (location.pathname !== '/') return;
-    if (getTourStatus() !== null || getMaybeLater()) return;
-
-    const timer = window.setTimeout(() => {
-      setRuntimeNeeded(true);
-    }, 500);
-
-    return () => {
-      window.clearTimeout(timer);
-    };
-  }, [active, location.pathname, runtimeNeeded]);
-
-  const value = useMemo<SiteTourContextValue>(
-    () => ({
-      active,
-      stepIndex,
-      totalSteps: TOTAL_TOUR_STEPS,
-      start,
-      next,
-      prev,
-      skip,
-      finish,
-      restart,
-      setStepIndex,
-      endTourCleanly
-    }),
-    [active, stepIndex, start, next, prev, skip, finish, restart, endTourCleanly]
+  const active = stepIndex !== null;
+  const value = useMemo<SiteTour>(
+    () => ({ active, stepIndex: stepIndex ?? 0, start, next, prev, end }),
+    [active, stepIndex, start, next, prev, end]
   );
 
   return (
     <TourContext.Provider value={value}>
       {children}
-      {runtimeNeeded ? (
+      {active && (
         <Suspense fallback={null}>
           <TourRuntime />
         </Suspense>
-      ) : null}
+      )}
     </TourContext.Provider>
   );
 }
 
-export function useSiteTour(): SiteTourContextValue {
+export function useSiteTour(): SiteTour {
   const ctx = useContext(TourContext);
-  if (!ctx) {
-    throw new Error('useSiteTour must be used within a TourProvider');
-  }
+  if (!ctx) throw new Error('useSiteTour must be used within a TourProvider');
   return ctx;
 }

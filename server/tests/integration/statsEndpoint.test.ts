@@ -6,6 +6,7 @@ import { AuditEvent } from '../../src/models/AuditEvent.js';
 import { Donor } from '../../src/models/Donor.js';
 import { RequestModel } from '../../src/models/Request.js';
 import { User } from '../../src/models/User.js';
+import { clearPublicStatsCache } from '../../src/services/stats/statsCache.js';
 import { WAVE_SCHEDULE } from '../../src/services/waveService.js';
 
 describe('API Integration: GET /api/v1/stats Public Statistics Endpoint', () => {
@@ -118,6 +119,7 @@ describe('API Integration: GET /api/v1/stats Public Statistics Endpoint', () => 
   });
 
   beforeEach(async () => {
+    clearPublicStatsCache();
     await clearStatsCollections();
   });
 

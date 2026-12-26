@@ -10,6 +10,7 @@ import { NotificationModel } from '../../src/models/Notification.js';
 import { signRespondToken } from '../../src/services/acceptance/respondToken.js';
 import { OtpChallenge } from '../../src/models/OtpChallenge.js';
 import { RateLimitBucket } from '../../src/models/RateLimitBucket.js';
+import { cancelRequestTimers } from '../../src/services/waveService.js';
 import { OtpSender, setOtpSender } from '../../src/services/notifications/index.js';
 
 describe('API Integration: End-to-End Request Lifecycle & Business Rules', () => {
@@ -278,6 +279,43 @@ describe('API Integration: End-to-End Request Lifecycle & Business Rules', () =>
   });
 
   describe('4. Emergency Request Creation & Public Tracking', () => {
+    it('creates one request when the same submission arrives several times', async () => {
+      const submit = (idempotencyKey: string) =>
+        request(app)
+          .post('/api/v1/requests')
+          .set('Authorization', `Bearer ${requesterToken}`)
+          .send({
+            patient: { age: 30, gender: 'male', bloodGroup: 'AB-' },
+            unitsNeeded: 1,
+            hospital: {
+              name: 'Idempotency Test Hospital',
+              address: 'Remote test location',
+              // Far from every test donor, so no alerts go out.
+              location: { type: 'Point', coordinates: [94.9, 27.4] }
+            },
+            urgency: 'planned',
+            idempotencyKey
+          });
+      try {
+        await RequestModel.init(); // the unique index must exist before the race
+        const together = await Promise.all([1, 2, 3].map(() => submit('lifecycle-test-key-1')));
+        const again = await submit('lifecycle-test-key-1');
+        const statuses = together.map((r) => r.status).sort();
+        expect(statuses).toEqual([200, 200, 201]);
+        expect(again.status).toBe(200);
+        expect(new Set([...together, again].map((r) => r.body.request.code)).size).toBe(1);
+
+        const different = await submit('lifecycle-test-key-2');
+        expect(different.status).toBe(201);
+        expect(await RequestModel.countDocuments({ requesterId, 'hospital.name': 'Idempotency Test Hospital' })).toBe(2);
+      } finally {
+        const created = await RequestModel.find({ 'hospital.name': 'Idempotency Test Hospital' }).select('_id');
+        created.forEach((r) => cancelRequestTimers(String(r._id)));
+        await RequestModel.deleteMany({ _id: { $in: created.map((r) => r._id) } });
+        await RateLimitBucket.deleteMany({ key: `req:create:${requesterId}` });
+      }
+    });
+
     it('creates an emergency blood request with auto-expanded compatible groups', async () => {
       const res = await request(app)
         .post('/api/v1/requests')

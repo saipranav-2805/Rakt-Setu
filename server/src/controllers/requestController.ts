@@ -7,7 +7,7 @@ import {
   DEMO_FORBIDDEN_MESSAGE,
   isDemoRequestUser
 } from '../middlewares/auth.js';
-import { RequestModel } from '../models/Request.js';
+import { IRequest, RequestModel } from '../models/Request.js';
 import { Donor } from '../models/Donor.js';
 import { Acceptance } from '../models/Acceptance.js';
 import { NotificationModel } from '../models/Notification.js';
@@ -86,7 +86,8 @@ export const createRequestSchema = z.object({
     })
   }),
   urgency: z.enum(['critical', 'urgent', 'planned']).default('urgent'),
-  exactMatchOnly: z.boolean().default(false)
+  exactMatchOnly: z.boolean().default(false),
+  idempotencyKey: z.string().regex(/^[A-Za-z0-9_-]{16,64}$/, 'Invalid idempotency key').optional()
 });
 
 function forwardError(err: unknown, next?: NextFunction): void {
@@ -111,6 +112,17 @@ export async function createEmergencyRequest(
     const user = req.user!;
     const body = req.body;
 
+    const findEarlierSubmission = () =>
+      body.idempotencyKey
+        ? RequestModel.findOne({ requesterId: user._id, idempotencyKey: body.idempotencyKey })
+        : null;
+
+    const earlier = await findEarlierSubmission();
+    if (earlier) {
+      res.status(200).json({ success: true, request: earlier });
+      return;
+    }
+
     // Auto-expand compatible blood groups
     const compatibleGroups = getCompatibleBloodGroups(body.patient.bloodGroup, body.exactMatchOnly);
 
@@ -121,21 +133,31 @@ export async function createEmergencyRequest(
     const expiryHours = body.urgency === 'critical' ? 6 : 24;
     const expiresAt = new Date(Date.now() + expiryHours * 60 * 60 * 1000);
 
-    const request = await RequestModel.create({
-      code,
-      requesterId: user._id,
-      patient: body.patient,
-      unitsNeeded: body.unitsNeeded,
-      unitsConfirmed: 0,
-      hospital: body.hospital,
-      urgency: body.urgency,
-      compatibleGroups,
-      state: 'OPEN',
-      currentWave: 0,
-      radiusKm: 5,
-      expiresAt,
-      message: `Urgent need for ${body.unitsNeeded} unit(s) of ${body.patient.bloodGroup} at ${body.hospital.name}`
-    });
+    let request: IRequest;
+    try {
+      request = await RequestModel.create({
+        code,
+        requesterId: user._id,
+        patient: body.patient,
+        unitsNeeded: body.unitsNeeded,
+        unitsConfirmed: 0,
+        hospital: body.hospital,
+        urgency: body.urgency,
+        compatibleGroups,
+        state: 'OPEN',
+        currentWave: 0,
+        radiusKm: 5,
+        expiresAt,
+        message: `Urgent need for ${body.unitsNeeded} unit(s) of ${body.patient.bloodGroup} at ${body.hospital.name}`,
+        ...(body.idempotencyKey ? { idempotencyKey: body.idempotencyKey } : {})
+      });
+    } catch (err: any) {
+      // Two copies arrived together and the other one was stored first.
+      const winner = err?.code === 11000 ? await findEarlierSubmission() : null;
+      if (!winner) throw err;
+      res.status(200).json({ success: true, request: winner });
+      return;
+    }
 
     // Append audit event
     await appendAuditEvent({

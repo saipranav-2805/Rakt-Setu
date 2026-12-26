@@ -4,6 +4,7 @@ import { Database, Link2, Radio } from 'lucide-react';
 import { LiveOverview, liveAPI } from '../services/api';
 
 const POLL_MS = 3000;
+const SKELETON = 'bg-night-2 border border-night-line animate-pulse motion-reduce:animate-none';
 
 function timeAgo(iso: string, now: number): string {
   const seconds = Math.max(0, Math.round((now - new Date(iso).getTime()) / 1000));
@@ -54,9 +55,17 @@ export default function LiveDataPage() {
   }, []);
 
   useEffect(() => {
-    void load();
+    let busy = false; // never queue a second poll behind one that is still waiting
+    const poll = () => {
+      if (busy) return;
+      busy = true;
+      void load().finally(() => {
+        busy = false;
+      });
+    };
+    poll();
     const timer = window.setInterval(() => {
-      if (!document.hidden) void load();
+      if (!document.hidden) poll();
     }, POLL_MS);
     return () => window.clearInterval(timer);
   }, [load]);
@@ -84,7 +93,11 @@ export default function LiveDataPage() {
         </div>
       )}
 
+      {!data && <p role="status" className="sr-only">Loading live data</p>}
+
       <section aria-label="Collection counts" className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+        {!data &&
+          Array.from({ length: 6 }, (_, i) => <div key={i} aria-hidden="true" className={`h-[118px] rounded-2xl ${SKELETON}`} />)}
         {(data?.collections ?? []).map((c) => (
           <div key={c.name} className="rounded-2xl bg-night-2 border border-night-line p-4 shadow-[0_20px_40px_-24px_rgba(0,0,0,0.8)]">
             <div className="flex items-center gap-2 text-[13px] text-blush-muted capitalize">
@@ -124,6 +137,14 @@ export default function LiveDataPage() {
               </tr>
             </thead>
             <tbody>
+              {!data &&
+                Array.from({ length: 8 }, (_, i) => (
+                  <tr key={i} aria-hidden="true" className="border-t border-night-line">
+                    <td colSpan={7} className="px-4 py-3">
+                      <div className="h-5 rounded bg-night-line/50 animate-pulse motion-reduce:animate-none" />
+                    </td>
+                  </tr>
+                ))}
               {(data?.recentRequests ?? []).map((r) => (
                 <tr key={r.code} className="border-t border-night-line">
                   <td className="px-4 py-3 font-mono font-bold">
@@ -171,6 +192,8 @@ export default function LiveDataPage() {
           matching.
         </p>
         <ol className="space-y-2">
+          {!data &&
+            Array.from({ length: 8 }, (_, i) => <li key={i} aria-hidden="true" className={`h-[50px] rounded-xl ${SKELETON}`} />)}
           {(data?.recentAudit ?? []).map((a) => (
             <li
               key={a.hash}

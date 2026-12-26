@@ -1,3 +1,4 @@
+import { pino } from 'pino';
 import { maskPhone } from './phone.js';
 
 const E164_IN_TEXT_REGEX = /(whatsapp:)?(\+\d{6,15})/gi;
@@ -104,26 +105,27 @@ export function redactLogValue(value: unknown, seen = new WeakSet<object>()): un
   return output;
 }
 
+/** One JSON object per line, which Render's log search and any log tool can filter by field. */
+const output = pino({
+  level: process.env.LOG_LEVEL?.trim() || (process.env.NODE_ENV === 'test' ? 'warn' : 'info'),
+  base: undefined,
+  timestamp: pino.stdTimeFunctions.isoTime,
+  formatters: { level: (label) => ({ level: label }) }
+});
+
 function writeLog(
   level: 'info' | 'warn' | 'error' | 'debug',
   message: string,
   meta?: unknown
 ): void {
   const safeMessage = redactPhone(message);
-  const sink =
-    level === 'error'
-      ? console.error
-      : level === 'warn'
-        ? console.warn
-        : level === 'debug'
-          ? console.debug
-          : console.info;
-
-  if (meta !== undefined) {
-    sink(safeMessage, redactLogValue(meta));
-  } else {
-    sink(safeMessage);
+  if (meta === undefined) {
+    output[level](safeMessage);
+    return;
   }
+  const safeMeta = redactLogValue(meta);
+  const isPlainObject = typeof meta === 'object' && meta !== null && !Array.isArray(meta) && !(meta instanceof Error);
+  output[level](isPlainObject ? (safeMeta as object) : { [meta instanceof Error ? 'error' : 'detail']: safeMeta }, safeMessage);
 }
 
 export const logger = {

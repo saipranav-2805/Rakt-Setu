@@ -1,0 +1,38 @@
+name: Back up the database
+
+# Every night: dump MongoDB, encrypt it, prove it restores, and keep it for 30 days as an artifact.
+# Artifacts of a public repository can be downloaded by anyone signed in to GitHub, which is why the
+# file is encrypted. Needs two repository secrets (see docs/DEPLOYMENT.md). Without them the run
+# fails, on purpose: a backup that silently does nothing is worse than none.
+
+on:
+  schedule:
+    - cron: '30 20 * * *' # 02:00 in India
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: database-backup
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Dump, encrypt and test the restore
+        env:
+          BACKUP_MONGODB_URI: ${{ secrets.BACKUP_MONGODB_URI }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: ./scripts/backup-db.sh raktsetu-backup.archive.gz.gpg
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: raktsetu-backup-${{ github.run_id }}
+          path: raktsetu-backup.archive.gz.gpg
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0

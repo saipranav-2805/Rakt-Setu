@@ -12,26 +12,40 @@ type Status = 'checking' | 'ok' | 'waking' | 'down';
 const STATUS_COPY: Record<Status, { label: string; dot: string }> = {
   checking: { label: 'Checking the server', dot: 'bg-blush-muted' },
   ok: { label: 'All systems operational', dot: 'bg-emerald-400' },
-  waking: { label: 'Server waking up', dot: 'bg-plasma' },
-  down: { label: 'Server unreachable', dot: 'bg-haem' }
+  waking: { label: 'Server starting up', dot: 'bg-plasma' },
+  down: { label: 'Server offline, retrying', dot: 'bg-haem' }
 };
+
+const RECHECK_MS = 8000;
+/** Starting up takes about a minute, so only a longer silence means something is wrong. */
+const OFFLINE_AFTER_MS = 150_000;
 
 function useServerStatus(): Status {
   const [status, setStatus] = useState<Status>(() => (isServerWaking() ? 'waking' : 'checking'));
   useEffect(() => {
     let alive = true;
-    const check = () =>
-      checkServerHealth().then((h) => {
-        if (alive) setStatus(h.ok ? 'ok' : isServerWaking() ? 'waking' : 'down');
-      });
-    void check();
-    const unsub = subscribeWakeState((waking) => {
+    let timer: number | undefined;
+    let failingSince: number | null = null;
+    // A failed check is always repeated, so the footer can never stay stuck on an old answer.
+    const check = async () => {
+      window.clearTimeout(timer);
+      const health = await checkServerHealth();
       if (!alive) return;
-      if (waking) setStatus('waking');
-      else void check();
-    });
+      window.clearTimeout(timer);
+      if (health.ok) {
+        failingSince = null;
+        setStatus('ok');
+        return;
+      }
+      failingSince ??= Date.now();
+      setStatus(Date.now() - failingSince > OFFLINE_AFTER_MS ? 'down' : 'waking');
+      timer = window.setTimeout(() => void check(), RECHECK_MS);
+    };
+    void check();
+    const unsub = subscribeWakeState(() => void check());
     return () => {
       alive = false;
+      window.clearTimeout(timer);
       unsub();
     };
   }, []);
@@ -41,8 +55,8 @@ function useServerStatus(): Status {
 const linkClass =
   'inline-flex items-center min-h-[36px] text-[15px] text-blush-muted hover:text-blush transition-colors focus-visible:outline-white rounded';
 
-export default function SiteFooter({ extraBottomPadding, demoEnabled }: { extraBottomPadding: boolean; demoEnabled: boolean }) {
-  const { restart } = useSiteTour();
+export default function SiteFooter({ demoEnabled }: { demoEnabled: boolean }) {
+  const { start } = useSiteTour();
   const { launch, launching } = useLaunchDemo();
   const status = useServerStatus();
   const { label, dot } = STATUS_COPY[status];
@@ -61,7 +75,7 @@ export default function SiteFooter({ extraBottomPadding, demoEnabled }: { extraB
       title: 'Learn',
       items: [
         ...(demoEnabled ? [{ label: launching ? 'Starting demo…' : 'Run the demo', onClick: () => void launch() }] : []),
-        { label: 'Take the site tour', onClick: (el: HTMLElement) => restart(el) },
+        { label: 'Take the site tour', onClick: (el: HTMLElement) => start(el) },
         { label: 'Medical and legal disclaimer', to: '/disclaimer' }
       ]
     },
@@ -78,9 +92,7 @@ export default function SiteFooter({ extraBottomPadding, demoEnabled }: { extraB
   return (
     <footer
       data-site-footer
-      className={`relative bg-night border-t border-night-line overflow-hidden ${
-        extraBottomPadding ? 'pb-[calc(76px+env(safe-area-inset-bottom))] md:pb-0' : ''
-      }`}
+      className="relative bg-night border-t border-night-line overflow-hidden"
     >
       <div className="max-w-[1160px] mx-auto px-4 sm:px-6 pt-14 sm:pt-16">
         <div className="grid grid-cols-2 md:grid-cols-12 gap-x-8 gap-y-10">

@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
 import { ApiError, requestsAPI } from '../services/api';
 import { CheckCircle2, XCircle, ShieldCheck, Heart, AlertTriangle, Droplets } from 'lucide-react';
 

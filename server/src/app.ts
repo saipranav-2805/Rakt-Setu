@@ -12,7 +12,8 @@ import demoRoutes from './routes/demoRoutes.js';
 import { errorHandler } from './middlewares/errorHandler.js';
 import { sanitizeInput } from './middlewares/sanitize.js';
 import { getPublicOtpConfig } from './services/notifications/index.js';
-import { getPublicStats } from './services/stats/statsService.js';
+import { getCachedPublicStats } from './services/stats/statsCache.js';
+import { requestMetrics } from './middlewares/requestMetrics.js';
 import { z } from 'zod';
 import { reverseGeocode } from './services/geo/reverseGeocode.js';
 import { getLiveOverview } from './services/live/liveOverview.js';
@@ -25,6 +26,8 @@ const coordsQuerySchema = z.object({
 export const app = express();
 
 app.set('trust proxy', 1);
+
+app.use(requestMetrics);
 
 app.use(helmet());
 
@@ -72,6 +75,14 @@ const authLimiter = rateLimit({
   message: { success: false, error: 'Too many authentication attempts. Please try again in 15 minutes.' }
 });
 
+const statsLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, error: 'Too many requests. Please try again in a minute.' }
+});
+
 // Cheap Health Check (zero DB queries)
 app.get('/health', (_req, res) => {
   const mongoConnected = mongoose.connection.readyState === 1;
@@ -93,9 +104,9 @@ app.get('/api/v1/config/public', (req, res) => {
 });
 
 // Public real-time platform statistics
-app.get('/api/v1/stats', async (_req, res, next) => {
+app.get('/api/v1/stats', statsLimiter, async (_req, res, next) => {
   try {
-    const stats = await getPublicStats();
+    const stats = await getCachedPublicStats();
     res.status(200).json({
       success: true,
       ...stats

@@ -1,4 +1,5 @@
 import { Response } from 'express';
+import { logger } from '../../utils/logger.js';
 
 interface SSEClient {
   id: string;
@@ -38,7 +39,7 @@ class SSEManager {
         try {
           client.res.write(': ping\n\n');
         } catch (err) {
-          console.error(`[SSEManager] Heartbeat failed for client ${client.id}:`, err);
+          logger.error(`[SSEManager] Heartbeat failed for client ${client.id}`, err);
           this.removeClient(client.id);
         }
       }
@@ -137,7 +138,7 @@ class SSEManager {
         try {
           client.res.write(message);
         } catch (err) {
-          console.error(`[SSEManager] Failed to push SSE message to client ${client.id}:`, err);
+          logger.error(`[SSEManager] Failed to push SSE message to client ${client.id}`, err);
           this.removeClient(client.id);
         }
       }

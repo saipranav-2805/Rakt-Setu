@@ -155,15 +155,79 @@ export function markServerWaking(): void {
 }
 
 export function markServerAwake(): void {
-  const wasWaking = serverWaking;
-  if (wasWaking) {
-    serverWaking = false;
-    wakeListeners.forEach((listener) => listener(false));
-  }
+  if (!serverWaking) return;
+  serverWaking = false;
+  wakeListeners.forEach((listener) => listener(false));
   window.dispatchEvent(new Event(SERVER_AWAKE_EVENT));
 }
 
-export async function checkServerHealth(): Promise<HealthCheckResponse> {
+/** How long a request waits for a sleeping server before giving up. */
+const WAKE_WAIT_MS = 90_000;
+
+/** Resolves true once the server answers, or false if it is still asleep after `maxMs`. */
+export function waitForServerAwake(maxMs = WAKE_WAIT_MS): Promise<boolean> {
+  if (!serverWaking) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    const finish = (awake: boolean) => {
+      window.clearTimeout(timer);
+      unsubscribe();
+      resolve(awake);
+    };
+    const timer = window.setTimeout(() => finish(false), maxMs);
+    const unsubscribe = subscribeWakeState((waking) => {
+      if (!waking) finish(true);
+    });
+  });
+}
+
+// ── Requests someone is waiting for ──
+// Counts requests in progress, leaving out the ones the site makes by itself (`background`), so the
+// site only mentions a sleeping server when it is actually holding someone up.
+let foregroundRequests = 0;
+const foregroundListeners = new Set<(count: number) => void>();
+
+export function getForegroundRequests(): number {
+  return foregroundRequests;
+}
+
+export function subscribeForegroundRequests(listener: (count: number) => void): () => void {
+  foregroundListeners.add(listener);
+  return () => {
+    foregroundListeners.delete(listener);
+  };
+}
+
+function countForeground(config: { background?: boolean } | undefined, change: 1 | -1): void {
+  if (!config || config.background) return;
+  foregroundRequests = Math.max(0, foregroundRequests + change);
+  foregroundListeners.forEach((listener) => listener(foregroundRequests));
+}
+
+const HEALTH_REUSE_MS = 15_000;
+let healthInFlight: Promise<HealthCheckResponse> | null = null;
+let lastHealthy: { at: number; result: HealthCheckResponse } | null = null;
+
+/**
+ * Ask the server whether it is up. Several components need this at page load, so they share one
+ * request, and a recent healthy answer is reused unless the server has since stopped responding.
+ */
+export function checkServerHealth(): Promise<HealthCheckResponse> {
+  if (healthInFlight) return healthInFlight;
+  if (!serverWaking && lastHealthy && Date.now() - lastHealthy.at < HEALTH_REUSE_MS) {
+    return Promise.resolve(lastHealthy.result);
+  }
+  healthInFlight = probeServerHealth()
+    .then((result) => {
+      lastHealthy = result.ok ? { at: Date.now(), result } : null;
+      return result;
+    })
+    .finally(() => {
+      healthInFlight = null;
+    });
+  return healthInFlight;
+}
+
+async function probeServerHealth(): Promise<HealthCheckResponse> {
   const fallbackOffline: HealthCheckResponse = {
     ok: false,
     uptime: 0,
@@ -205,8 +269,12 @@ export async function checkServerHealth(): Promise<HealthCheckResponse> {
   }
 }
 
+/** Longer than a cold start (30 to 60 s), so a slow wake-up isn't mistaken for a dead server. */
+export const REQUEST_TIMEOUT_MS = 75_000;
+
 export const api = axios.create({
   baseURL: API_BASE,
+  timeout: REQUEST_TIMEOUT_MS,
   headers: {
     'Content-Type': 'application/json'
   },
@@ -215,7 +283,16 @@ export const api = axios.create({
 
 function buildApiError(error: any): ApiError {
   const data = error.response?.data;
-  const message = data?.error || data?.message || error.message || 'Request failed';
+  const timedOut = error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT';
+  const message =
+    data?.error ||
+    data?.message ||
+    (timedOut
+      ? 'The server took too long to answer. Please try again.'
+      : error.request && !error.response
+        ? 'Could not reach the server. Check your connection and try again.'
+        : error.message) ||
+    'Request failed';
   const err: ApiError = new Error(message);
   if (data?.code !== undefined) err.code = data.code;
   if (data?.attemptsLeft !== undefined) err.attemptsLeft = data.attemptsLeft;
@@ -258,8 +335,11 @@ async function refreshAccessTokenSingleFlight(): Promise<string | null> {
   return refreshPromise;
 }
 
-// Request interceptor to attach JWT token if stored (never attach real login token to /demo/ calls)
-api.interceptors.request.use((config: InternalAxiosRequestConfig) => {
+// Request interceptor: hold requests while the server is waking, then attach the JWT if stored
+// (never attach the real login token to /demo/ calls)
+api.interceptors.request.use(async (config: InternalAxiosRequestConfig) => {
+  countForeground(config, 1);
+  if (serverWaking) await waitForServerAwake();
   const reqUrl = String(config.url || '');
   if (!config.headers.Authorization && !reqUrl.includes('/demo/')) {
     const token = getStoredToken();
@@ -270,53 +350,89 @@ api.interceptors.request.use((config: InternalAxiosRequestConfig) => {
   return config;
 });
 
-type RetryableRequestConfig = InternalAxiosRequestConfig & { _retry?: boolean };
+declare module 'axios' {
+  interface AxiosRequestConfig {
+    /** Safe to send twice, so it may be repeated once if it hit a sleeping server. */
+    retryAfterWake?: boolean;
+    /** Made by the site itself, so nobody is waiting for the answer. */
+    background?: boolean;
+  }
+}
+
+type RetryableRequestConfig = InternalAxiosRequestConfig & { _retry?: boolean; _wakeRetry?: boolean };
+
+/**
+ * No answer at all, or an error from whatever sits in front of the API: the host's gateway (502 to
+ * 504) or the local dev proxy (500). The API uses these codes itself too (for example when an email
+ * can't be sent), but always with a JSON body, which means it is awake.
+ */
+export function isServerAsleepError(error: any): boolean {
+  if (axios.isCancel(error) || error.code === 'ERR_CANCELED') return false;
+  if (!error.response) return Boolean(error.config);
+  const { status, data } = error.response;
+  const answeredByApi = Boolean(data) && typeof data === 'object' && 'success' in data;
+  return status >= 500 && status <= 504 && status !== 501 && !answeredByApi;
+}
 
 // Response interceptor: wake detection, single-flight 401 refresh, and structured ApiError
 api.interceptors.response.use(
   (response: AxiosResponse) => {
+    countForeground(response.config, -1);
     if (serverWaking) {
       markServerAwake();
     }
     return response;
   },
   async (error: any) => {
-    const isCanceled = axios.isCancel(error) || error.code === 'ERR_CANCELED';
-    const status = error.response?.status;
-
-    if (!isCanceled && (!error.response || status === 502 || status === 503)) {
-      markServerWaking();
+    try {
+      return await recoverOrReject(error);
+    } finally {
+      countForeground(error.config, -1);
     }
-
-    const originalRequest = error.config as RetryableRequestConfig | undefined;
-    const reqUrl = String(originalRequest?.url || '');
-    const isAuthBypass =
-      reqUrl.includes('/auth/refresh') ||
-      reqUrl.includes('/auth/otp/') ||
-      reqUrl.includes('/demo/');
-
-    if (
-      status === 401 &&
-      originalRequest &&
-      !originalRequest._retry &&
-      !isAuthBypass
-    ) {
-      originalRequest._retry = true;
-      const newToken = await refreshAccessTokenSingleFlight();
-      if (newToken) {
-        if (originalRequest.headers) {
-          originalRequest.headers.Authorization = `Bearer ${newToken}`;
-        }
-        return api(originalRequest);
-      }
-    }
-
-    return Promise.reject(buildApiError(error));
   }
 );
 
+async function recoverOrReject(error: any): Promise<AxiosResponse> {
+  const status = error.response?.status;
+  const originalRequest = error.config as RetryableRequestConfig | undefined;
+
+  // One retry per request: a second failure is reported, so a broken endpoint can't loop.
+  if (isServerAsleepError(error) && !originalRequest?._wakeRetry) {
+    markServerWaking();
+    const repeatable = originalRequest?.method?.toLowerCase() === 'get' || originalRequest?.retryAfterWake;
+    if (originalRequest && repeatable) {
+      originalRequest._wakeRetry = true;
+      if (await waitForServerAwake()) return api(originalRequest);
+    }
+  }
+
+  const reqUrl = String(originalRequest?.url || '');
+  const isAuthBypass =
+    reqUrl.includes('/auth/refresh') ||
+    reqUrl.includes('/auth/otp/') ||
+    reqUrl.includes('/demo/');
+
+  if (
+    status === 401 &&
+    originalRequest &&
+    !originalRequest._retry &&
+    !isAuthBypass
+  ) {
+    originalRequest._retry = true;
+    const newToken = await refreshAccessTokenSingleFlight();
+    if (newToken) {
+      if (originalRequest.headers) {
+        originalRequest.headers.Authorization = `Bearer ${newToken}`;
+      }
+      return api(originalRequest);
+    }
+  }
+
+  return Promise.reject(buildApiError(error));
+}
+
 export const configAPI = {
-  getPublic: () => api.get<{ success?: boolean } & PublicOtpConfig>('/config/public')
+  getPublic: () => api.get<{ success?: boolean } & PublicOtpConfig>('/config/public', { background: true })
 };
 
 export const statsAPI = {
@@ -351,13 +467,13 @@ export const authAPI = {
       success: boolean;
       accessToken: string;
       user: AuthUser;
-    }>('/auth/refresh'),
+    }>('/auth/refresh', undefined, { background: true }),
   logout: () => api.post<{ success: boolean }>('/auth/logout'),
   me: () =>
     api.get<{
       success: boolean;
       user: AuthUser;
-    }>('/auth/me')
+    }>('/auth/me', { background: true })
 };
 
 export async function restoreSession(): Promise<AuthUser | null> {
@@ -401,7 +517,9 @@ export async function restoreSession(): Promise<AuthUser | null> {
 }
 
 export const requestsAPI = {
-  create: (data: any) => api.post('/requests', data),
+  // The idempotency key makes the server return the first request again instead of creating another.
+  create: (data: any, idempotencyKey: string) =>
+    api.post('/requests', { ...data, idempotencyKey }, { retryAfterWake: true }),
   getByCode: (code: string) => api.get(`/requests/${code}`),
   accept: (idOrCode: string, body?: any, query?: string) =>
     api.post(`/requests/${idOrCode}/accept${query ? `?${query}` : ''}`, body || {}),
@@ -613,7 +731,7 @@ export const liveAPI = {
 };
 
 export const demoAPI = {
-  createSession: () => api.post<DemoSessionResponse>('/demo/session'),
+  createSession: () => api.post<DemoSessionResponse>('/demo/session', undefined, { retryAfterWake: true }),
   startScenario: (id: string, demoToken: string, scenario?: DemoScenarioKey) =>
     api.post<{ success: boolean; request: DemoScenarioRequest }>(
       `/demo/scenarios/${encodeURIComponent(id)}/start`,

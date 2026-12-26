@@ -1,9 +1,5 @@
-import { signRespondToken } from './acceptance/respondToken.js';
-import { emailDonorAlert } from './email/notify.js';
 import cron, { ScheduledTask } from 'node-cron';
 import { RequestModel } from '../models/Request.js';
-import { NotificationModel } from '../models/Notification.js';
-import { Donor } from '../models/Donor.js';
 import { findEligibleCandidates } from './matching/candidateQuery.js';
 import { rankCandidates, DonorRankingInput } from './matching/ranking.js';
 import { WAVE_SCHEDULE, getWaveDelayMs } from '../constants/waves.js';
@@ -14,14 +10,14 @@ import { OVER_NOTIFICATION_MULTIPLIER } from '../config/ranking.js';
 import { env } from '../config/env.js';
 import { sseManager } from './sse/sseManager.js';
 import { appendAuditEvent } from './audit/hashChain.js';
-import { getMockNotificationProvider } from './notifications/index.js';
+import { alertDonors } from './alerts/alertDonors.js';
 import {
   DemoNotifiedDonorEntry,
   DemoRankedCandidateSnapshot,
   recordDemoWaveRanking,
   runDemoScenarioWaveBehavior
 } from './demo/demoService.js';
-import { maskPhone } from '../utils/phone.js';
+import { logger } from '../utils/logger.js';
 
 interface ScheduledWaveEntry {
   timer: NodeJS.Timeout;
@@ -89,7 +85,7 @@ function scheduleWaveTimer(
     try {
       await triggerWave(requestId, waveNumber);
     } catch (err: any) {
-      console.error(`[WaveService] Scheduled wave ${waveKey} error:`, err?.message || err);
+      logger.error(`[WaveService] Scheduled wave ${waveKey} error`, err);
     }
   }, clampedDelay);
 
@@ -187,7 +183,7 @@ async function expireRequestAtomically(
     payload: { state: 'EXPIRED' }
   });
 
-  console.log(`[WaveService] Request ${requestId} marked as EXPIRED.`);
+  logger.info(`[WaveService] Request ${requestId} marked as EXPIRED.`);
   return true;
 }
 
@@ -198,7 +194,7 @@ async function expireRequestAtomically(
 export async function triggerWave(requestId: string, waveNumber: number): Promise<void> {
   const currentWaveConfig = WAVE_SCHEDULE.find((w) => w.waveNumber === waveNumber);
   if (!currentWaveConfig) {
-    console.error(`[WaveService] Invalid wave number ${waveNumber} for request ${requestId}`);
+    logger.error(`[WaveService] Invalid wave number ${waveNumber} for request ${requestId}`);
     return;
   }
 
@@ -215,7 +211,7 @@ export async function triggerWave(requestId: string, waveNumber: number): Promis
       'urgency state unitsConfirmed unitsNeeded currentWave expiresAt isDemo demoScenarioId demoExpiresAt'
     );
     if (!existing) {
-      console.warn(`[WaveService] Request ${requestId} not found. Aborting wave.`);
+      logger.warn(`[WaveService] Request ${requestId} not found. Aborting wave.`);
       cancelRequestTimers(requestId);
       return;
     }
@@ -225,7 +221,7 @@ export async function triggerWave(requestId: string, waveNumber: number): Promis
       TERMINAL_STATES.includes(existing.state) ||
       existing.expiresAt <= now
     ) {
-      console.log(
+      logger.info(
         `[WaveService] Request ${requestId} is completed/terminal/expired (${existing.state}). Stopping waves.`
       );
       cancelRequestTimers(requestId);
@@ -280,7 +276,7 @@ export async function triggerWave(requestId: string, waveNumber: number): Promis
       return;
     }
 
-    console.log(`[WaveService] Executing Wave ${waveNumber} for Request ${requestId}`);
+    logger.info(`[WaveService] Executing Wave ${waveNumber} for Request ${requestId}`);
 
     // 4. Query eligible candidates within current wave radius
     const candidates = await findEligibleCandidates({
@@ -292,7 +288,7 @@ export async function triggerWave(requestId: string, waveNumber: number): Promis
       excludeUserId: request.requesterId
     });
 
-    console.log(
+    logger.info(
       `[WaveService] Found ${candidates.length} eligible candidates in radius ${currentWaveConfig.radiusKm} km`
     );
 
@@ -351,120 +347,15 @@ export async function triggerWave(requestId: string, waveNumber: number): Promis
 
       const selectedDonors = ranked.slice(0, targetBatchSize);
       selectedDonorsCount = selectedDonors.length;
-      const appBaseUrl = env.appBaseUrl.replace(/\/$/, '');
 
-      // 7. Record notification and dispatch via MockProvider (for demo) or per-donor router
-      for (const donorScore of selectedDonors) {
-        const candidateMatch = candidateById.get(donorScore.donorId);
-        if (!candidateMatch) continue;
-
-        let notifId: any = null;
-        try {
-          const notif = await NotificationModel.create({
-            requestId: request._id,
-            donorId: candidateMatch.donor._id,
-            wave: waveNumber,
-            channel: 'email',
-            status: 'QUEUED',
-            ...(request.isDemo
-              ? {
-                  isDemo: true,
-                  demoScenarioId: request.demoScenarioId,
-                  demoExpiresAt: request.demoExpiresAt
-                }
-              : {})
-          });
-          notifId = notif._id;
-          await Donor.findByIdAndUpdate(candidateMatch.donor._id, { $inc: { 'stats.notified': 1 } });
-
-          const populatedDonor = await Donor.findById(candidateMatch.donor._id).populate('userId');
-          const targetDonor = populatedDonor || candidateMatch.donor;
-          const donorUser: any = populatedDonor?.userId;
-          const donorPhone = donorUser?.phone;
-
-          const alertPayload = {
-            toPhone: donorPhone ?? '',
-            donorName: donorUser?.name,
-            bloodGroup: request.patient.bloodGroup,
-            hospitalName: request.hospital.name,
-            distanceKm: candidateMatch.distanceKm,
-            requestCode: request.code,
-            requestLink: `${appBaseUrl}/respond/${request.code}?t=${signRespondToken({ requestId: request._id.toString(), donorId: candidateMatch.donor._id.toString() })}`,
-            urgency: request.urgency
-          };
-
-          // Alerts go out by email only. Demo and seeded (synthetic) donors are never contacted:
-          // their alert is simulated by the mock provider and recorded like a real one.
-          const simulated = request.isDemo === true || targetDonor.isSeeded === true;
-          const donorEmail = (donorUser as { email?: string } | undefined)?.email;
-
-          if (simulated) {
-            const result = await getMockNotificationProvider().sendBloodRequestAlert(alertPayload);
-            notif.status = result.success ? 'SENT' : 'FAILED';
-            if (result.success) {
-              notif.sentAt = new Date();
-              if (result.providerMessageId) notif.providerMessageId = result.providerMessageId;
-            }
-          } else if (donorEmail) {
-            const emailResult = await emailDonorAlert({
-              to: donorEmail,
-              donorName: donorUser?.name,
-              bloodGroup: request.patient.bloodGroup,
-              hospitalName: request.hospital.name,
-              distanceKm: candidateMatch.distanceKm,
-              requestCode: request.code,
-              requestLink: alertPayload.requestLink,
-              urgency: request.urgency
-            });
-            if (emailResult?.success) {
-              notif.status = 'SENT';
-              notif.sentAt = new Date();
-              if (emailResult.providerMessageId) notif.providerMessageId = emailResult.providerMessageId;
-            } else {
-              notif.status = 'FAILED';
-              console.warn(`[WaveService] Email alert failed for donor ${donorScore.donorId}`);
-            }
-          } else {
-            // Without an email there is no way to reach the donor. They still see the request
-            // under "Requests near you" when they sign in.
-            notif.status = 'FAILED';
-          }
-          await notif.save();
-
-          if (request.isDemo === true && donorUser?._id) {
-            notifiedDemoDonors.push({
-              donor: targetDonor,
-              donorUser: {
-                _id: donorUser._id,
-                name: donorUser.name,
-                phone: donorUser.phone
-              },
-              notificationId: notif._id
-            });
-          }
-
-          const firstName = donorUser?.name ? String(donorUser.name).split(' ')[0] : 'Donor';
-          sentNotificationsSnapshot.push({
-            id: String(notif._id),
-            donorId: String(candidateMatch.donor._id),
-            donorFirstName: firstName,
-            firstName,
-            bloodGroup: targetDonor.bloodGroup,
-            distanceKm: candidateMatch.distanceKm,
-            coordinates: targetDonor.location?.coordinates,
-            wave: waveNumber,
-            status: notif.status,
-            response: notif.response,
-            phoneMasked: donorPhone ? maskPhone(donorPhone) : undefined,
-            createdAt: notif.createdAt
-          });
-        } catch (err: any) {
-          if (notifId) {
-            await NotificationModel.findByIdAndUpdate(notifId, { status: 'FAILED' }).catch(() => {});
-          }
-          console.warn(`[WaveService] Skipping donor notification ${donorScore.donorId}:`, err.message);
-        }
-      }
+      // 7. Record and send the alerts in small parallel batches
+      const alerted = await alertDonors(
+        request,
+        waveNumber,
+        selectedDonors.flatMap(({ donorId }) => candidateById.get(donorId) ?? [])
+      );
+      notifiedDemoDonors.push(...alerted.demoDonors);
+      sentNotificationsSnapshot.push(...alerted.notifications);
     }
 
     // 8. Broadcast wave & notification updates via SSE
@@ -532,7 +423,7 @@ export async function triggerWave(requestId: string, waveNumber: number): Promis
 
       const waveKey = `wave:${requestId}:${waveNumber + 1}`;
       const remainingDelayMs = Math.max(0, nextWaveAt.getTime() - Date.now());
-      console.log(
+      logger.info(
         `[WaveService] Scheduling Wave ${waveNumber + 1} (${waveKey}) in ${remainingDelayMs / 1000}s for Request ${requestId}`
       );
       scheduleWaveTimer(requestId, waveNumber + 1, remainingDelayMs, waveKey);
@@ -556,7 +447,7 @@ export function scheduleRequestExpiry(requestId: string, expiresAt: Date): void 
     try {
       await expireRequestAtomically(requestId, new Date(), false);
     } catch (err: any) {
-      console.error(`[WaveService] Expiry sweep error for ${requestId}:`, err.message);
+      logger.error(`[WaveService] Expiry sweep error for ${requestId}`, err);
     }
   }, delayMs);
 
@@ -598,7 +489,7 @@ export async function reconcileActiveRequests(): Promise<{
             expiredCount++;
           }
         } catch (err: any) {
-          console.error(`[WaveService] Failed to expire overdue request ${id}:`, err?.message || err);
+          logger.error(`[WaveService] Failed to expire overdue request ${id}`, err);
         }
       }
 
@@ -630,7 +521,7 @@ export async function reconcileActiveRequests(): Promise<{
               scheduledWaveKeys.push(wave1Key);
             } else {
               await triggerWave(id, 1).catch((err) => {
-                console.error(`[WaveService] Error triggering Wave 1 during reconcile for ${id}:`, err);
+                logger.error(`[WaveService] Error triggering Wave 1 during reconcile for ${id}`, err);
               });
               const scheduledEntry = activeWaveTimers.get(id);
               if (scheduledEntry) {
@@ -658,7 +549,7 @@ export async function reconcileActiveRequests(): Promise<{
         }
       }
     } catch (err: any) {
-      console.warn('[WaveService] Could not reconcile active requests:', err.message);
+      logger.warn('[WaveService] Could not reconcile active requests', err);
     }
 
     return { expiredCount, resumedCount, scheduledWaveKeys };
@@ -680,7 +571,7 @@ export function startSchedulerCron(scheduleExpr = '*/30 * * * * *'): void {
   stopSchedulerCron();
   schedulerCronTask = cron.schedule(scheduleExpr, () => {
     reconcileActiveRequests().catch((err) => {
-      console.error('[WaveService] Cron reconciliation error:', err);
+      logger.error('[WaveService] Cron reconciliation error', err);
     });
   });
 }
