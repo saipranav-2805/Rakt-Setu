@@ -86,7 +86,7 @@ function Header({ demoEnabled }: { demoEnabled: boolean }) {
   }, [demoError, clearError]);
 
   return (
-    <header ref={headerRef} className="bg-night border-b border-night-line text-white sticky top-0 z-50">
+    <header ref={headerRef} className="bg-dusk/90 backdrop-blur-md border-b border-night-line text-white sticky top-0 z-50">
       <div className="max-w-[1160px] mx-auto px-4">
         <div className="flex items-center justify-between h-[60px] md:h-[72px] gap-2">
           {/* Logo */}
@@ -226,7 +226,7 @@ export default function App() {
 
   return (
     <TourProvider>
-      <div className="flex flex-col min-h-screen w-full overflow-x-clip bg-night text-blush">
+      <div className="flex flex-col min-h-screen w-full overflow-x-clip text-blush">
         <ServerWakeNote onAwake={handleServerAwake} />
         <ScrollToTop />
         <Header demoEnabled={publicConfig?.demoEnabled !== false} />

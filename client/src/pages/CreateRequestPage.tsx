@@ -16,7 +16,8 @@ import {
 
 import {
   ALL_BLOOD_GROUPS as BLOOD_GROUPS,
-  getCompatibleBloodGroups
+  getCompatibleBloodGroups,
+  isBloodGroup
 } from '../utils/bloodCompatibility';
 import { createIdempotencyKeeper } from '../utils/idempotency';
 
@@ -43,7 +44,11 @@ export default function CreateRequestPage({ publicConfig }: CreateRequestPagePro
   const storedUser = getStoredToken() ? getStoredUser() : null;
 
   // Form state
-  const [bloodGroup, setBloodGroup] = useState<string>(searchParams.get('bloodGroup') || 'O+');
+  // None chosen to begin with: a preset group could be sent by mistake by someone in a hurry.
+  const [bloodGroup, setBloodGroup] = useState<string>(() => {
+    const fromLink = searchParams.get('bloodGroup') ?? '';
+    return isBloodGroup(fromLink) ? fromLink : '';
+  });
   const [unitsNeeded, setUnitsNeeded] = useState<number>(2);
   const [age, setAge] = useState<number>(35);
   const [gender, setGender] = useState<'male' | 'female' | 'other'>('male');
@@ -176,6 +181,7 @@ export default function CreateRequestPage({ publicConfig }: CreateRequestPagePro
   ];
 
   const goToHospital = () => {
+    if (!bloodGroup) return setError('Pick the patient’s blood group.');
     if (age < 0 || age > 120) return setError('Enter the patient’s age.');
     setError('');
     setStep(2);
@@ -222,18 +228,26 @@ export default function CreateRequestPage({ publicConfig }: CreateRequestPagePro
                 <legend className="field-label">Blood group needed</legend>
                 <div className="grid grid-cols-4 sm:grid-cols-8 gap-2">
                   {BLOOD_GROUPS.map((bg) => (
-                    <button key={bg} type="button" aria-pressed={bloodGroup === bg} onClick={() => setBloodGroup(bg)} className="chip h-11 text-base">
+                    <button key={bg} type="button" aria-pressed={bloodGroup === bg} onClick={() => { setError(''); setBloodGroup(bg); }} className="chip h-11 text-base">
                       {bg}
                     </button>
                   ))}
                 </div>
                 <p className="field-hint mt-2" aria-live="polite">
-                  {exactMatchOnly ? 'Only donors with ' : 'Donors with '}
-                  <strong className="text-[#2A0A12]">{compatibleGroups.join(', ')}</strong> will be asked.
+                  {bloodGroup ? (
+                    <>
+                      {exactMatchOnly ? 'Only donors with ' : 'Donors with '}
+                      <strong className="text-[#2A0A12]">{compatibleGroups.join(', ')}</strong> will be asked.
+                    </>
+                  ) : (
+                    'Tap one. We work out who can give to them.'
+                  )}
                 </p>
-                <div className="mt-1.5">
-                  <ExactMatchToggle compact group={bloodGroup} checked={exactMatchOnly} onChange={setExactMatchOnly} />
-                </div>
+                {bloodGroup && (
+                  <div className="mt-1.5">
+                    <ExactMatchToggle compact group={bloodGroup} checked={exactMatchOnly} onChange={setExactMatchOnly} />
+                  </div>
+                )}
               </fieldset>
 
               <div className="grid grid-cols-2 sm:grid-cols-[1.1fr_0.8fr_1.6fr] gap-x-4 gap-y-2.5">
