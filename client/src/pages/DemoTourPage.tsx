@@ -44,10 +44,10 @@ import {
   getDemoToken,
   setDemoSession,
 } from '../services/api';
+import { plainLabel } from '../utils/labels';
+import { REPO_URL } from '../utils/links';
 
 const DEFAULT_HOSPITAL_COORDS: [number, number] = [78.411, 17.432]; // [lng, lat] Apollo Jubilee Hills, Hyderabad
-const GITHUB_REPO_URL = 'https://github.com/saipranav-2805/RaktSetu';
-const README_URL = 'https://github.com/saipranav-2805/RaktSetu/blob/main/README.md';
 
 function toLatLng(coords?: [number, number]): [number, number] | null {
   if (!coords || coords.length !== 2) return null;
@@ -438,15 +438,15 @@ export default function DemoTourPage({ publicConfig }: DemoTourPageProps) {
 
   if (publicConfig?.demoEnabled === false) {
     return (
-      <div className="max-w-xl mx-auto bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-4">
-        <AlertCircle className="w-10 h-10 text-amber-500 mx-auto" />
-        <h1 className="text-xl font-black text-slate-900">Interactive Demo Disabled</h1>
-        <p className="text-sm text-slate-600">
-          This deployment currently has <code className="bg-slate-100 px-1.5 py-0.5 rounded">DEMO_ENABLED=false</code>.
+      <div className="max-w-xl mx-auto bg-night-2 rounded-2xl border border-night-line p-8 text-center space-y-4">
+        <AlertCircle className="w-10 h-10 text-plasma mx-auto" />
+        <h1 className="text-xl font-black text-blush">The demo is turned off</h1>
+        <p className="text-sm text-blush-muted">
+          It has been switched off on this server for now.
         </p>
         <Link
           to="/"
-          className="inline-flex items-center space-x-1.5 text-sm font-bold text-blood-700 hover:underline"
+          className="inline-flex items-center space-x-1.5 text-sm font-bold text-blush hover:underline"
         >
           <ChevronLeft className="w-4 h-4" />
           <span>Back to Home</span>
@@ -457,16 +457,16 @@ export default function DemoTourPage({ publicConfig }: DemoTourPageProps) {
 
   if (!demoToken) {
     return (
-      <div className="max-w-lg mx-auto bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-4 shadow-sm">
-        <div className="w-14 h-14 bg-amber-100 rounded-2xl flex items-center justify-center mx-auto">
-          <Play className="w-7 h-7 text-amber-700" />
+      <div className="max-w-lg mx-auto bg-night-2 rounded-2xl border border-night-line p-8 text-center space-y-4 shadow-sm">
+        <div className="w-14 h-14 bg-plasma/15 rounded-2xl flex items-center justify-center mx-auto">
+          <Play className="w-7 h-7 text-plasma" />
         </div>
-        <h1 className="text-xl font-black text-slate-900">Demo Session Needed</h1>
-        <p className="text-sm text-slate-600 leading-relaxed">
-          Start an isolated interactive tour session to watch the matching engine, escalating waves, atomic concurrency, and hash-chained audit trail live.
+        <h1 className="text-xl font-black text-blush">Start the demo</h1>
+        <p className="text-sm text-blush-muted leading-relaxed">
+          Watch one simulated request go from alert to confirmed donors. It takes about ten seconds, and nobody real is contacted.
         </p>
         {error && (
-          <div role="alert" className="bg-rose-50 border border-rose-200 text-rose-800 text-xs px-3 py-2 rounded-xl">
+          <div role="alert" className="bg-haem/15 border border-haem/40 text-blush text-xs px-3 py-2 rounded-xl">
             {error}
           </div>
         )}
@@ -475,14 +475,14 @@ export default function DemoTourPage({ publicConfig }: DemoTourPageProps) {
             type="button"
             onClick={handleRestartDemo}
             disabled={restarting}
-            className="inline-flex items-center justify-center space-x-2 bg-blood-700 hover:bg-blood-800 text-white font-black px-5 py-3 rounded-xl text-sm disabled:opacity-60"
+            className="inline-flex items-center justify-center space-x-2 bg-haem hover:bg-[#FF5464] text-night font-black px-5 py-3 rounded-xl text-sm disabled:opacity-60"
           >
-            <Play className="w-4 h-4 fill-white" />
-            <span>{restarting ? 'Starting Demo...' : 'Start Interactive Demo'}</span>
+            <Play className="w-4 h-4 fill-night" />
+            <span>{restarting ? 'Starting…' : 'Run the live demo'}</span>
           </button>
           <Link
             to="/"
-            className="inline-flex items-center justify-center space-x-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold px-4 py-3 rounded-xl text-sm"
+            className="inline-flex items-center justify-center space-x-1.5 bg-night hover:bg-night-line text-blush font-semibold px-4 py-3 rounded-xl text-sm"
           >
             <ChevronLeft className="w-4 h-4" />
             <span>Home</span>
@@ -504,7 +504,7 @@ export default function DemoTourPage({ publicConfig }: DemoTourPageProps) {
           <h1 className="font-display font-semibold text-[26px] sm:text-[30px] leading-tight text-blush">See a request, step by step</h1>
           <p className="text-blush-muted text-[15px]">
             <span className="mr-2 inline-block rounded bg-plasma px-1.5 py-0.5 text-[11px] font-bold tracking-wide text-night align-[1px]">IT IS SIMULATED</span>
-            The server, matching and database are real. The donors, their replies and the alerts are not, and nobody is contacted.
+            The server, matching and database are real. The donors are made up, and nobody is contacted.
           </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
@@ -518,7 +518,7 @@ export default function DemoTourPage({ publicConfig }: DemoTourPageProps) {
       {error && request && (
         <div
           role="alert"
-          className="bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium px-4 py-3 rounded-xl flex flex-wrap items-center justify-between gap-3"
+          className="bg-haem/15 border border-haem/40 text-blush text-xs font-medium px-4 py-3 rounded-xl flex flex-wrap items-center justify-between gap-3"
         >
           <div className="flex items-center space-x-2">
             <AlertCircle className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
@@ -527,42 +527,27 @@ export default function DemoTourPage({ publicConfig }: DemoTourPageProps) {
           <button
             type="button"
             onClick={handleRestartDemo}
-            className="bg-rose-700 hover:bg-rose-800 text-white font-bold px-3 py-1.5 rounded-lg text-xs whitespace-nowrap"
+            className="bg-haem hover:bg-[#FF5464] text-night font-bold px-3 py-1.5 rounded-lg text-xs whitespace-nowrap"
           >
-            Start Fresh Session
+            Start a new demo
           </button>
         </div>
       )}
 
       {loading && !request ? (
-        <div
-          role="status"
-          aria-label="Loading interactive demo"
-          className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start animate-pulse"
-        >
-          <div className="lg:col-span-4 lg:order-2 bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
-            <div className="h-20 bg-slate-200 rounded-xl" />
-            <div className="h-5 bg-slate-200 rounded w-3/4" />
-            <div className="h-28 bg-slate-100 rounded-xl" />
-          </div>
-          <div className="lg:col-span-8 lg:order-1 space-y-5">
-            <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
-              <div className="h-5 bg-slate-200 rounded w-1/3" />
-              <div className="h-72 bg-slate-100 rounded-2xl" />
-            </div>
-            <div className="bg-white rounded-2xl border border-slate-200 p-5 h-36" />
-          </div>
+        <div role="status" className="rounded-[26px] bg-night-2 border border-night-line min-h-[420px] flex items-center justify-center p-8">
+          <p className="text-blush-muted">Creating the request…</p>
         </div>
       ) : error && !request ? (
         <div
           role="alert"
-          className="max-w-lg mx-auto bg-white rounded-2xl border border-rose-200 p-6 sm:p-8 text-center space-y-4 shadow-sm"
+          className="max-w-lg mx-auto bg-night-2 rounded-2xl border border-night-line p-6 sm:p-8 text-center space-y-4 shadow-sm"
         >
-          <div className="w-14 h-14 bg-rose-100 rounded-2xl flex items-center justify-center mx-auto">
-            <AlertCircle className="w-7 h-7 text-rose-600" aria-hidden="true" />
+          <div className="w-14 h-14 bg-haem/15 rounded-2xl flex items-center justify-center mx-auto">
+            <AlertCircle className="w-7 h-7 text-haem" aria-hidden="true" />
           </div>
-          <h2 className="text-xl font-black text-slate-900">Unable to Load Demo Scenario</h2>
-          <p className="text-sm text-slate-600 leading-relaxed">{error}</p>
+          <h2 className="text-xl font-black text-blush">The demo couldn’t load</h2>
+          <p className="text-sm text-blush-muted leading-relaxed">{error}</p>
           <div className="flex flex-col sm:flex-row gap-2.5 justify-center pt-1">
             <button
               type="button"
@@ -571,19 +556,19 @@ export default function DemoTourPage({ publicConfig }: DemoTourPageProps) {
                 setError('');
                 void fetchScenarioState().finally(() => setLoading(false));
               }}
-              className="inline-flex items-center justify-center space-x-2 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold px-5 py-3 rounded-xl text-sm border border-slate-200"
+              className="inline-flex items-center justify-center space-x-2 bg-night hover:bg-night-line text-blush font-bold px-5 py-3 rounded-xl text-sm border border-night-line"
             >
               <RotateCcw className="w-4 h-4" aria-hidden="true" />
-              <span>Retry Loading</span>
+              <span>Try again</span>
             </button>
             <button
               type="button"
               onClick={handleRestartDemo}
               disabled={restarting}
-              className="inline-flex items-center justify-center space-x-2 bg-blood-700 hover:bg-blood-800 text-white font-black px-5 py-3 rounded-xl text-sm disabled:opacity-60"
+              className="inline-flex items-center justify-center space-x-2 bg-haem hover:bg-[#FF5464] text-night font-black px-5 py-3 rounded-xl text-sm disabled:opacity-60"
             >
-              <Play className="w-4 h-4 fill-white" aria-hidden="true" />
-              <span>{restarting ? 'Starting Demo...' : 'Start Fresh Session'}</span>
+              <Play className="w-4 h-4 fill-night" aria-hidden="true" />
+              <span>{restarting ? 'Starting…' : 'Start a new demo'}</span>
             </button>
           </div>
         </div>
@@ -607,13 +592,13 @@ export default function DemoTourPage({ publicConfig }: DemoTourPageProps) {
           <div ref={detailsRef} className="lg:col-span-12 pt-10 scroll-mt-24">
             <h2 className="font-display font-semibold text-[28px] sm:text-[36px] text-blush">How it works underneath</h2>
             <p className="text-blush-muted mt-1 max-w-[62ch]">
-              The same run in full detail: the live map, how donors were ranked, who replied, and the tamper-evident log of
-              every change.
+              The same run in full detail: the real map, who replied, how donors were ranked, and a log that shows if
+              anyone changes it.
             </p>
             <div className="mt-4 flex flex-wrap gap-2">
               <button type="button" onClick={() => setShowArchitectureModal(true)} className="btn border-[1.5px] border-night-line text-blush hover:border-blush-muted min-h-[44px]">
                 <Layers className="w-4 h-4" aria-hidden="true" />
-                <span>Architecture</span>
+                <span>How it’s built</span>
               </button>
               <button type="button" onClick={handleRestartDemo} disabled={restarting} className="btn border-[1.5px] border-night-line text-blush hover:border-blush-muted min-h-[44px]">
                 <RotateCcw className={`w-4 h-4 ${restarting ? 'animate-spin' : ''}`} aria-hidden="true" />
@@ -630,7 +615,7 @@ export default function DemoTourPage({ publicConfig }: DemoTourPageProps) {
                 <div className="flex items-center space-x-2">
                   <MapPin className="w-4 h-4 text-haem" aria-hidden="true" />
                   <h2 className="text-sm font-black text-blush">
-                    Live Geospatial Wave Map
+                    The search on a real map
                   </h2>
                 </div>
                 <div className="flex items-center flex-wrap gap-3 text-[11px] font-semibold text-blush-muted">
@@ -640,19 +625,19 @@ export default function DemoTourPage({ publicConfig }: DemoTourPageProps) {
                   </span>
                   <span className="inline-flex items-center space-x-1">
                     <span className="w-2.5 h-2.5 rounded-full bg-blue-500" />
-                    <span>Notified</span>
+                    <span>Alerted</span>
                   </span>
                   <span className="inline-flex items-center space-x-1">
                     <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
-                    <span>Accepted</span>
+                    <span>Confirmed</span>
                   </span>
                   <span className="inline-flex items-center space-x-1">
                     <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
-                    <span>Waitlisted</span>
+                    <span>On standby</span>
                   </span>
                   <span className="inline-flex items-center space-x-1">
                     <span className="w-2.5 h-2.5 rounded-full bg-slate-500" />
-                    <span>Declined</span>
+                    <span>Said no</span>
                   </span>
                 </div>
               </div>
@@ -707,7 +692,7 @@ export default function DemoTourPage({ publicConfig }: DemoTourPageProps) {
                           Needs {request?.unitsNeeded ?? 2} units of <strong>{request?.patient?.bloodGroup || 'B+'}</strong>
                         </div>
                         <div className="text-blue-700 font-semibold">
-                          Wave {request?.currentWave || 1} · {currentRadiusKm} km radius
+                          Searching within {currentRadiusKm} km
                         </div>
                       </div>
                     </Popup>
@@ -739,7 +724,7 @@ export default function DemoTourPage({ publicConfig }: DemoTourPageProps) {
                       >
                         <Tooltip direction="top" offset={[0, -6]}>
                           <div className="text-[11px] font-semibold">
-                            {pt.label} ({pt.bloodGroup}) · {pt.status}
+                            {pt.label} ({pt.bloodGroup}) · {plainLabel(pt.status)}
                             {pt.distanceKm !== undefined ? ` · ${pt.distanceKm.toFixed(1)} km` : ''}
                           </div>
                         </Tooltip>
@@ -756,15 +741,15 @@ export default function DemoTourPage({ publicConfig }: DemoTourPageProps) {
                 <div className="flex items-center space-x-2">
                   <Users className="w-4 h-4 text-emerald-600" aria-hidden="true" />
                   <h2 className="text-sm font-black text-blush">
-                    Live Donor Responses ({acceptances.length})
+                    Donors who said yes ({acceptances.length})
                   </h2>
                 </div>
                 <div className="flex items-center gap-2 text-xs">
                   <span className="bg-emerald-400/15 text-emerald-300 font-black px-2.5 py-1 rounded-full">
-                    {acceptedCount} ACCEPTED
+                    {acceptedCount} confirmed
                   </span>
                   <span className="bg-plasma/15 text-plasma font-black px-2.5 py-1 rounded-full">
-                    {waitlistedCount} WAITLISTED
+                    {waitlistedCount} on standby
                   </span>
                 </div>
               </div>
@@ -774,10 +759,10 @@ export default function DemoTourPage({ publicConfig }: DemoTourPageProps) {
                   <div className="bg-night border border-night-line rounded-xl p-5 text-center space-y-1.5">
                     <Waves className="w-5 h-5 text-blue-500 mx-auto animate-pulse" aria-hidden="true" />
                     <p className="text-xs font-bold text-blush-muted">
-                      Waiting for donor responses in Wave {request?.currentWave || 1}…
+                      Waiting for donors to reply…
                     </p>
                     <p className="text-[11px] text-blush-muted">
-                      Wave 1 simulates declines/no-response, then Wave 2 dispatches simultaneous accepts.
+                      The nearest donors can’t come, so the circle widens and several say yes at once.
                     </p>
                   </div>
                 ) : (
@@ -801,7 +786,7 @@ export default function DemoTourPage({ publicConfig }: DemoTourPageProps) {
                           <div className="flex items-center justify-between gap-2">
                             <div className="min-w-0">
                               <div className="text-sm font-black text-blush truncate">
-                                {acc.donorFirstName || acc.firstName || 'Donor'} (Synthetic)
+                                {acc.donorFirstName || acc.firstName || 'Donor'} (simulated)
                               </div>
                               <div className="text-xs text-blush-muted mt-0.5">
                                 Blood:{' '}
@@ -811,13 +796,13 @@ export default function DemoTourPage({ publicConfig }: DemoTourPageProps) {
                               </div>
                             </div>
                             <span
-                              className={`text-[10px] font-black px-2.5 py-1 rounded-full uppercase flex-shrink-0 ${
+                              className={`text-[10px] font-black px-2.5 py-1 rounded-full flex-shrink-0 ${
                                 isAccepted
                                   ? 'bg-emerald-400/15 text-emerald-300'
                                   : 'bg-plasma/15 text-plasma'
                               }`}
                             >
-                              {acc.status}
+                              {plainLabel(acc.status)}
                             </span>
                           </div>
 
@@ -828,7 +813,7 @@ export default function DemoTourPage({ publicConfig }: DemoTourPageProps) {
                               ) : (
                                 <Lock className="w-3.5 h-3.5 text-blush-muted" aria-hidden="true" />
                               )}
-                              <span>{unlocked ? 'Synthetic Contact Unlocked' : 'Contact Masked'}</span>
+                              <span>{unlocked ? 'Number shared with the family' : 'Number stays hidden'}</span>
                             </span>
                             <span className="font-mono font-bold text-blush">
                               {unlocked && revealedPhone ? revealedPhone : maskedPhone}
@@ -848,16 +833,16 @@ export default function DemoTourPage({ publicConfig }: DemoTourPageProps) {
                 <div className="flex items-center space-x-2">
                   <Droplets className="w-4 h-4 text-haem" aria-hidden="true" />
                   <h2 className="text-sm font-black text-blush">
-                    5-Factor Geospatial Ranking ({rankedCandidates.length} candidates · {currentRadiusKm} km)
+                    How donors were ranked ({rankedCandidates.length} within {currentRadiusKm} km)
                   </h2>
                 </div>
                 <span className="text-[11px] font-semibold text-blush-muted">
-                  0.40 Prox · 0.25 Resp · 0.15 Exact · 0.10 Recency · 0.10 Fatigue
+                  Distance 40% · Past replies 25% · Same blood group 15% · Recently active 10% · Not asked lately 10%
                 </span>
               </div>
 
               {rankedCandidates.length === 0 ? (
-                <p className="text-xs text-blush-muted py-3">Waiting for Wave 1 candidate ranking…</p>
+                <p className="text-xs text-blush-muted py-3">Ranking the nearest donors…</p>
               ) : (
                 <div className="space-y-2.5 max-h-80 overflow-y-auto pr-1">
                   {rankedCandidates.slice(0, 8).map((cand, idx) => (
@@ -872,7 +857,7 @@ export default function DemoTourPage({ publicConfig }: DemoTourPageProps) {
                           </span>
                           <div className="min-w-0 flex flex-wrap items-center gap-1.5">
                             <span className="text-xs font-black text-blush">
-                              {cand.firstName || cand.donorFirstName || cand.name || 'Seeded Donor'}
+                              {cand.firstName || cand.donorFirstName || cand.name || 'Donor'}
                             </span>
                             <span className="text-[11px] font-black text-haem bg-haem/15 px-1.5 py-0.5 rounded">
                               {cand.bloodGroup}
@@ -882,30 +867,30 @@ export default function DemoTourPage({ publicConfig }: DemoTourPageProps) {
                             </span>
                           </div>
                         </div>
-                        <span className="text-xs font-black text-indigo-700 bg-indigo-100 px-2.5 py-0.5 rounded-full">
+                        <span className="text-xs font-black text-plasma bg-plasma/15 px-2.5 py-0.5 rounded-full">
                           {(cand.score * 100).toFixed(1)}%
                         </span>
                       </div>
 
                       <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 text-[10px] text-blush-muted">
                         <div className="bg-night-2 rounded px-2 py-1 border border-night-line">
-                          <span className="text-blush-muted block">proximityScore</span>
+                          <span className="text-blush-muted block">Distance</span>
                           <strong className="text-blush">{cand.breakdown?.proximityScore?.toFixed(2)}</strong>
                         </div>
                         <div className="bg-night-2 rounded px-2 py-1 border border-night-line">
-                          <span className="text-blush-muted block">responseScore</span>
+                          <span className="text-blush-muted block">Past replies</span>
                           <strong className="text-blush">{cand.breakdown?.responseScore?.toFixed(2)}</strong>
                         </div>
                         <div className="bg-night-2 rounded px-2 py-1 border border-night-line">
-                          <span className="text-blush-muted block">exactMatchBonus</span>
+                          <span className="text-blush-muted block">Same blood group</span>
                           <strong className="text-blush">{cand.breakdown?.exactMatchBonus?.toFixed(2)}</strong>
                         </div>
                         <div className="bg-night-2 rounded px-2 py-1 border border-night-line">
-                          <span className="text-blush-muted block">recencyOfActivity</span>
+                          <span className="text-blush-muted block">Recently active</span>
                           <strong className="text-blush">{cand.breakdown?.recencyOfActivity?.toFixed(2)}</strong>
                         </div>
                         <div className="bg-night-2 rounded px-2 py-1 border border-night-line">
-                          <span className="text-blush-muted block">fatigueInverse</span>
+                          <span className="text-blush-muted block">Not asked lately</span>
                           <strong className="text-blush">{cand.breakdown?.fatigueInverse?.toFixed(2)}</strong>
                         </div>
                       </div>
@@ -921,20 +906,21 @@ export default function DemoTourPage({ publicConfig }: DemoTourPageProps) {
                 <div className="min-w-0">
                   <h2 className="text-sm font-black flex items-center space-x-2">
                     <ShieldCheck className="w-4 h-4 text-emerald-400" aria-hidden="true" />
-                    <span>Hash-Chained Audit Log</span>
+                    <span>Tamper-evident log</span>
                   </h2>
-                  <p className="text-[11px] text-slate-300 mt-0.5 break-all">
-                    Isolated chain scope <code className="text-amber-300">demo:{scenarioId}</code> — never pollutes production audit chain
+                  <p className="text-[11px] text-blush-muted mt-0.5">
+                    Each entry carries a fingerprint (SHA-256 hash) of the one before it, so changing an old entry breaks every
+                    one after it. Demo runs keep their own log.
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={handleVerifyAudit}
                   disabled={verifyingAudit}
-                  className="inline-flex items-center space-x-1.5 bg-emerald-500 hover:bg-emerald-400 text-blush font-black px-3.5 py-2 rounded-xl text-xs disabled:opacity-60 focus-visible:outline-white"
+                  className="inline-flex items-center space-x-1.5 bg-emerald-500 hover:bg-emerald-400 text-night font-black px-3.5 py-2 rounded-xl text-xs disabled:opacity-60 focus-visible:outline-white"
                 >
                   <ShieldCheck className="w-4 h-4" aria-hidden="true" />
-                  <span>{verifyingAudit ? 'Verifying...' : 'Verify chain'}</span>
+                  <span>{verifyingAudit ? 'Checking…' : 'Check the log'}</span>
                 </button>
               </div>
 
@@ -954,8 +940,8 @@ export default function DemoTourPage({ publicConfig }: DemoTourPageProps) {
                   )}
                   <span>
                     {auditVerifyResult.valid
-                      ? `Valid cryptographic chain: ${auditVerifyResult.count} events verified sequentially.`
-                      : `Verification failed at event ${auditVerifyResult.brokenAtId || 'unknown'}.`}
+                      ? `All ${auditVerifyResult.count} entries check out. Nothing has been changed.`
+                      : `The log was changed at entry ${auditVerifyResult.brokenAtId || 'unknown'}.`}
                   </span>
                 </div>
               )}
@@ -965,8 +951,8 @@ export default function DemoTourPage({ publicConfig }: DemoTourPageProps) {
               )}
 
               {auditEvents.length === 0 ? (
-                <p className="text-xs text-slate-300 py-3">
-                  Audit events will appear here as waves and acceptances occur…
+                <p className="text-xs text-blush-muted py-3">
+                  Entries appear here as donors are alerted and reply…
                 </p>
               ) : (
                 <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
@@ -976,11 +962,11 @@ export default function DemoTourPage({ publicConfig }: DemoTourPageProps) {
                       className="bg-night-2/5 border border-white/10 rounded-xl p-3 text-[11px] font-mono space-y-1 min-w-0"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-amber-300 font-bold truncate">{evt.type}</span>
-                        <span className="text-slate-300 flex-shrink-0">#{idx + 1}</span>
+                        <span className="text-amber-300 font-bold truncate">{plainLabel(evt.type)}</span>
+                        <span className="text-blush-muted flex-shrink-0">#{idx + 1}</span>
                       </div>
-                      <div className="text-slate-300 truncate">prevHash: {evt.prevHash}</div>
-                      <div className="text-emerald-300 truncate">hash: {evt.hash}</div>
+                      <div className="text-blush-muted truncate">previous: {evt.prevHash}</div>
+                      <div className="text-emerald-300 truncate">this entry: {evt.hash}</div>
                     </div>
                   ))}
                 </div>
@@ -1000,23 +986,23 @@ export default function DemoTourPage({ publicConfig }: DemoTourPageProps) {
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="RaktSetu System Architecture"
-          className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4"
+          aria-label="How RaktSetu is built"
+          className="fixed inset-0 z-50 bg-night/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4"
         >
           <div className="bg-night-2 rounded-3xl max-w-2xl w-full p-5 sm:p-8 shadow-2xl border border-night-line space-y-5 max-h-[90vh] overflow-y-auto">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <span className="inline-flex items-center space-x-1.5 bg-haem/15 text-haem px-2.5 py-1 rounded-full text-[11px] font-black uppercase">
+                <span className="inline-flex items-center space-x-1.5 bg-haem/15 text-haem px-2.5 py-1 rounded-full text-[11px] font-black">
                   <Layers className="w-3.5 h-3.5" />
-                  <span>Architecture Overview</span>
+                  <span>For engineers</span>
                 </span>
                 <h2 className="text-xl font-black text-blush mt-2">
-                  RaktSetu Production Engineering Pillars
+                  How it’s built
                 </h2>
               </div>
               <button
                 type="button"
-                aria-label="Close architecture overview"
+                aria-label="Close"
                 onClick={() => setShowArchitectureModal(false)}
                 className="p-2 rounded-xl bg-night hover:bg-night-line text-blush-muted"
               >
@@ -1024,30 +1010,29 @@ export default function DemoTourPage({ publicConfig }: DemoTourPageProps) {
               </button>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-              <div className="bg-emerald-400/10 border border-emerald-400/40 rounded-2xl p-4 space-y-1">
-                <div className="font-black text-emerald-200">1. 50-Way Concurrency Proof</div>
-                <p className="text-emerald-300 leading-relaxed">
-                  Atomic MongoDB <code className="bg-night-2/80 px-1 rounded">findOneAndUpdate</code> on{' '}
-                  <code className="bg-night-2/80 px-1 rounded">unitsConfirmed &lt; unitsNeeded</code> ensures 50 simultaneous accepts produce <strong>2 confirmed, 48 waitlisted, 0 over-allocation</strong>.
-                </p>
-              </div>
-              <div className="bg-indigo-50 border border-indigo-200 rounded-2xl p-4 space-y-1">
-                <div className="font-black text-indigo-900">2. $geoNear + 5-Factor Ranking</div>
-                <p className="text-indigo-800 leading-relaxed">
-                  2dsphere spatial query + weighted scoring across proximity (0.40), response history (0.25), exact ABO/Rh match (0.15), recency (0.10), and fatigue inverse (0.10).
-                </p>
-              </div>
-              <div className="bg-sky-400/10 border border-sky-400/40 rounded-2xl p-4 space-y-1">
-                <div className="font-black text-sky-200">3. 4-Wave Escalation + SSE</div>
-                <p className="text-sky-200 leading-relaxed">
-                  Automatic radius escalation (5 → 15 → 30 → 50 km) with persistent <code className="bg-night-2/80 px-1 rounded">nextWaveAt</code> sweeps and Last-Event-ID SSE replay.
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+              <div className="bg-night border border-night-line rounded-2xl p-4 space-y-1">
+                <h3 className="font-bold text-blush">Never too many donors</h3>
+                <p className="text-blush-muted leading-relaxed">
+                  When 50 donors accept 2 places at the same moment, exactly 2 are confirmed and 48 go on standby. One conditional MongoDB update decides each place.
                 </p>
               </div>
               <div className="bg-night border border-night-line rounded-2xl p-4 space-y-1">
-                <div className="font-black text-blush">4. DPDP Privacy &amp; Hash-Chained Audit</div>
+                <h3 className="font-bold text-blush">Nearest first</h3>
                 <p className="text-blush-muted leading-relaxed">
-                  Donor contact stays masked until acceptance; every event is SHA-256 chained in isolated scopes (<code className="bg-night-2 px-1 rounded">prod</code> vs <code className="bg-night-2 px-1 rounded">demo:*</code> with 24h TTL).
+                  A 2dsphere index finds donors around the hospital. They are ranked by distance, past replies, blood group match, recent activity and how lately they were asked.
+                </p>
+              </div>
+              <div className="bg-night border border-night-line rounded-2xl p-4 space-y-1">
+                <h3 className="font-bold text-blush">Survives a restart</h3>
+                <p className="text-blush-muted leading-relaxed">
+                  The search widens from 5 to 15, 30 and 50 km. The next step’s time is saved with the request, so a restarted server carries on. The page updates live over server-sent events.
+                </p>
+              </div>
+              <div className="bg-night border border-night-line rounded-2xl p-4 space-y-1">
+                <h3 className="font-bold text-blush">Private and traceable</h3>
+                <p className="text-blush-muted leading-relaxed">
+                  A donor’s number stays hidden until they are confirmed. Every change goes into a SHA-256 hash chain, so edits to old entries show.
                 </p>
               </div>
             </div>
@@ -1055,22 +1040,22 @@ export default function DemoTourPage({ publicConfig }: DemoTourPageProps) {
             <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-night-line">
               <div className="flex flex-wrap items-center gap-2">
                 <a
-                  href={GITHUB_REPO_URL}
+                  href={REPO_URL}
                   target="_blank"
                   rel="noreferrer"
                   className="inline-flex items-center space-x-1.5 bg-haem hover:bg-[#FF5464] text-night font-bold px-4 py-2 rounded-xl text-xs"
                 >
                   <ExternalLink className="w-3.5 h-3.5" />
-                  <span>GitHub Repository</span>
+                  <span>See the code</span>
                 </a>
                 <a
-                  href={README_URL}
+                  href={`${REPO_URL}#readme`}
                   target="_blank"
                   rel="noreferrer"
                   className="inline-flex items-center space-x-1.5 bg-night hover:bg-night-line text-blush font-bold px-4 py-2 rounded-xl text-xs border border-night-line"
                 >
                   <FileText className="w-3.5 h-3.5" />
-                  <span>Read README.md</span>
+                  <span>Read the write-up</span>
                 </a>
               </div>
               <button

@@ -131,7 +131,7 @@ export default function DisclaimerPage() {
           </div>
         </section>
 
-        {/* 4. Synthetic Demo Data & Attribution */}
+        {/* 4. Demo data and credit */}
         <section
           aria-labelledby="disclaimer-demo"
           className="bg-night-2 rounded-2xl border border-night-line p-5 sm:p-6 shadow-[0_24px_48px_-28px_rgba(0,0,0,0.85)] space-y-3"
@@ -141,17 +141,13 @@ export default function DisclaimerPage() {
               <Database className="w-5 h-5" aria-hidden="true" />
             </div>
             <h2 id="disclaimer-demo" className="text-base font-black text-blush">
-              4. Synthetic Demo Data &amp; Attribution
+              4. Simulated demo data and credit
             </h2>
           </div>
           <p className="text-xs sm:text-sm text-blush-muted leading-relaxed">
-            RaktSetu is an independent implementation inspired by the <strong>Rakt Khoj</strong> pitch. All seeded
-            donors and interactive guided demo tours use <strong>synthetic data</strong> and simulated notifications
-            kept apart from real accounts. Simulated donors are never contacted. Real donors are alerted by email only.
-          </p>
-          <p className="text-xs text-blush-muted leading-relaxed">
-            Public homepage metrics separately report seeded demo donors versus registered real donors and only show
-            measured wave-1 dispatch latency when timed runs exist in the audit log.
+            RaktSetu is an independent implementation inspired by the <strong>Rakt Khoj</strong> pitch. The donors in the
+            guided demo are <strong>made up</strong>, kept apart from real accounts and never contacted. Real donors are
+            alerted by email only.
           </p>
         </section>
       </div>

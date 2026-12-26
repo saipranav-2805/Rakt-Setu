@@ -89,7 +89,6 @@ export default function DemoStory({
     const maxWave = notifications.reduce((m, n) => Math.max(m, n.wave || 1), 1);
     const wave1 = notifications.filter((n) => (n.wave || 1) === 1);
     const later = notifications.filter((n) => (n.wave || 1) > 1);
-    const declined = notifications.filter((n) => n.response === 'DECLINED');
     const accepted = acceptances.filter((a) => a.status === 'ACCEPTED');
     const waitlisted = acceptances.filter((a) => a.status === 'WAITLISTED');
     const times = auditEvents.map((e) => (e.createdAt ? Date.parse(e.createdAt) : NaN)).filter((t) => !Number.isNaN(t));
@@ -97,7 +96,11 @@ export default function DemoStory({
     const statusById = new Map<string, string>();
     for (const n of notifications) if (n.response) statusById.set(n.donorId, n.response);
     for (const a of acceptances) if (a.donorId) statusById.set(a.donorId, a.status);
-    return { maxWave, wave1, later, declined, accepted, waitlisted, seconds, statusById };
+    // Only the first circle's replies explain why the search widened.
+    const saidNo = wave1.filter((n) => statusById.get(n.donorId) === 'DECLINED').length;
+    const saidYes = wave1.filter((n) => ['ACCEPTED', 'WAITLISTED'].includes(statusById.get(n.donorId) ?? '')).length;
+    const silent = wave1.length - saidNo - saidYes;
+    return { maxWave, wave1, later, saidNo, silent, accepted, waitlisted, seconds, statusById };
   }, [notifications, acceptances, auditEvents]);
 
   const r1 = WAVE_KM[0];
@@ -123,7 +126,7 @@ export default function DemoStory({
     },
     facts.maxWave > 1
       ? {
-          title: `${facts.declined.length ? `${facts.declined.length} can’t come, so the` : 'Not enough replies, so the'} search widens to ${rLast} km.`,
+          title: `${facts.saidNo ? `${facts.saidNo} said no${facts.silent ? ` and ${facts.silent} didn’t reply` : ''}, so the` : 'Not enough replies, so the'} search widens to ${rLast} km.`,
           busy: 'Widening the search…',
           done: `${facts.later.length} more donors alerted.`
         }
@@ -177,7 +180,7 @@ export default function DemoStory({
     if (step >= 2) state = 'idle';
     if (step >= 3 && (n.wave || 1) === 1) state = 'alerted';
     if (step >= 4 && (n.wave || 1) > 1) state = 'alerted';
-    if (step >= 4 && status === 'DECLINED') state = 'declined';
+    if (step >= ((n.wave || 1) === 1 ? 4 : 5) && status === 'DECLINED') state = 'declined';
     if (step >= 6 && status === 'ACCEPTED') state = 'accepted';
     if (step >= 6 && status === 'WAITLISTED') state = 'standby';
     const justAlerted = (step === 3 && (n.wave || 1) === 1) || (step === 4 && (n.wave || 1) > 1);
@@ -191,14 +194,14 @@ export default function DemoStory({
   return (
     <section
       aria-label="Guided demo"
-      className="rounded-[26px] bg-night-2 border border-night-line shadow-[0_40px_80px_-40px_rgba(0,0,0,0.9)] p-4 sm:p-7 grid grid-cols-1 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] gap-6 lg:gap-8 items-center"
+      className="rounded-[26px] bg-night-2 border border-night-line shadow-[0_40px_80px_-40px_rgba(0,0,0,0.9)] p-4 sm:p-7 grid grid-cols-1 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] gap-3 sm:gap-6 lg:gap-8 items-center"
     >
       <div className="min-w-0">
       {/* The stage never changes layout. Moving between the map-only and map-plus-phones views is
           done with transform and opacity only, which the browser animates on the GPU. */}
       <div className="story-stage relative" data-phones={showPhones ? 'on' : 'off'}>
         <div className="story-map">
-        <svg viewBox="0 0 400 380" className="w-full h-auto max-h-[min(440px,calc(100vh-260px))]" role="img" aria-label={current.title}>
+        <svg viewBox="0 0 400 380" className="w-full h-auto max-h-[max(300px,min(440px,calc(100svh-500px)))] lg:max-h-[min(440px,calc(100vh-260px))]" role="img" aria-label={current.title}>
           {/* Rings: each draws itself the first time its wave is reached */}
           {rings.map((km, i) => {
             const visible = (i === 0 && step >= 2) || (i > 0 && step >= 4);
@@ -357,7 +360,7 @@ export default function DemoStory({
             </span>
           ))}
         </div>
-      <div className="mt-6">
+      <div className="mt-4 sm:mt-6">
         <h2 key={step} className="font-display font-semibold text-[26px] sm:text-[32px] leading-[1.12] text-blush step-enter">
           <BloodText>{current.title}</BloodText>
         </h2>
@@ -368,7 +371,7 @@ export default function DemoStory({
           <p className="mt-1 text-[13px] text-blush-muted">The server is still working on the next part…</p>
         )}
 
-        <div className="mt-6 flex flex-wrap items-center gap-3">
+        <div className="mt-4 sm:mt-6 flex flex-wrap items-center gap-3">
           <button type="button" onClick={() => onStep(step - 1)} disabled={step === 1} className="btn border-[1.5px] border-night-line text-blush hover:border-blush-muted">
             <ChevronLeft className="w-4 h-4" aria-hidden="true" />
             <span>Back</span>
@@ -402,6 +405,7 @@ export default function DemoStory({
         <li className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-plasma" />Alerted</li>
         <li className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-haem" />Confirmed</li>
         <li className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full border-2 border-plasma" />Standby</li>
+        <li className="flex items-center gap-1.5"><span className="w-2.5 text-center leading-none text-[#B98A92]">×</span>Said no</li>
       </ul>
 
       </div>

@@ -6,8 +6,8 @@ import { useLaunchDemo } from '../hooks/useLaunchDemo';
 import { PublicOtpConfig } from '../services/api';
 import { SITE_TOUR_STEPS } from '../tour/steps';
 import { useSiteTour } from '../tour/TourContext';
+import { REPO_URL as REPO } from '../utils/links';
 
-const REPO = 'https://github.com/saipranav-2805/rakt-setu';
 const code = (path: string) => `${REPO}/blob/main/${path}`;
 
 /** Every figure comes from docs/benchmarks.md or a test in the repository. */
