@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   checkServerHealth,
+  getForegroundRequests,
   isServerWaking,
   markServerAwake,
   markServerWaking,
+  subscribeForegroundRequests,
   subscribeWakeState
 } from '../services/api';
 
 /** A first check slower than this counts as a sleeping server. */
 const SLOW_CHECK_MS = 2500;
-/** Skip the note for blips that recover on the next check. */
+/** Skip the note for waits too short to notice. */
 const SHOW_DELAY_MS = 600;
 const LONG_WAIT_MS = 45_000;
 const BACKOFF_SCHEDULE_MS = [1500, 2500, 4000, 6000];
@@ -20,11 +22,12 @@ export interface ServerWakeNoteProps {
 }
 
 /**
- * Checks the server at page load and keeps checking while it is asleep. The page stays usable:
- * this only shows a small note, and requests made meanwhile wait in services/api until it is up.
+ * Wakes the server at page load and keeps checking until it answers. This is silent: the site works
+ * meanwhile, and a small note appears only once someone does something that has to wait for it.
  */
 export default function ServerWakeNote({ onAwake }: ServerWakeNoteProps) {
   const [waking, setWaking] = useState<boolean>(() => isServerWaking());
+  const [someoneWaiting, setSomeoneWaiting] = useState(() => getForegroundRequests() > 0);
   const [visible, setVisible] = useState(false);
   const [longWait, setLongWait] = useState(false);
 
@@ -88,8 +91,11 @@ export default function ServerWakeNote({ onAwake }: ServerWakeNoteProps) {
     };
   }, []);
 
+  useEffect(() => subscribeForegroundRequests((count) => setSomeoneWaiting(count > 0)), []);
+
+  const holdingSomeoneUp = waking && someoneWaiting;
   useEffect(() => {
-    if (!waking) {
+    if (!holdingSomeoneUp) {
       setVisible(false);
       setLongWait(false);
       return;
@@ -100,7 +106,7 @@ export default function ServerWakeNote({ onAwake }: ServerWakeNoteProps) {
       window.clearTimeout(show);
       window.clearTimeout(long);
     };
-  }, [waking]);
+  }, [holdingSomeoneUp]);
 
   return (
     <div
@@ -113,7 +119,7 @@ export default function ServerWakeNote({ onAwake }: ServerWakeNoteProps) {
           <span aria-hidden="true" className="h-2 w-2 flex-shrink-0 rounded-full bg-plasma live-dot" />
           {longWait
             ? 'Still connecting. If this doesn’t clear, an ad blocker may be blocking the server.'
-            : 'Connecting to the server. You can keep browsing.'}
+            : 'The server is starting up. This can take a minute, then it carries on by itself.'}
         </p>
       )}
     </div>

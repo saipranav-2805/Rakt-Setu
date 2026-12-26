@@ -15,7 +15,6 @@ import PageSkeleton from './components/PageSkeleton';
 import ServerWakeNote from './components/ServerWakeNote';
 import SiteFooter from './components/SiteFooter';
 import { useLaunchDemo } from './hooks/useLaunchDemo';
-import { useHomeSnap } from './hooks/useHomeSnap';
 import {
   AUTH_CHANGED_EVENT,
   AuthUser,
@@ -62,9 +61,7 @@ function Header({ demoEnabled }: { demoEnabled: boolean }) {
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const { restart, active: tourActive } = useSiteTour();
-  const { pathname } = useLocation();
-  useHomeSnap(pathname === '/', tourActive);
+  const { start: startTour } = useSiteTour();
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(() =>
     getStoredToken() ? getStoredUser() : null
   );
@@ -132,7 +129,7 @@ function Header({ demoEnabled }: { demoEnabled: boolean }) {
 
             <button
               type="button"
-              onClick={(e) => restart(e.currentTarget)}
+              onClick={(e) => startTour(e.currentTarget)}
               aria-label="Take a tour"
               className="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-2.5 md:px-3 py-2 rounded-lg text-sm md:text-base font-medium text-white hover:bg-white/10 whitespace-nowrap focus-visible:outline-white"
             >
@@ -182,6 +179,9 @@ export default function App() {
   const { pathname } = useLocation();
   const [publicConfig, setPublicConfig] = useState<PublicOtpConfig | null>(null);
   const sessionSyncedRef = useRef(false);
+  // The first page appears at once; only later page changes glide in.
+  const firstPathRef = useRef<string | null>(pathname);
+  if (firstPathRef.current !== pathname) firstPathRef.current = null;
 
   const loadPublicConfig = useCallback(() => {
     configAPI
@@ -232,7 +232,7 @@ export default function App() {
         <Header demoEnabled={publicConfig?.demoEnabled !== false} />
 
         <main className="flex-1 max-w-[1160px] w-full mx-auto px-4 pt-4 pb-12 sm:px-6 sm:pt-8 sm:pb-16 min-w-0">
-          <div key={pathname} className="page-enter">
+          <div key={pathname} className={firstPathRef.current === null ? 'page-enter' : undefined}>
             <Suspense fallback={<PageSkeleton />}>
               <Routes>
                 <Route path="/" element={<HomePage publicConfig={publicConfig} />} />
@@ -250,7 +250,7 @@ export default function App() {
           </div>
         </main>
 
-        <SiteFooter extraBottomPadding={pathname === '/'} demoEnabled={publicConfig?.demoEnabled !== false} />
+        <SiteFooter demoEnabled={publicConfig?.demoEnabled !== false} />
       </div>
     </TourProvider>
   );

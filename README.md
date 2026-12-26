@@ -12,7 +12,7 @@
 
 [**Live site**](https://raktsetu-pranav.vercel.app) · [Architecture](#architecture) · [Engineering decisions](#engineering-decisions) · [Benchmarks](docs/benchmarks.md) · [Run locally](#run-locally)
 
-<img src="docs/images/home.png" alt="RaktSetu home page: blood group picker and a particle blood drop" width="900">
+<img src="docs/images/home.png" alt="RaktSetu home page: what the project does, the live demo and a particle blood drop" width="900">
 
 </div>
 
@@ -55,8 +55,8 @@ RaktSetu (रक्तसेतु, "blood bridge") turns that into one request:
     <td width="50%"><img src="docs/images/live-data.png" alt="Live database view with collection counts and recent requests"><br><sub><b>Live data.</b> A read-only view of the production database: record counts, the latest requests and the audit hash chain, refreshed every 3 seconds.</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/images/tour.png" alt="Guided site tour highlighting the blood group picker"><br><sub><b>Site tour.</b> A 9-step walkthrough for first-time visitors. The highlight glides between parts of the page.</sub></td>
-    <td width="50%"><img src="docs/images/mobile.png" alt="Home page, demo and donor sign-up on mobile"><br><sub><b>Mobile.</b> Every screen works on a phone, with the emergency button fixed to the bottom of the screen.</sub></td>
+    <td width="50%"><img src="docs/images/tour.png" alt="Guided site tour highlighting the matching map"><br><sub><b>Site tour.</b> A 6-step walkthrough. The highlight glides between parts of the page.</sub></td>
+    <td width="50%"><img src="docs/images/mobile.png" alt="Home page, demo and donor sign-up on mobile"><br><sub><b>Mobile.</b> Every screen works on a phone.</sub></td>
   </tr>
 </table>
 
@@ -284,6 +284,7 @@ You need Node 20+ and a MongoDB instance (a local `mongod` or a free Atlas clust
 ```bash
 cd server && cp .env.example .env && npm install && npm run dev   # API on :5000 + scheduler
 cd client && cp .env.example .env && npm install && npm run dev   # Vite on :5173
+# No local database? `npm run dev:live` in client/ uses the deployed API instead (what you send is real)
 cd server && npm run seed 5000                                     # optional: 5,000 synthetic donors
 ```
 

@@ -1,8 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { PublicStatsResponse, statsAPI } from '../../services/api';
-import { readStoredStats, storeStats } from '../../services/statsCache';
+import { describe, expect, it, vi } from 'vitest';
+import { api } from '../../services/api';
 import { TourProvider } from '../../tour/TourContext';
 import { createIdempotencyKeeper } from '../../utils/idempotency';
 import HomePage from '../HomePage';
@@ -10,53 +9,23 @@ import { reloadForNewVersion } from '../lazyPages';
 
 vi.mock('../../components/BloodDrop', () => ({ default: () => null }));
 
-const run = { sampleCount: 0, medianDispatchMs: null };
-const stats = (real: number) =>
-  ({
-    success: true,
-    donors: { seeded: 7, real, total: 7 + real },
-    dispatch: { demoRuns: run, realRuns: run, allRuns: run },
-    waveEngine: { waveCount: 4, maxRadiusKm: 50, waves: [{ waveNumber: 1, radiusKm: 5, delayMinutes: 0 }] }
-  }) as PublicStatsResponse;
-
-const renderHome = () =>
-  render(
-    <MemoryRouter>
-      <TourProvider>
-        <HomePage />
-      </TourProvider>
-    </MemoryRouter>
-  );
-
-describe('Home page numbers', () => {
-  beforeEach(() => {
-    localStorage.clear();
-    vi.restoreAllMocks();
-  });
-
-  it('shows placeholders on a first visit, then the numbers', async () => {
-    vi.spyOn(statsAPI, 'getPublicStats').mockResolvedValue({ data: stats(1234) } as never);
-    renderHome();
-    expect(screen.getAllByText('Loading')).toHaveLength(4);
-    expect(await screen.findByText('1,234')).toBeInTheDocument();
-    expect(readStoredStats()?.donors.real).toBe(1234);
-    expect(statsAPI.getPublicStats).toHaveBeenCalledTimes(1);
-  });
-
-  it('shows the last visit’s numbers at once and keeps them if the server fails', async () => {
-    storeStats(stats(4321));
-    const get = vi.spyOn(statsAPI, 'getPublicStats').mockRejectedValue(new Error('asleep'));
-    renderHome();
-    expect(screen.getByText('4,321')).toBeInTheDocument();
-    await vi.waitFor(() => expect(get.mock.settledResults[0]?.type).toBe('rejected'));
-    expect(screen.getByText('4,321')).toBeInTheDocument();
-  });
-
-  it('ignores stored numbers it cannot read', () => {
-    localStorage.setItem('raktsetu_stats_v1', '{"donors":{}}');
-    expect(readStoredStats()).toBeNull();
-    localStorage.setItem('raktsetu_stats_v1', 'not json');
-    expect(readStoredStats()).toBeNull();
+describe('Home page', () => {
+  it('is complete at once, without asking the server for anything', () => {
+    const request = vi.spyOn(api, 'request');
+    const get = vi.spyOn(api, 'get');
+    render(
+      <MemoryRouter>
+        <TourProvider>
+          <HomePage />
+        </TourProvider>
+      </MemoryRouter>
+    );
+    expect(screen.getByRole('button', { name: 'Run the live demo' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Take the tour' })).toBeEnabled();
+    expect(screen.getAllByRole('link', { name: /Start emergency request/ })[0]).toHaveAttribute('href', '/request/new');
+    expect(screen.queryByText(/loading/i)).not.toBeInTheDocument();
+    expect(request).not.toHaveBeenCalled();
+    expect(get).not.toHaveBeenCalled();
   });
 });
 

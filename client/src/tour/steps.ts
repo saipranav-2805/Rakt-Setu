@@ -1,99 +1,52 @@
-export type TourPlacement = 'top' | 'bottom' | 'left' | 'right' | 'center';
-
 export interface TourStep {
   id: string;
   route: string;
-  selector: string | null;
+  /** What to highlight. Without one, the card sits in the middle of the screen. */
+  selector?: string;
   title: string;
   body: string;
-  placement: TourPlacement;
-  mobileSelector?: string;
-  mobileBody?: string;
-  waitForMs?: number;
-  illustration?: 'live-dashboard';
-  isFinish?: boolean;
 }
 
 export const SITE_TOUR_STEPS: TourStep[] = [
   {
-    id: 'home-hero',
+    id: 'what',
     route: '/',
     selector: '[data-tour="home-hero"]',
-    title: 'Find blood donors nearby',
-    body: 'RaktSetu finds eligible donors close to the hospital and alerts them in widening circles until the request is filled.',
-    placement: 'bottom',
-    waitForMs: 4000
+    title: 'What this is',
+    body: 'RaktSetu finds blood donors in an emergency. It asks the closest eligible people first, instead of messaging everyone at once.'
   },
   {
-    id: 'honest-stats',
+    id: 'how',
     route: '/',
-    selector: '[data-tour="home-stats"]',
-    title: 'Real numbers, clearly labelled',
-    body: 'These counts come straight from the database. Demo donors are synthetic and counted separately from real ones.',
-    placement: 'bottom',
-    waitForMs: 4000
+    selector: '[data-tour="match-player"]',
+    title: 'How a match happens',
+    body: 'One request, played out on a map: ask the nearest donors, widen the circle, stop at exactly enough.'
   },
   {
-    id: 'blood-picker',
+    id: 'engineering',
     route: '/',
-    selector: '[data-tour="blood-group-picker"]',
-    title: 'Blood group and compatibility',
-    body: "Choose the patient's blood group. Donors from compatible groups are asked too, which widens the pool. If the doctor needs the same group, tick the box below the picker.",
-    placement: 'top',
-    waitForMs: 4000
+    selector: '[data-tour="engineering"]',
+    title: 'The engineering behind it',
+    body: 'Four problems were hard to get right. This is the first: fifty people saying yes at once, with room for only two.'
   },
   {
-    id: 'find-blood-cta',
-    route: '/',
-    selector: '[data-tour="find-blood-cta"]',
-    title: 'Verified requests only',
-    body: 'This starts an emergency request. The requester confirms a 6-digit code sent to their email, which keeps out fake requests.',
-    placement: 'top',
-    waitForMs: 4000
-  },
-  {
-    id: 'request-form',
+    id: 'request',
     route: '/request/new',
     selector: '[data-tour="request-form"]',
-    title: 'Three short steps',
-    body: "Add the patient, pick the hospital and verify. You see exactly what donors will read before anything is sent. A donor's number is never shown until they accept.",
-    placement: 'bottom',
-    waitForMs: 4000
+    title: 'What a family fills in',
+    body: 'The patient, the hospital, then a code by email. The code keeps out fake requests, and donors see nothing until it is entered.'
   },
   {
-    id: 'live-dashboard-preview',
-    route: '/request/new',
-    selector: null,
-    title: 'Your live request page',
-    body: 'After you send it, a live page shows each wave, how many donors were alerted, who accepted, and who is on standby if more donors say yes than you need.',
-    placement: 'center',
-    illustration: 'live-dashboard'
-  },
-  {
-    id: 'donor-onboarding',
+    id: 'donor',
     route: '/register-donor',
     selector: '[data-tour="donor-onboarding-card"]',
-    title: 'Becoming a donor',
-    body: 'Donors verify by email, share a rough location (about 1 km), choose how far they would travel, and give consent. They can pause alerts or delete their data any time.',
-    placement: 'bottom',
-    waitForMs: 4000
+    title: 'What a donor signs up with',
+    body: 'Blood group, a rough location and how far they would travel. Their number stays hidden until they accept.'
   },
   {
-    id: 'safety-trust',
-    route: '/disclaimer',
-    selector: '[data-tour="disclaimer-overview"]',
-    title: 'Safety and your data',
-    body: 'Email verification, rate limits and a tamper-evident log protect every request. You can ask for your data to be deleted at any time.',
-    placement: 'bottom',
-    waitForMs: 4000
-  },
-  {
-    id: 'finish-try-demo',
+    id: 'finish',
     route: '/',
-    selector: null,
-    title: 'Want to see it work live?',
-    body: 'Run a request step by step with simulated donors. Nobody is contacted. Or finish the tour here.',
-    placement: 'center',
-    isFinish: true
+    title: 'See it run for real',
+    body: 'The live demo sends one request through the real server with simulated donors. Nobody is contacted.'
   }
 ];

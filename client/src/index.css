@@ -159,46 +159,12 @@ button, a, input, select, textarea {
   animation: page-enter 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-@keyframes tour-card-enter {
-  from {
-    opacity: 0;
-    transform: translateY(14px) scale(0.98);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-.tour-card-enter {
-  animation: tour-card-enter 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-@keyframes tour-popover-enter {
-  from {
-    opacity: 0;
-    transform: translateY(8px) scale(0.985);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-.tour-popover-enter {
-  animation: tour-popover-enter 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-@keyframes tour-content-enter {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-.tour-content-enter {
-  animation: tour-content-enter 420ms cubic-bezier(0.22, 1, 0.36, 1) 80ms both;
+@keyframes tour-in { from { opacity: 0; } to { opacity: 1; } }
+.tour-in { animation: tour-in 220ms ease both; }
+/* The highlight and the card share one timing, so they always arrive together. */
+.tour-move {
+  transition-duration: 420ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -206,15 +172,14 @@ button, a, input, select, textarea {
     scroll-behavior: auto;
   }
   .page-enter,
-  .tour-card-enter,
-  .tour-popover-enter,
-  .tour-content-enter,
+  .tour-in,
   .live-dot,
   .heartbeat,
   .wave-fill-anim {
     animation: none !important;
   }
   .card-lift,
+  .tour-move,
   button, a, input, select, textarea {
     transition: none !important;
   }
@@ -242,39 +207,19 @@ html { scrollbar-color: #6A3040 transparent; scrollbar-width: thin; }
 }
 ::-webkit-scrollbar-thumb:hover { background-color: #8E4455; }
 
-/* Hero radar: one looping sequence. Rings open outward, donors turn amber when their ring is
-   reached, then two of them turn red as they accept. 16s cycle, then it resets. */
-.radar-ring { opacity: 0; }
-.radar-dot { fill: #6A3040; }
-.radar-ring-1 { animation: ring-1 16s infinite; }
-.radar-ring-2 { animation: ring-2 16s infinite; }
-.radar-ring-3 { animation: ring-3 16s infinite; }
-.radar-ring-4 { animation: ring-4 16s infinite; }
-.radar-dot-1 { animation: dot-1 16s infinite; }
-.radar-dot-2 { animation: dot-2 16s infinite; }
-.radar-dot-3 { animation: dot-3 16s infinite; }
-.radar-dot-4 { animation: dot-4 16s infinite; }
-.radar-dot-yes { animation: dot-yes 16s infinite; }
+/* Home page: the request played on the map. */
+.match-fade { transition: opacity 600ms ease; }
+.match-dot { transition: fill 500ms ease, r 500ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+.match-pulse { transform-box: fill-box; transform-origin: center; animation: match-pulse 1.5s ease-out both; }
+@keyframes match-pulse { from { transform: scale(0.1); opacity: 1; } to { transform: scale(1); opacity: 0; } }
 
-@keyframes ring-1 { 0%, 3% { opacity: 0; } 8%, 92% { opacity: 1; } 98%, 100% { opacity: 0; } }
-@keyframes ring-2 { 0%, 25% { opacity: 0; } 30%, 92% { opacity: 1; } 98%, 100% { opacity: 0; } }
-@keyframes ring-3 { 0%, 47% { opacity: 0; } 52%, 92% { opacity: 1; } 98%, 100% { opacity: 0; } }
-@keyframes ring-4 { 0%, 66% { opacity: 0; } 71%, 92% { opacity: 1; } 98%, 100% { opacity: 0; } }
-@keyframes dot-1 { 0%, 8% { fill: #6A3040; } 12%, 92% { fill: #F4C15D; } 98%, 100% { fill: #6A3040; } }
-@keyframes dot-2 { 0%, 30% { fill: #6A3040; } 34%, 92% { fill: #F4C15D; } 98%, 100% { fill: #6A3040; } }
-@keyframes dot-3 { 0%, 52% { fill: #6A3040; } 56%, 92% { fill: #F4C15D; } 98%, 100% { fill: #6A3040; } }
-@keyframes dot-4 { 0%, 71% { fill: #6A3040; } 75%, 92% { fill: #F4C15D; } 98%, 100% { fill: #6A3040; } }
-@keyframes dot-yes {
-  0%, 30% { fill: #6A3040; }
-  34%, 44% { fill: #F4C15D; }
-  50%, 92% { fill: #FF3B4E; }
-  98%, 100% { fill: #6A3040; }
-}
+/* Stays invisible for a moment, so a page that loads quickly never flashes a placeholder. */
+.page-skeleton { animation: page-skeleton 300ms ease 500ms both; }
+@keyframes page-skeleton { from { opacity: 0; } to { opacity: 1; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .radar-ring { opacity: 1; animation: none !important; }
-  .radar-dot { animation: none !important; fill: #F4C15D; }
-  .radar-dot-yes { animation: none !important; fill: #FF3B4E; }
+  .match-fade, .match-dot { transition: none; }
+  .match-pulse { animation: none; opacity: 0; }
 }
 
 @layer components {
@@ -394,7 +339,6 @@ html { scrollbar-color: #6A3040 transparent; scrollbar-width: thin; }
   .field-tick, .otp-box.field-tick, .chip[aria-pressed='true'], .chip[aria-checked='true'], .step-enter, .ripple-dot { animation: none !important; }
   .ripple-dot { display: none; }
 }
-.chip-night[aria-pressed='true'] { animation: chip-pop 380ms cubic-bezier(0.34, 1.56, 0.64, 1); }
 .chip-pop-once { animation: chip-pop 520ms cubic-bezier(0.34, 1.56, 0.64, 1) both; }
 
 /* ───────── Demo story stage ───────── */

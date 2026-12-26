@@ -64,7 +64,7 @@ Login codes, donor alerts and requester updates are sent by email through [Brevo
 
 ### Keeping it awake
 
-A free Render instance sleeps after 15 idle minutes and takes 30 to 60 seconds to wake. The site stays usable meanwhile: it shows a small "connecting" note, polls `/health`, and holds requests that need the server until it answers. To stop it sleeping, point a free uptime monitor (for example UptimeRobot) at `/health` every 5 minutes. [`keepalive.yml`](../.github/workflows/keepalive.yml) pings `/health` too once the `API_URL` repository variable is set, but GitHub often runs schedules hours late, so don't rely on it alone. The pings matter so open requests keep escalating on time.
+A free Render instance sleeps after 15 idle minutes and takes 30 to 60 seconds to wake. The site stays usable meanwhile: it polls `/health` quietly, shows a small note only when someone is waiting for the server, and holds requests that need the server until it answers. To stop it sleeping, point a free uptime monitor (for example UptimeRobot) at `/health` every 5 minutes. [`keepalive.yml`](../.github/workflows/keepalive.yml) pings `/health` too once the `API_URL` repository variable is set, but GitHub often runs schedules hours late, so don't rely on it alone. The pings matter so open requests keep escalating on time.
 
 ### Backups
 
@@ -126,7 +126,7 @@ The API writes one JSON object per line. Each request is logged with its route, 
 ## Checks after a deploy
 
 1. `GET https://your-api.onrender.com/health` returns `200` with `"mongo":"connected"`.
-2. Opening the site after the API has slept shows the page straight away with a small "connecting" note, which clears by itself.
+2. Opening the site after the API has slept shows the page straight away. A small "starting up" note appears only after something that needs the API, such as the demo, and clears by itself.
 3. Signing in sends a six-digit code by email, and the session survives a page reload (`POST /api/v1/auth/refresh` returns `200`).
 4. A new request redirects to `/r/RS-XXXXXX`, and the live page updates without a reload.
 5. "Hospitals near me" lists nearby hospitals straight away. The list comes from `client/public/facilities`, so it works even while the API is waking.
