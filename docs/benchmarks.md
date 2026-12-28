@@ -6,19 +6,19 @@
 
 ## 1. 50-Way Concurrency Showpiece (`acceptContention.test.ts`)
 
-Fires **50 simultaneous `Promise.all` accept calls** against an active `MATCHING` request requiring `unitsNeeded = 2`, guarded by MongoDB's atomic conditional update (`unitsConfirmed: { $lt: 2 }`).
+Fires **50 simultaneous `Promise.all` accept calls** against an active `MATCHING` request requiring `unitsNeeded = 2`, calling `acceptRequestForDonor`, the same service function the API uses. Over-allocation is prevented by MongoDB's atomic conditional update (`unitsConfirmed: { $lt: unitsNeeded }`).
 
 - **Command:** `MONGODB_TEST_URI="mongodb://localhost:27017/raktsetu_test" npm run test:concurrency`
 - **Test File:** [`server/tests/concurrency/acceptContention.test.ts`](../server/tests/concurrency/acceptContention.test.ts)
-- **Measured Output:**
+- **Measured Output** (GitHub Actions runner with MongoDB 7.0):
   ```text
-  [Concurrency Showpiece] 50 simultaneous accepts for 2 units -> confirmed=2, waitlisted=48, overAllocation=0, durationMs=37.02
+  [Concurrency Showpiece] 50 simultaneous accepts for 2 units -> confirmed=2, waitlisted=48, overAllocation=0, durationMs=341.83
   ```
 - **Assertions Verified:**
   - Confirmed (`ACCEPTED`): **2**
   - Waitlisted (`WAITLISTED`): **48**
   - Over-allocation: **0 units** (`unitsConfirmed === 2`, `state === 'FULFILLED'`, `Acceptance.countDocuments === 50`)
-  - Contention burst wall-clock duration: **37.02 ms** (Vitest test suite total: 140 ms test / 435 ms runner)
+  - Time for all 50 accepts, including audit log writes: **341.83 ms** in that run
 
 ---
 

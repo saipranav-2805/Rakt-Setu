@@ -4,6 +4,8 @@ import { RequestModel } from '../../src/models/Request.js';
 import { Donor } from '../../src/models/Donor.js';
 import { User } from '../../src/models/User.js';
 import { Acceptance } from '../../src/models/Acceptance.js';
+import { AuditEvent } from '../../src/models/AuditEvent.js';
+import { acceptRequestForDonor } from '../../src/services/acceptance/acceptService.js';
 
 /**
  * SHOWPIECE CONCURRENCY TEST
@@ -93,51 +95,28 @@ describe('Showpiece Concurrency Test: 50-way Concurrent Accept under Contention'
       User.deleteMany({ phone: { $regex: /^\+919(9999|8000)/ } }),
       Donor.deleteMany({ _id: { $in: testDonors.map((d) => d.donor._id) } }),
       RequestModel.deleteOne({ _id: testRequestId }),
-      Acceptance.deleteMany({ requestId: testRequestId })
+      Acceptance.deleteMany({ requestId: testRequestId }),
+      AuditEvent.deleteMany({ requestId: testRequestId })
     ]);
     await mongoose.disconnect();
   });
 
   it('handles 50 simultaneous accepts without over-allocation (exactly 2 accepted, 48 waitlisted)', async () => {
-    // Worker simulation of the atomic conditional update logic in requestController.ts
-    const simulateAccept = async (donorItem: any) => {
-      const updated = await RequestModel.findOneAndUpdate(
-        {
-          _id: testRequestId,
-          unitsConfirmed: { $lt: 2 },
-          state: { $in: ['OPEN', 'MATCHING', 'PARTIALLY_FULFILLED'] }
-        },
-        {
-          $inc: { unitsConfirmed: 1 }
-        },
-        { new: true }
-      );
-
-      const status = updated ? 'ACCEPTED' : 'WAITLISTED';
-
-      if (updated && updated.unitsConfirmed >= 2) {
-        await RequestModel.findByIdAndUpdate(testRequestId, { state: 'FULFILLED' });
-      }
-
-      await Acceptance.create({
-        requestId: testRequestId,
-        donorId: donorItem.donor._id,
-        status,
-        acceptedAt: new Date()
-      });
-
-      return { donorId: donorItem.donor._id, status };
-    };
-
     // Fire all 50 accept calls simultaneously via Promise.all
     const startPerf = performance.now();
-    const results = await Promise.all(testDonors.map((d) => simulateAccept(d)));
+    // Each call goes through the same service function the accept endpoint uses.
+    const results = await Promise.all(
+      testDonors.map(({ user, donor }) =>
+        acceptRequestForDonor({ requestIdOrCode: testRequestId, donor, donorUser: user })
+      )
+    );
     const elapsedMs = Number((performance.now() - startPerf).toFixed(2));
 
     const acceptedCount = results.filter((r) => r.status === 'ACCEPTED').length;
     const waitlistedCount = results.filter((r) => r.status === 'WAITLISTED').length;
 
     // Check assertions
+    expect(results.every((r) => r.success)).toBe(true);
     expect(acceptedCount).toBe(2);
     expect(waitlistedCount).toBe(48);
 
