@@ -15,7 +15,7 @@ const ENGINEERING = [
   {
     figure: '0 overbooked',
     title: 'Fifty donors accept two places at the same moment',
-    text: 'Exactly two were confirmed and 48 went on standby, in 37 ms. One conditional database update decides each place, so there are no locks or transactions to go wrong.',
+    text: 'Exactly two were confirmed and 48 went on standby. One conditional database update decides each place, so there are no locks or transactions to go wrong.',
     link: { label: 'See the test', href: code('server/tests/concurrency/acceptContention.test.ts') }
   },
   {
