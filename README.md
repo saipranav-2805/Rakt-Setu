@@ -32,7 +32,7 @@ It is a full-stack portfolio project, designed, built and deployed by [Sai Prana
 
 | What was tested | Result | Evidence |
 | --- | --- | --- |
-| 50 donors accept 2 places at the same moment | **2 confirmed, 48 on standby, 0 too many**, in 37 ms | [Test](server/tests/concurrency/acceptContention.test.ts) |
+| 50 donors accept 2 places at the same moment | **2 confirmed, 48 on standby, 0 too many** | [Test](server/tests/concurrency/acceptContention.test.ts) |
 | Finding donors within 5 km among 100,000 | **57 ms** for 95% of searches | [Benchmarks](docs/benchmarks.md) |
 | The widest search, 50 km among 100,000 donors | **314 ms** for 95% of searches | [Benchmarks](docs/benchmarks.md) |
 | Server restarts in the middle of a request | The search **carries on** where it stopped, with no Redis or job queue | [Test](server/tests/integration/restartReconciliation.test.ts) |
